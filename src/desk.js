@@ -380,6 +380,9 @@ function snapshotDiff(a, b) {
 export function createDesk({
   db, logPath = DEFAULT_LOG_PATH, reviewPath = null, packDirs = [], evidenceDir = DEFAULT_EVIDENCE_DIR, textDir = DEFAULT_TEXT_DIR,
   now = () => new Date(), confirmWindowMs = CONFIRM_WINDOW_MS,
+  // Who the log names for decisions made through this desk object: the founder at the desk, or
+  // 'coordinator' when a batch the founder approved is applied by scripts/apply-triage.mjs.
+  actor = 'founder',
 }) {
   const opts = { evidenceDir, textDir };
   const undoStack = [];
@@ -395,7 +398,7 @@ export function createDesk({
       const c = db.prepare('SELECT source_id, quote_original FROM claims WHERE id = ?').get(fields.claim_id);
       if (c) fields = { ...fields, quote_sha256: claimQuoteSha(c) };
     }
-    return appendAction(logPath, fields, now());
+    return appendAction(logPath, { by: actor, ...fields }, now());
   };
   const sourceRow = (id) => db.prepare('SELECT * FROM sources WHERE id = ?').get(id) ?? null;
   const sourceLang = (id) => sourceRow(id)?.lang ?? null;
@@ -512,19 +515,19 @@ export function createDesk({
     seconds = cleanSeconds(seconds);
     if (action === 'accept') {
       if (!view.canAccept) throw new DeskError(`cannot accept: ${[...view.file.problems, ...view.problems].join('; ') || 'blocked'}`);
-      const { claimId } = acceptCandidate(view, view.candidate, 'accept', {}, seconds);
+      const { claimId } = acceptCandidate(view, view.candidate, 'accept', { note: note || null }, seconds);
       return `Accepted ${view.label} → workspace item #${claimId}. Z to undo`;
     }
     if (action === 'accept_with_fixes') {
       if (!view.canFix) throw new DeskError(`cannot apply the fixes: ${view.fixProblems.join('; ') || 'no proposed fix'}`);
       const fixed = withFixes(view.candidate, view.fixes);
-      const { claimId } = acceptCandidate(view, fixed, 'accept_with_fixes', { fixes: view.fixes.map((f) => f.field) }, seconds);
+      const { claimId } = acceptCandidate(view, fixed, 'accept_with_fixes', { fixes: view.fixes.map((f) => f.field), note: note || null }, seconds);
       return `Accepted ${view.label} with fixes (${view.fixes.map((f) => f.field).join(", ")}) → workspace item #${claimId}. Z to undo`;
     }
     if (action === 'accept_edited') {
       if (!view.canEdit) throw new DeskError(`cannot edit: ${view.file.problems.join('; ') || view.units.error || `source ${view.source.id} has no publication date`}`);
       const { candidate, edited } = withEdits(view.candidate, fields);
-      const { claimId } = acceptCandidate(view, candidate, 'accept', { edited }, seconds);
+      const { claimId } = acceptCandidate(view, candidate, 'accept', { edited, note: note || null }, seconds);
       return `Accepted ${view.label} after editing ${edited.join(', ') || 'nothing'} → workspace item #${claimId}. Z to undo`;
     }
     if (action === 'reject') {
