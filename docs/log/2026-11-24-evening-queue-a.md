@@ -46,3 +46,11 @@ No re-check, per decision 0018 rule 3.
 - The 4 trial verdicts and s3-28 at the desk.
 - The 90 verdicts the desk reports as waiting: not yet explained.
 - The 148 earlier auto-imports are not yet re-checked against today's rules.
+
+## 2026-11-25 addendum
+
+The founder kept the 22 Nov reading ("d'ici 2027" = 2027-12-31, "fin de la décennie" = 2030-12-31). The standard is unchanged, so no Fable check is needed.
+The 6 held items were applied: s1-83, s1-177 and s1-190 as 2027-12-31; s1-137 and s1-155 corrected to 2030-12-31; s1-119 as triaged (term end, inferred).
+A backup was taken before the run: data/kanverify-before-triage2-20261125.db.
+Queue A has 1 item left (s3-28).
+The 96 "verdicts waiting" are explained: vague and hedged claims need the founder's "unverifiable" confirmation (92), plus the 4 trial verdicts.
