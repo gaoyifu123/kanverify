@@ -12,9 +12,9 @@
   "meta": {
     "day": 2,
     "totalDays": 14,
-    "updated": "2026-11-25 21:19:41",
+    "updated": "2026-11-26 08:36:35",
     "launch": "Dec 5",
-    "headline": "Saving mode until launch (decision 0018): architecture frozen, Mistral parked, fewer reviews, a fresh coordinator conversation. Queue A is 150 candidates, not 55: Claude pre-sorted them, queue A done with your approval (133 rejected, 16 accepted); 1 item left for the desk. Backup moved to the weekend (your call); until then the data lives only on this computer."
+    "headline": "PAUSED until next week (usage limit). Saved: queue A 149/150 done; 91 vague items pre-sorted, 4 cards wait for you; 4 trial verdicts at the desk; backup at the weekend. Launch 5 Dec at risk: decide next week. Restart from docs/log/2026-11-26-handoff.md."
   },
   "counts": [
     {
@@ -91,12 +91,51 @@
   ],
   "next": [
     "You: the 4 trial verdicts and 1 queue A item (s3-28) at the desk",
-    "Claude: pre-sort the 92 vague items waiting for \"unverifiable\" at the desk, so you confirm in batches, not one by one",
+    "You: 4 cards on the 91 vague items (pre-sorted by Sonnet: 67 unverifiable with drafted texts, 11 not promises, 9 concrete, 4 singles)",
     "You, this weekend: first USB backup (node scripts/backup.mjs <folder on the drive>)",
     "Launch work only: cut packs (Sonnet), vote, confirm, site build",
     "After launch: Mistral judge, vote-file protection, PDF page images"
   ],
   "needs": [
+    {
+      "id": "vg-summaries",
+      "t": "Vague items: approve 67 \"unverifiable\" summaries",
+      "d": "Rule VG-1: a vague item can only be \"unverifiable\", and each needs one sentence (FR+EN) saying why the wording cannot be checked. Sonnet drafted all 67; I checked 11. Examples — #63 \"Renforcer le réseau des sous-préfectures\": \"Le texte ne fixe ni nombre de sous-préfectures ni niveau de moyens : rien ne permet de vérifier si le réseau a été « renforcé ».\" #32 \"Relocaliser en France la production de médicaments\": \"Le texte ne nomme aucun médicament ni part de la production à rapatrier…\" #28 \"Un plan de recrutement d’infirmiers\": \"Le texte ne fixe ni nombre de recrutements ni calendrier…\" Same ruler for Trump: #150 \"stop the migrant invasion\", #155 \"large tax cuts for workers\" are unverifiable too. If you approve, I put the texts in at the desk; you still press C on each to confirm (about 2 seconds each), because confirming is publishing and stays your hand. List: data/candidates/vague-triage-20261125.json.",
+      "options": [
+        "Approve the texts",
+        "Show me 10 more first"
+      ],
+      "placeholder": "Ids to change, or a wording you dislike"
+    },
+    {
+      "id": "vg-notpromise",
+      "t": "Vague items: 11 are not promises by your 24 Nov rules",
+      "d": "Remove from the workspace: #19 \"Former mieux\" (value statement); #21 fragment; #22 and #38 restate other items; #39 slogan \"l’hôpital hors les murs\"; #42 \"lutter contre les déserts médicaux\" (effort; the concrete means are #43–45); #83 \"continuer les concertations\"; #95 fragment; #142 list of technologies with no verb; #153 Trump \"STOP OUTSOURCING\" (slogan); #157 Trump \"defend our constitution\" (value).",
+      "options": [
+        "Remove all 11",
+        "Keep some"
+      ],
+      "placeholder": "Ids to keep"
+    },
+    {
+      "id": "vg-concrete",
+      "t": "9 items name a concrete act but leave a word undefined",
+      "d": "Clearly checkable, mislabelled vague: #45 a rule regulating where doctors settle; #174 school success indicators published locally; #176 a pact offered to all teachers with higher pay. Concrete act, fuzzy word: #89 \"des millions de véhicules\"; #90 \"le premier avion bas carbone\"; #106 review State purchasing (\"buy local\"); #117 \"mener à bien la réforme de Schengen\"; #123 \"généraliser le SNU\"; #179 fixed fines for offences that \"empoisonnent le quotidien\". Option A sends the first 3 to the two judges (criteria written, a pack each: some cost); the 6 fuzzy ones stay unverifiable. Option B: all 9 unverifiable (cheapest, but #45/#174/#176 could in fact be checked).",
+      "options": [
+        "A: 3 to the judges, 6 unverifiable",
+        "B: all 9 unverifiable"
+      ]
+    },
+    {
+      "id": "vg-singles",
+      "t": "4 single vague cases",
+      "d": "#10 fragment \"soutien aux plateformes 3018/3020\" and #68 fragment on a \"simpler\" pension scheme (overlaps #80, #83): remove. #152 Trump \"End inflation\" and #158 \"Prevent world war three\": unverifiable (no rate given; an undefined event). Same ruler as Macron’s \"plein emploi\".",
+      "options": [
+        "Agree",
+        "Different call"
+      ],
+      "placeholder": "Your call per id"
+    },
     {
       "id": "note",
       "t": "Anything else to tell me",
