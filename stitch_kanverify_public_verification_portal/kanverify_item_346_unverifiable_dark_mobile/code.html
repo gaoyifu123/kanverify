@@ -1,0 +1,227 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KANVERIFY — Item 346 (Unverifiable, Dark) (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'verdict-unverifiable': '#D8D4CA',
+        'verdict-pending': '#F1EFEA',
+        'verdict-assessed': '#E9D7A6',
+        'verdict-true': '#ABC7E3',
+        'verdict-partly': '#C8BFE2',
+        'verdict-false': '#DBC2B0',
+        'on-verdict': '#1C1C1A',
+        'light-background': '#F7F6F3',
+        'light-on-background': '#1C1C1A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1C1C1A',
+        'light-on-surface-muted': '#4A4945',
+        'light-primary': '#1D4F7A',
+        'light-on-primary': '#FFFFFF',
+        'light-outline': '#979490',
+        'dark-background': '#161614',
+        'dark-on-background': '#F2F0EA',
+        'dark-surface': '#20201D',
+        'dark-on-surface': '#F2F0EA',
+        'dark-on-surface-muted': '#B8B5AD',
+        'dark-primary': '#7EB0DB',
+        'dark-on-primary': '#101E2B',
+        'dark-outline': '#6A6A67',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'title': ['"Source Serif 4"', 'sans-serif'],
+        'quote': ['"Source Serif 4"', 'sans-serif'],
+        'body': ['"system-ui"', 'sans-serif'],
+        'label': ['"system-ui"', 'sans-serif'],
+      },
+      fontSize: {
+        'title-serif': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'quote-serif': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '0ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body text-body min-h-[884px] antialiased" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-gutter-lg md:py-gutter-xl flex flex-col gap-section">
+
+    <!-- Shared Top Bar -->
+    <header class="flex flex-col gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-baseline gap-gutter-md">
+          <a href="../home-mobile/HomeMobile.html" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            <span data-design-text-token="title-serif">KANVERIFY</span>
+          </a>
+          <a href="../home-mobile/HomeMobile.html" data-design-text-token="body" data-i18n="backHome" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            ← Home
+          </a>
+        </div>
+        <div class="flex items-center gap-gutter-md">
+          <button id="lang-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="label" data-i18n="langToggle">FR</span>
+          </button>
+          <button id="theme-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="label" data-i18n="themeToggle">Light</span>
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+        <p data-design-text-token="body" data-i18n="updateNotice" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+          29 Nov 2026 · +3 added
+        </p>
+        <a href="#methodology-heading" data-design-text-token="body" data-i18n="changeLogLink" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+          Change log →
+        </a>
+      </div>
+    </header>
+
+    <section aria-labelledby="item-speaker" class="flex flex-col gap-gutter-md border-b border-light-outline dark:border-dark-outline pb-gutter-lg">
+      <p data-design-text-token="body" data-i18n="itemMeta" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+        Item 346 · Statement · Energy
+      </p>
+      <h1 id="item-speaker" data-design-text-token="title-serif" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+        <a href="../person-mobile/PersonMobile.html" class="underline underline-offset-4 decoration-light-outline dark:decoration-dark-outline">Jeanne Moreau</a><span data-i18n="speakerDate" class="tabular-nums">, 14 April 2027</span>
+      </h1>
+      <div class="flex flex-col gap-gutter-xs pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary py-gutter-xs">
+        <span data-design-text-token="label" data-i18n="originalLabel" class="font-label text-label text-light-on-surface-muted dark:text-dark-on-surface-muted">Original (English)</span>
+        <blockquote data-design-text-token="quote-serif" data-i18n="quoteText" class="font-quote text-quote-serif text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">
+          “Our energy transition will feel fair to every household in the country.”
+        </blockquote>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+        <span data-component-id="chip-unverifiable" data-component-type="chip" data-component-variant="verdict" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-verdict-unverifiable text-on-verdict">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0"><rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="#1C1C1A" stroke-width="1"></rect><line x1="2" y1="4" x2="12" y2="4" stroke="#1C1C1A" stroke-width="1"></line><line x1="2" y1="7" x2="12" y2="7" stroke="#1C1C1A" stroke-width="1"></line><line x1="2" y1="10" x2="12" y2="10" stroke="#1C1C1A" stroke-width="1"></line></svg>
+          <span data-design-text-token="label" data-i18n="vLabel" class="font-label text-label">Unverifiable</span>
+        </span>
+      </div>
+    </section>
+
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+      <div class="lg:col-span-6 flex flex-col gap-gutter-xl lg:border-r lg:border-light-outline lg:dark:border-dark-outline lg:pr-gutter-xl">
+        <section aria-labelledby="summary-heading" class="flex flex-col gap-gutter-sm">
+          <h2 id="summary-heading" data-design-text-token="title-serif" data-i18n="summaryHeading" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">Summary</h2>
+          <p data-design-text-token="body" data-i18n="summaryBody" class="font-body text-body text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">
+            This statement expresses a subjective feeling (“feel fair to every household”) with no measurable target or deadline, so it cannot be checked against documentary evidence.
+          </p>
+        </section>
+
+        <section aria-labelledby="chain-heading" class="flex flex-col gap-gutter-sm border-t border-light-outline dark:border-dark-outline pt-gutter-lg">
+          <h2 id="chain-heading" data-design-text-token="label" data-i18n="chainHeading" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Based on, in date order</h2>
+          <p data-design-text-token="body" data-i18n="chainWording" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">
+            The wording itself · Vague · no deadline
+          </p>
+        </section>
+      </div>
+
+      <section id="full-record" aria-labelledby="full-record-heading" class="lg:col-span-6 flex flex-col gap-gutter-md border-t lg:border-t-0 border-light-outline dark:border-dark-outline pt-gutter-lg lg:pt-0">
+        <h2 id="full-record-heading" data-design-text-token="title-serif" data-i18n="fullRecordHeading" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">Full record</h2>
+        <div class="flex flex-col divide-y divide-light-outline dark:divide-dark-outline border-t border-b border-light-outline dark:border-dark-outline">
+          <div class="py-gutter-md">
+            <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-center justify-between gap-gutter-md text-left rounded-sm">
+              <span data-design-text-token="label" data-i18n="recWhere" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Where it was said</span>
+              <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">+</span>
+            </button>
+            <div class="accordion-panel hidden pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary mt-gutter-sm flex flex-col gap-gutter-xs">
+              <p data-design-text-token="body" data-i18n="whereDoc" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">Broadcast: Débat télévisé du 14 avril 2027, transcript p. 19.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section aria-labelledby="methodology-heading" class="rounded-DEFAULT border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface p-gutter-lg flex flex-col gap-gutter-sm">
+      <h2 id="methodology-heading" data-design-text-token="label" data-i18n="rulesHeading" class="font-label text-label text-light-on-surface dark:text-dark-on-surface tabular-nums">Rules applied, version 12</h2>
+      <p data-design-text-token="body" data-i18n="rulesLine1" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted max-w-prose text-pretty">
+        Statements without a testable claim or measurable outcome are classified as Unverifiable and retained in the archive.
+      </p>
+    </section>
+    <!-- Quiet footer line -->
+    <footer class="pt-gutter-md border-t border-light-outline dark:border-dark-outline">
+      <p data-design-text-token="body" data-i18n="quietNote" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty">
+        Vague statements are kept and will be counted in a later phase.
+      </p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var i18n = {"en": {"langToggle": "FR", "themeToggleLight": "Dark", "themeToggleDark": "Light", "backHome": "← Home", "updateNotice": "29 Nov 2026 · +3 added", "changeLogLink": "Change log →", "itemMeta": "Item 346 · Statement · Energy", "speakerDate": ", 14 April 2027", "originalLabel": "Original (English)", "quoteText": "“Our energy transition will feel fair to every household in the country.”", "vLabel": "Unverifiable", "summaryHeading": "Summary", "summaryBody": "This statement expresses a subjective feeling (“feel fair to every household”) with no measurable target or deadline, so it cannot be checked against documentary evidence.", "chainHeading": "Based on, in date order", "chainWording": "The wording itself · Vague · no deadline", "fullRecordHeading": "Full record", "recWhere": "Where it was said", "whereDoc": "Broadcast: Débat télévisé du 14 avril 2027, transcript p. 19.", "rulesHeading": "Rules applied, version 12", "rulesLine1": "Statements without a testable claim or measurable outcome are classified as Unverifiable and retained in the archive.", "quietNote": "Vague statements are kept and will be counted in a later phase."}, "fr": {"langToggle": "EN", "themeToggleLight": "Sombre", "themeToggleDark": "Clair", "backHome": "← Accueil", "updateNotice": "29 nov. 2026 · +3 ajoutées", "changeLogLink": "Journal →", "itemMeta": "Élément 346 · Déclaration · Énergie", "speakerDate": ", 14 avril 2027", "originalLabel": "Original (anglais)", "quoteText": "“Our energy transition will feel fair to every household in the country.”", "vLabel": "Invérifiable", "summaryHeading": "Résumé", "summaryBody": "Cette déclaration exprime un ressenti subjectif sans objectif mesurable ni échéance ; elle ne peut pas être vérifiée par des documents.", "chainHeading": "Fondé sur, par ordre chronologique", "chainWording": "La formulation elle-même · Vague · sans échéance", "fullRecordHeading": "Dossier complet", "recWhere": "Où cela a été dit", "whereDoc": "Émission : Débat télévisé du 14 avril 2027, transcription p. 19.", "rulesHeading": "Règles appliquées, version 12", "rulesLine1": "Les déclarations sans critère vérifiable ni résultat mesurable sont classées Invérifiables et conservées dans les archives.", "quietNote": "Les déclarations vagues sont conservées et seront comptées dans une phase ultérieure."}};
+      var lang = 'en';
+      var isDark = true;
+      var langBtn = document.getElementById('lang-toggle');
+      var themeBtn = document.getElementById('theme-toggle');
+
+      function applyText() {
+        var dict = i18n[lang];
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n');
+          if (key === 'themeToggle') {
+            el.textContent = isDark ? dict.themeToggleDark : dict.themeToggleLight;
+          } else if (dict[key]) {
+            el.textContent = dict[key];
+          }
+        });
+      }
+
+      document.querySelectorAll('.accordion-trigger').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          var expanded = trigger.getAttribute('aria-expanded') === 'true';
+          var panel = trigger.nextElementSibling;
+          var sign = trigger.querySelector('.accordion-sign');
+          trigger.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          panel.classList.toggle('hidden', expanded);
+          sign.textContent = expanded ? '+' : '\u2212';
+        });
+      });
+
+      langBtn.addEventListener('click', function () {
+        lang = lang === 'en' ? 'fr' : 'en';
+        applyText();
+      });
+
+      themeBtn.addEventListener('click', function () {
+        isDark = !isDark;
+        document.documentElement.classList.toggle('dark', isDark);
+        applyText();
+      });
+    })();
+  </script>
+
+
+</body></html>

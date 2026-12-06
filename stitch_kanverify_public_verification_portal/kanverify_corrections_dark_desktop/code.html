@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KANVERIFY — Corrections (Dark, Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'verdict-unverifiable': '#D8D4CA',
+        'verdict-pending': '#F1EFEA',
+        'verdict-assessed': '#E9D7A6',
+        'verdict-true': '#ABC7E3',
+        'verdict-partly': '#C8BFE2',
+        'verdict-false': '#DBC2B0',
+        'on-verdict': '#1C1C1A',
+        'light-background': '#F7F6F3',
+        'light-on-background': '#1C1C1A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1C1C1A',
+        'light-on-surface-muted': '#4A4945',
+        'light-primary': '#1D4F7A',
+        'light-on-primary': '#FFFFFF',
+        'light-outline': '#979490',
+        'dark-background': '#161614',
+        'dark-on-background': '#F2F0EA',
+        'dark-surface': '#20201D',
+        'dark-on-surface': '#F2F0EA',
+        'dark-on-surface-muted': '#B8B5AD',
+        'dark-primary': '#7EB0DB',
+        'dark-on-primary': '#101E2B',
+        'dark-outline': '#6A6A67',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'title': ['"Source Serif 4"', 'sans-serif'],
+        'quote': ['"Source Serif 4"', 'sans-serif'],
+        'body': ['"system-ui"', 'sans-serif'],
+        'label': ['"system-ui"', 'sans-serif'],
+      },
+      fontSize: {
+        'title-serif': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'quote-serif': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '0ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body text-body min-h-[1024px] antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-gutter-lg md:py-gutter-xl flex flex-col gap-section">
+    <header class="flex flex-col gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-baseline gap-gutter-md">
+          <a href="../home-desktop/HomeDesktop.html" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface rounded-sm">
+            <span data-design-text-token="title-serif">KANVERIFY</span>
+          </a>
+          <a href="../home-desktop/HomeDesktop.html" data-design-text-token="body" data-i18n="backHome" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 rounded-sm">
+            ← Home
+          </a>
+        </div>
+        <div class="flex items-center gap-gutter-md">
+          <button id="lang-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label">
+            <span data-design-text-token="label" data-i18n="langToggle">FR</span>
+          </button>
+          <button id="theme-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label">
+            <span data-design-text-token="label" data-i18n="themeToggle">Light</span>
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+        <p data-design-text-token="body" data-i18n="updateNotice" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+          29 Nov 2026 · +3 added
+        </p>
+        <a href="../corrections-desktop/CorrectionsDesktop.html" data-design-text-token="body" data-i18n="changeLogLink" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 rounded-sm">
+          Corrections →
+        </a>
+      </div>
+    </header>
+    <main class="w-full max-w-2xl flex flex-col gap-gutter-lg">
+      <section class="flex flex-col gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-lg">
+        <h1 data-design-text-token="title-serif" data-i18n="pageTitle" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+          Corrections
+        </h1>
+        <p data-design-text-token="body" data-i18n="pageLead" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty">
+          A plain dated record of changes, translations fixed, and items withdrawn from the archive.
+        </p>
+      </section>
+
+      <ol class="flex flex-col divide-y divide-light-outline dark:divide-dark-outline border-b border-light-outline dark:border-dark-outline">
+        <li class="py-gutter-md flex flex-col sm:flex-row sm:items-baseline gap-gutter-xs sm:gap-gutter-lg">
+          <span data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums shrink-0 sm:w-36">29 Nov 2026</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Item 341</span>
+            <p data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">Added Mistral dissent note to the AI jury table; verdict remains Came true.</p>
+          </div>
+        </li>
+        <li class="py-gutter-md flex flex-col sm:flex-row sm:items-baseline gap-gutter-xs sm:gap-gutter-lg">
+          <span data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums shrink-0 sm:w-36">18 Nov 2026</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Item 339 (Withdrawn)</span>
+            <p data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">Withdrawn after transcript re-check showed the quote was spoken by the debate moderator, not Jeanne Moreau.</p>
+          </div>
+        </li>
+        <li class="py-gutter-md flex flex-col sm:flex-row sm:items-baseline gap-gutter-xs sm:gap-gutter-lg">
+          <span data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums shrink-0 sm:w-36">04 Nov 2026</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Item 318</span>
+            <p data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">Updated deadline from October 2026 to 31 December 2026 to match printed erratum in Programme présidentiel 2027.</p>
+          </div>
+        </li>
+        <li class="py-gutter-md flex flex-col sm:flex-row sm:items-baseline gap-gutter-xs sm:gap-gutter-lg">
+          <span data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums shrink-0 sm:w-36">19 Oct 2026</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Item 304</span>
+            <p data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">Corrected French-to-English translation of “maisons de santé” from “hospitals” to “health centres”.</p>
+          </div>
+        </li>
+        <li class="py-gutter-md flex flex-col sm:flex-row sm:items-baseline gap-gutter-xs sm:gap-gutter-lg">
+          <span data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums shrink-0 sm:w-36">02 Oct 2026</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Item 290</span>
+            <p data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">Attached Ministry of Transport Circular 2026-44 as Evidence 2.</p>
+          </div>
+        </li>
+      </ol>
+    </main>
+    <footer class="pt-gutter-md border-t border-light-outline dark:border-dark-outline">
+      <p data-design-text-token="body" data-i18n="quietNote" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty">
+        Vague statements are kept and will be counted in a later phase.
+      </p>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      var i18n = {"en": {"langToggle": "FR", "themeToggleLight": "Dark", "themeToggleDark": "Light", "backHome": "← Home", "updateNotice": "29 Nov 2026 · +3 added", "changeLogLink": "Corrections →", "pageTitle": "Corrections", "pageLead": "A plain dated record of changes, translations fixed, and items withdrawn from the archive.", "quietNote": "Vague statements are kept and will be counted in a later phase."}, "fr": {"langToggle": "EN", "themeToggleLight": "Sombre", "themeToggleDark": "Clair", "backHome": "← Accueil", "updateNotice": "29 nov. 2026 · +3 ajoutées", "changeLogLink": "Corrections →", "pageTitle": "Corrections", "pageLead": "Liste chronologique des modifications, traductions corrigées et éléments retirés des archives.", "quietNote": "Les déclarations vagues sont conservées et seront comptées dans une phase ultérieure."}};
+      var lang = 'en';
+      var isDark = true;
+      var langBtn = document.getElementById('lang-toggle');
+      var themeBtn = document.getElementById('theme-toggle');
+      function applyText() {
+        var dict = i18n[lang];
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n');
+          if (key === 'themeToggle') {
+            el.textContent = isDark ? dict.themeToggleDark : dict.themeToggleLight;
+          } else if (dict[key]) {
+            el.textContent = dict[key];
+          }
+        });
+      }
+      if (langBtn) langBtn.addEventListener('click', function () { lang = lang === 'en' ? 'fr' : 'en'; applyText(); });
+      if (themeBtn) themeBtn.addEventListener('click', function () { isDark = !isDark; document.documentElement.classList.toggle('dark', isDark); applyText(); });
+    })();
+  </script>
+
+
+</body></html>

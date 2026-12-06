@@ -1,0 +1,265 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KANVERIFY — Item 345 (To be assessed) (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'verdict-unverifiable': '#D8D4CA',
+        'verdict-pending': '#F1EFEA',
+        'verdict-assessed': '#E9D7A6',
+        'verdict-true': '#ABC7E3',
+        'verdict-partly': '#C8BFE2',
+        'verdict-false': '#DBC2B0',
+        'on-verdict': '#1C1C1A',
+        'light-background': '#F7F6F3',
+        'light-on-background': '#1C1C1A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1C1C1A',
+        'light-on-surface-muted': '#4A4945',
+        'light-primary': '#1D4F7A',
+        'light-on-primary': '#FFFFFF',
+        'light-outline': '#979490',
+        'dark-background': '#161614',
+        'dark-on-background': '#F2F0EA',
+        'dark-surface': '#20201D',
+        'dark-on-surface': '#F2F0EA',
+        'dark-on-surface-muted': '#B8B5AD',
+        'dark-primary': '#7EB0DB',
+        'dark-on-primary': '#101E2B',
+        'dark-outline': '#6A6A67',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'title': ['"Source Serif 4"', 'sans-serif'],
+        'quote': ['"Source Serif 4"', 'sans-serif'],
+        'body': ['"system-ui"', 'sans-serif'],
+        'label': ['"system-ui"', 'sans-serif'],
+      },
+      fontSize: {
+        'title-serif': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'quote-serif': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '0ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body text-body min-h-[884px] antialiased" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-gutter-lg md:py-gutter-xl flex flex-col gap-section">
+
+    <!-- Shared Top Bar -->
+    <header class="flex flex-col gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-baseline gap-gutter-md">
+          <a href="../home-mobile/HomeMobile.html" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            <span data-design-text-token="title-serif">KANVERIFY</span>
+          </a>
+          <a href="../home-mobile/HomeMobile.html" data-design-text-token="body" data-i18n="backHome" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            ← Home
+          </a>
+        </div>
+        <div class="flex items-center gap-gutter-md">
+          <button id="lang-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="label" data-i18n="langToggle">FR</span>
+          </button>
+          <button id="theme-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="label" data-i18n="themeToggle">Dark</span>
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+        <p data-design-text-token="body" data-i18n="updateNotice" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+          29 Nov 2026 · +3 added
+        </p>
+        <a href="#methodology-heading" data-design-text-token="body" data-i18n="changeLogLink" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+          Change log →
+        </a>
+      </div>
+    </header>
+
+    <section aria-labelledby="item-speaker" class="flex flex-col gap-gutter-md border-b border-light-outline dark:border-dark-outline pb-gutter-lg">
+      <p data-design-text-token="body" data-i18n="itemMeta" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+        Item 345 · Promise · Education
+      </p>
+      <h1 id="item-speaker" data-design-text-token="title-serif" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+        <a href="../person-mobile/PersonMobile.html" class="underline underline-offset-4 decoration-light-outline dark:decoration-dark-outline">Jeanne Moreau</a><span data-i18n="speakerDate" class="tabular-nums">, 14 April 2027</span>
+      </h1>
+      <div class="flex flex-col gap-gutter-xs pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary py-gutter-xs">
+        <span data-design-text-token="label" data-i18n="originalLabel" class="font-label text-label text-light-on-surface-muted dark:text-dark-on-surface-muted">Original (English)</span>
+        <blockquote data-design-text-token="quote-serif" data-i18n="quoteText" class="font-quote text-quote-serif text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">
+          “Every rural secondary school will receive a dedicated science laboratory grant before November 2026.”
+        </blockquote>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+        <span data-component-id="chip-assessed" data-component-type="chip" data-component-variant="verdict" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-verdict-assessed text-on-verdict">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0"><rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="#1C1C1A" stroke-width="1"></rect><circle cx="4" cy="4" r="1" fill="#1C1C1A"></circle><circle cx="10" cy="4" r="1" fill="#1C1C1A"></circle><circle cx="7" cy="7" r="1" fill="#1C1C1A"></circle><circle cx="4" cy="10" r="1" fill="#1C1C1A"></circle><circle cx="10" cy="10" r="1" fill="#1C1C1A"></circle></svg>
+          <span data-design-text-token="label" data-i18n="vLabel" class="font-label text-label">To be assessed</span>
+        </span>
+        <span data-design-text-token="body" data-i18n="verdictWhen" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+          deadline 31 Oct 2026
+        </span>
+      </div>
+    </section>
+
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+      <div class="lg:col-span-6 flex flex-col gap-gutter-xl lg:border-r lg:border-light-outline lg:dark:border-dark-outline lg:pr-gutter-xl">
+        <section aria-labelledby="missing-heading" class="flex flex-col gap-gutter-sm">
+          <h2 id="missing-heading" data-design-text-token="title-serif" data-i18n="missingHeading" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+            What is missing
+          </h2>
+          <p data-design-text-token="body" data-i18n="missingBody" class="font-body text-body text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">
+            Official Ministry of Education grant disbursement tables for rural secondary schools (Q4 2026) have not yet been published. Until the allocation list is released, it cannot be confirmed whether every eligible school received funding.
+          </p>
+        </section>
+
+        <section aria-labelledby="chain-heading" class="flex flex-col gap-gutter-md border-t border-light-outline dark:border-dark-outline pt-gutter-lg">
+          <h2 id="chain-heading" data-design-text-token="label" data-i18n="chainHeading" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">
+            Based on, in date order
+          </h2>
+          <ol class="grid grid-cols-3 gap-x-gutter-sm sm:gap-x-gutter-md">
+            <li class="flex flex-col gap-gutter-xs items-start min-w-0">
+              <div class="flex flex-row items-center w-full gap-gutter-xs">
+                <span class="w-3 h-3 rounded-full border-2 border-light-primary dark:border-dark-primary bg-light-background dark:bg-dark-background shrink-0" aria-hidden="true"></span>
+                <span class="h-px flex-1 bg-light-outline dark:bg-dark-outline" aria-hidden="true"></span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label" data-i18n="c1L" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Said</span>
+                <span data-design-text-token="body" data-i18n="c1D" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">14 Apr 2027</span>
+                <span data-design-text-token="body" data-i18n="c1S" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">TV Debate</span>
+              </div>
+            </li>
+            <li class="flex flex-col gap-gutter-xs items-start min-w-0">
+              <div class="flex flex-row items-center w-full gap-gutter-xs">
+                <span class="w-3 h-3 rounded-full border-2 border-light-primary dark:border-dark-primary bg-light-background dark:bg-dark-background shrink-0" aria-hidden="true"></span>
+                <span class="h-px flex-1 bg-light-outline dark:bg-dark-outline" aria-hidden="true"></span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label" data-i18n="c2L" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Deadline</span>
+                <span data-design-text-token="body" data-i18n="c2D" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">31 Oct 2026</span>
+                <span data-design-text-token="body" data-i18n="c2S" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Passed</span>
+              </div>
+            </li>
+            <li class="flex flex-col gap-gutter-xs items-start min-w-0">
+              <div class="flex flex-row items-center w-full gap-gutter-xs">
+                <span class="w-3 h-3 rounded-full border-2 border-light-outline dark:border-dark-outline bg-light-background dark:bg-dark-background shrink-0" aria-hidden="true"></span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label" data-i18n="c3L" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Evidence</span>
+                <span data-design-text-token="body" data-i18n="c3D" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Awaiting</span>
+                <span data-design-text-token="body" data-i18n="c3S" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Ed. Min.</span>
+              </div>
+            </li>
+          </ol>
+        </section>
+      </div>
+
+      <section id="full-record" aria-labelledby="full-record-heading" class="lg:col-span-6 flex flex-col gap-gutter-md border-t lg:border-t-0 border-light-outline dark:border-dark-outline pt-gutter-lg lg:pt-0">
+        <h2 id="full-record-heading" data-design-text-token="title-serif" data-i18n="fullRecordHeading" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">Full record</h2>
+        <div class="flex flex-col divide-y divide-light-outline dark:divide-dark-outline border-t border-b border-light-outline dark:border-dark-outline">
+          <div class="py-gutter-md">
+            <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-center justify-between gap-gutter-md text-left rounded-sm">
+              <span data-design-text-token="label" data-i18n="recWhere" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Where it was said</span>
+              <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">+</span>
+            </button>
+            <div class="accordion-panel hidden pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary mt-gutter-sm flex flex-col gap-gutter-xs">
+              <p data-design-text-token="body" data-i18n="whereDoc" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">Broadcast: Débat télévisé du 14 avril 2027, transcript p. 11.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section aria-labelledby="methodology-heading" class="rounded-DEFAULT border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface p-gutter-lg flex flex-col gap-gutter-sm">
+      <h2 id="methodology-heading" data-design-text-token="label" data-i18n="rulesHeading" class="font-label text-label text-light-on-surface dark:text-dark-on-surface tabular-nums">Rules applied, version 12</h2>
+      <p data-design-text-token="body" data-i18n="rulesLine1" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted max-w-prose text-pretty">
+        When a deadline has passed but required official records are not yet published, the item is marked To be assessed.
+      </p>
+    </section>
+    <!-- Quiet footer line -->
+    <footer class="pt-gutter-md border-t border-light-outline dark:border-dark-outline">
+      <p data-design-text-token="body" data-i18n="quietNote" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty">
+        Vague statements are kept and will be counted in a later phase.
+      </p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var i18n = {"en": {"langToggle": "FR", "themeToggleLight": "Dark", "themeToggleDark": "Light", "backHome": "← Home", "updateNotice": "29 Nov 2026 · +3 added", "changeLogLink": "Change log →", "itemMeta": "Item 345 · Promise · Education", "speakerDate": ", 14 April 2027", "originalLabel": "Original (English)", "quoteText": "“Every rural secondary school will receive a dedicated science laboratory grant before November 2026.”", "vLabel": "To be assessed", "verdictWhen": "deadline 31 Oct 2026", "missingHeading": "What is missing", "missingBody": "Official Ministry of Education grant disbursement tables for rural secondary schools (Q4 2026) have not yet been published. Until the allocation list is released, it cannot be confirmed whether every eligible school received funding.", "chainHeading": "Based on, in date order", "c1L": "Said", "c1D": "14 Apr 2027", "c1S": "TV Debate", "c2L": "Deadline", "c2D": "31 Oct 2026", "c2S": "Passed", "c3L": "Evidence", "c3D": "Awaiting", "c3S": "Ed. Min.", "fullRecordHeading": "Full record", "recWhere": "Where it was said", "whereDoc": "Broadcast: Débat télévisé du 14 avril 2027, transcript p. 11.", "rulesHeading": "Rules applied, version 12", "rulesLine1": "When a deadline has passed but required official records are not yet published, the item is marked To be assessed.", "quietNote": "Vague statements are kept and will be counted in a later phase."}, "fr": {"langToggle": "EN", "themeToggleLight": "Sombre", "themeToggleDark": "Clair", "backHome": "← Accueil", "updateNotice": "29 nov. 2026 · +3 ajoutées", "changeLogLink": "Journal →", "itemMeta": "Élément 345 · Promesse · Éducation", "speakerDate": ", 14 avril 2027", "originalLabel": "Original (anglais)", "quoteText": "“Every rural secondary school will receive a dedicated science laboratory grant before November 2026.”", "vLabel": "À évaluer", "verdictWhen": "échéance 31 oct. 2026", "missingHeading": "Ce qui manque", "missingBody": "Les tableaux officiels de versement du ministère de l’Éducation pour les collèges ruraux (T4 2026) n’ont pas encore été publiés.", "chainHeading": "Fondé sur, par ordre chronologique", "c1L": "Déclaré", "c1D": "14 avr. 2027", "c1S": "Débat TV", "c2L": "Échéance", "c2D": "31 oct. 2026", "c2S": "Échue", "c3L": "Preuve", "c3D": "En attente", "c3S": "Min. Éduc.", "fullRecordHeading": "Dossier complet", "recWhere": "Où cela a été dit", "whereDoc": "Émission : Débat télévisé du 14 avril 2027, transcription p. 11.", "rulesHeading": "Règles appliquées, version 12", "rulesLine1": "Lorsqu’une échéance est dépassée mais que les données officielles manquent, l’élément est classé À évaluer.", "quietNote": "Les déclarations vagues sont conservées et seront comptées dans une phase ultérieure."}};
+      var lang = 'en';
+      var isDark = false;
+      var langBtn = document.getElementById('lang-toggle');
+      var themeBtn = document.getElementById('theme-toggle');
+
+      function applyText() {
+        var dict = i18n[lang];
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n');
+          if (key === 'themeToggle') {
+            el.textContent = isDark ? dict.themeToggleDark : dict.themeToggleLight;
+          } else if (dict[key]) {
+            el.textContent = dict[key];
+          }
+        });
+      }
+
+      document.querySelectorAll('.accordion-trigger').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          var expanded = trigger.getAttribute('aria-expanded') === 'true';
+          var panel = trigger.nextElementSibling;
+          var sign = trigger.querySelector('.accordion-sign');
+          trigger.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          panel.classList.toggle('hidden', expanded);
+          sign.textContent = expanded ? '+' : '\u2212';
+        });
+      });
+
+      langBtn.addEventListener('click', function () {
+        lang = lang === 'en' ? 'fr' : 'en';
+        applyText();
+      });
+
+      themeBtn.addEventListener('click', function () {
+        isDark = !isDark;
+        document.documentElement.classList.toggle('dark', isDark);
+        applyText();
+      });
+    })();
+  </script>
+
+
+</body></html>

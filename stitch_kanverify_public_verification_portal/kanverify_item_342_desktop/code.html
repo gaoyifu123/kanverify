@@ -1,0 +1,598 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KANVERIFY — Item 342 (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'verdict-unverifiable': '#D8D4CA',
+        'verdict-pending': '#F1EFEA',
+        'verdict-assessed': '#E9D7A6',
+        'verdict-true': '#ABC7E3',
+        'verdict-partly': '#C8BFE2',
+        'verdict-false': '#DBC2B0',
+        'on-verdict': '#1C1C1A',
+        'light-background': '#F7F6F3',
+        'light-on-background': '#1C1C1A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1C1C1A',
+        'light-on-surface-muted': '#4A4945',
+        'light-primary': '#1D4F7A',
+        'light-on-primary': '#FFFFFF',
+        'light-outline': '#979490',
+        'dark-background': '#161614',
+        'dark-on-background': '#F2F0EA',
+        'dark-surface': '#20201D',
+        'dark-on-surface': '#F2F0EA',
+        'dark-on-surface-muted': '#B8B5AD',
+        'dark-primary': '#7EB0DB',
+        'dark-on-primary': '#101E2B',
+        'dark-outline': '#6A6A67',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'title': ['"Source Serif 4"', 'sans-serif'],
+        'quote': ['"Source Serif 4"', 'sans-serif'],
+        'body': ['"system-ui"', 'sans-serif'],
+        'label': ['"system-ui"', 'sans-serif'],
+      },
+      fontSize: {
+        'title-serif': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'quote-serif': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '0ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body text-body min-h-[1024px] antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-gutter-lg md:py-gutter-xl flex flex-col gap-section">
+
+    <!-- Shared Top Bar -->
+    <header class="flex flex-col gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-baseline gap-gutter-md">
+          <a href="../home-mobile/HomeDesktop.html" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            <span data-design-text-token="title-serif">KANVERIFY</span>
+          </a>
+          <a href="../home-mobile/HomeDesktop.html" data-design-text-token="body" data-i18n="backHome" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            ← Home
+          </a>
+        </div>
+        <div class="flex items-center gap-gutter-md">
+          <button id="lang-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="label" data-i18n="langToggle">FR</span>
+          </button>
+          <button id="theme-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="label" data-i18n="themeToggle">Dark</span>
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+        <p data-design-text-token="body" data-i18n="updateNotice" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+          29 Nov 2026 · +3 added
+        </p>
+        <a href="#full-record" data-design-text-token="body" data-i18n="changeLogLink" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+          Change log →
+        </a>
+      </div>
+    </header>
+
+    <!-- Item Identity, Quote Block, Verdict Chip & Jury Line -->
+    <section aria-labelledby="item-speaker" class="flex flex-col gap-gutter-md border-b border-light-outline dark:border-dark-outline pb-gutter-lg">
+      <p data-design-text-token="body" data-i18n="itemMeta" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+        Item 342 · Promise · Health
+      </p>
+
+      <h1 id="item-speaker" data-design-text-token="title-serif" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+        <a href="../person-mobile/PersonDesktop.html" class="underline underline-offset-4 decoration-light-outline dark:decoration-dark-outline hover:text-light-primary dark:hover:text-dark-primary">Jeanne Moreau</a><span data-i18n="speakerDate" class="tabular-nums">, 3 April 2027</span>
+      </h1>
+
+      <!-- Quote Block: Translation (sans) + Original French (serif) -->
+      <div class="flex flex-col gap-gutter-md pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary py-gutter-xs">
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label" data-i18n="translationLabel" class="font-label text-label text-light-on-surface-muted dark:text-dark-on-surface-muted">
+            Translation
+          </span>
+          <p data-design-text-token="body" data-i18n="translationText" class="font-body text-body text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">
+            “Open 200 health centres in rural areas.”
+          </p>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label" data-i18n="originalLabel" class="font-label text-label text-light-on-surface-muted dark:text-dark-on-surface-muted">
+            Original (French)
+          </span>
+          <blockquote lang="fr" data-design-text-token="quote-serif" class="font-quote text-quote-serif text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">
+            « Ouvrir 200 maisons de santé dans les zones rurales. »
+          </blockquote>
+        </div>
+      </div>
+
+      <!-- Verdict Chip + Short Date + Relaxed AI Jury -->
+      <div class="flex flex-col items-start gap-gutter-md pt-gutter-xs">
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <span data-component-id="chip-partly" data-component-type="chip" data-component-variant="verdict" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-verdict-partly text-on-verdict">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+              <rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="#1C1C1A" stroke-width="1"></rect>
+              <line x1="4" y1="2" x2="4" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="7" y1="2" x2="7" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="10" y1="2" x2="10" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+            </svg>
+            <span data-design-text-token="label" data-i18n="vPartly" class="font-label text-label">Partly came true</span>
+          </span>
+          <span data-design-text-token="body" data-i18n="verdictWhen" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+            as of 31 Oct 2026
+          </span>
+        </div>
+
+        <!-- Relaxed AI Jury Vote Display -->
+        <div class="w-full max-w-prose flex flex-col gap-gutter-xs">
+          <div class="flex flex-wrap items-center gap-x-gutter-lg gap-y-gutter-xs">
+            <span data-design-text-token="label" data-i18n="aiJuryHeading" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">
+              AI jury
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs font-body text-body text-light-on-surface dark:text-dark-on-surface">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+                <rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1"></rect>
+                <line x1="4" y1="2" x2="4" y2="12" stroke="currentColor" stroke-width="1"></line>
+                <line x1="7" y1="2" x2="7" y2="12" stroke="currentColor" stroke-width="1"></line>
+                <line x1="10" y1="2" x2="10" y2="12" stroke="currentColor" stroke-width="1"></line>
+              </svg>
+              <span data-design-text-token="body">Anthropic</span>
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs font-body text-body text-light-on-surface dark:text-dark-on-surface">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+                <rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1"></rect>
+                <line x1="4" y1="2" x2="4" y2="12" stroke="currentColor" stroke-width="1"></line>
+                <line x1="7" y1="2" x2="7" y2="12" stroke="currentColor" stroke-width="1"></line>
+                <line x1="10" y1="2" x2="10" y2="12" stroke="currentColor" stroke-width="1"></line>
+              </svg>
+              <span data-design-text-token="body">OpenAI</span>
+            </span>
+            <span data-design-text-token="body" data-i18n="aiJuryTally" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+              2 / 2 Partly came true
+            </span>
+          </div>
+
+          <p data-design-text-token="body" data-i18n="humanConfirmed" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+            Confirmed by a person on 23 November 2026.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Content: Summary + Timeline (Left on Desktop) / Sources in Full Record (Right on Desktop) -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+      <!-- Left Column on Desktop: Summary & Visual Timeline -->
+      <div class="lg:col-span-6 flex flex-col gap-gutter-xl lg:border-r lg:border-light-outline lg:dark:border-dark-outline lg:pr-gutter-xl">
+
+        <!-- 6. Summary -->
+        <section aria-labelledby="summary-heading" class="flex flex-col gap-gutter-sm">
+          <h2 id="summary-heading" data-design-text-token="title-serif" data-i18n="summaryHeading" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+            Summary
+          </h2>
+          <p data-design-text-token="body" data-i18n="summaryBody1" class="font-body text-body text-light-on-surface dark:text-dark-on-surface max-w-prose text-pretty">
+            By the 31 October 2026 deadline, 128 multi-disciplinary rural health centres were certified open and staffed in the Ministry of Health registry, representing 64% of the 200 centres promised.
+          </p>
+          <p data-design-text-token="body" data-i18n="summaryBody2" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted max-w-prose text-pretty">
+            A further 44 sites remained in permitting or construction and were excluded from the count under the registry rule.
+          </p>
+        </section>
+
+        <!-- 7. Based on, in date order (Visual Timeline, concise) -->
+        <section aria-labelledby="chain-heading" class="flex flex-col gap-gutter-md border-t border-light-outline dark:border-dark-outline pt-gutter-lg">
+          <h2 id="chain-heading" data-design-text-token="label" data-i18n="chainHeading" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">
+            Based on, in date order
+          </h2>
+
+          <ol class="grid grid-cols-4 gap-x-gutter-sm sm:gap-x-gutter-md">
+            <li class="flex flex-col gap-gutter-xs items-start min-w-0">
+              <div class="flex flex-row items-center w-full gap-gutter-xs">
+                <span class="w-3 h-3 rounded-full border-2 border-light-primary dark:border-dark-primary bg-light-background dark:bg-dark-background shrink-0" aria-hidden="true"></span>
+                <span class="h-px flex-1 bg-light-outline dark:bg-dark-outline" aria-hidden="true"></span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label" data-i18n="chainStep1Label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Said</span>
+                <span data-design-text-token="body" data-i18n="chainStep1Date" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">3 Apr 2027</span>
+                <span data-design-text-token="body" data-i18n="chainStep1Detail" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Prog. 2027</span>
+              </div>
+            </li>
+
+            <li class="flex flex-col gap-gutter-xs items-start min-w-0">
+              <div class="flex flex-row items-center w-full gap-gutter-xs">
+                <span class="w-3 h-3 rounded-full border-2 border-light-primary dark:border-dark-primary bg-light-background dark:bg-dark-background shrink-0" aria-hidden="true"></span>
+                <span class="h-px flex-1 bg-light-outline dark:bg-dark-outline" aria-hidden="true"></span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label" data-i18n="chainStep2Label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Evidence</span>
+                <span data-design-text-token="body" data-i18n="chainStep2Date" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">14 Oct 2026</span>
+                <span data-design-text-token="body" data-i18n="chainStep2Detail" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Health Min.</span>
+              </div>
+            </li>
+
+            <li class="flex flex-col gap-gutter-xs items-start min-w-0">
+              <div class="flex flex-row items-center w-full gap-gutter-xs">
+                <span class="w-3 h-3 rounded-full border-2 border-light-primary dark:border-dark-primary bg-light-background dark:bg-dark-background shrink-0" aria-hidden="true"></span>
+                <span class="h-px flex-1 bg-light-outline dark:bg-dark-outline" aria-hidden="true"></span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label" data-i18n="chainStep3Label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Deadline</span>
+                <span data-design-text-token="body" data-i18n="chainStep3Date" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">31 Oct 2026</span>
+                <span data-design-text-token="body" data-i18n="chainStep3Detail" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Stated</span>
+              </div>
+            </li>
+
+            <li class="flex flex-col gap-gutter-xs items-start min-w-0">
+              <div class="flex flex-row items-center w-full gap-gutter-xs">
+                <span class="w-3 h-3 rounded-full border-2 border-light-primary dark:border-dark-primary bg-light-primary dark:bg-dark-primary shrink-0" aria-hidden="true"></span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label" data-i18n="chainStep4Label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Confirmed</span>
+                <span data-design-text-token="body" data-i18n="chainStep4Date" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">23 Nov 2026</span>
+                <span data-design-text-token="body" data-i18n="chainStep4Detail" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Person</span>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+      </div>
+
+      <!-- Right Column on Desktop: Full Record (Documentary Sources) -->
+      <section id="full-record" aria-labelledby="full-record-heading" class="lg:col-span-6 flex flex-col gap-gutter-md border-t lg:border-t-0 border-light-outline dark:border-dark-outline pt-gutter-lg lg:pt-0">
+        <h2 id="full-record-heading" data-design-text-token="title-serif" data-i18n="fullRecordHeading" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+          Full record
+        </h2>
+
+        <div class="flex flex-col divide-y divide-light-outline dark:divide-dark-outline border-t border-b border-light-outline dark:border-dark-outline">
+
+          <!-- Row 1: Evidence 1 (Expanded by default) -->
+          <div class="py-gutter-md">
+            <button type="button" aria-expanded="true" class="accordion-trigger w-full flex items-center justify-between gap-gutter-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+              <span data-design-text-token="label" data-i18n="recEvidence1" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">
+                Evidence 1
+              </span>
+              <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">−</span>
+            </button>
+            <div class="accordion-panel pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary mt-gutter-sm flex flex-col gap-gutter-sm">
+              <p data-design-text-token="body" data-i18n="ev1Source" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">
+                Official statistics, Ministry of Health — Rural Care Registry Q4 2026 (published 14 October 2026, Ref. MS-2026-419).
+              </p>
+              <p data-design-text-token="body" data-i18n="ev1Excerpt" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">
+                Table 4B records 128 multi-disciplinary rural health centres certified open and staffed across 64 departments, with 44 additional sites in regional permitting.
+              </p>
+            </div>
+          </div>
+
+          <!-- Row 2: Where it was said -->
+          <div class="py-gutter-md">
+            <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-center justify-between gap-gutter-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+              <span data-design-text-token="label" data-i18n="recWhere" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">
+                Where it was said
+              </span>
+              <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">+</span>
+            </button>
+            <div class="accordion-panel hidden pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary mt-gutter-sm flex flex-col gap-gutter-xs">
+              <p data-design-text-token="body" data-i18n="whereDoc" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">
+                Document: Programme présidentiel 2027 — Santé et territoires, Chapter 3, p. 18.
+              </p>
+              <p data-design-text-token="body" data-i18n="whereMeta" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+                Speaker: Jeanne Moreau · Date: 3 April 2027 · Original language: French.
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- How KANVERIFY Works: Rules Applied, Criteria, How This Was Decided, History (Distinct Reference Style at End) -->
+    <section aria-labelledby="methodology-heading" class="rounded-DEFAULT border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface p-gutter-lg flex flex-col gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-xs border-b border-light-outline dark:border-dark-outline pb-gutter-md">
+        <h2 id="methodology-heading" data-design-text-token="label" data-i18n="rulesHeading" class="font-label text-label text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          Rules applied, version 12
+        </h2>
+        <p data-design-text-token="body" data-i18n="rulesLine1" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted max-w-prose text-pretty">
+          A numeric target is rated partly met when verified figures reach 50% to 89% of the stated number by the deadline.
+        </p>
+        <p data-design-text-token="body" data-i18n="rulesLine2" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted max-w-prose text-pretty">
+          Only centres listed as open and staffed in the official registry count; planned or permitted sites are excluded.
+        </p>
+      </div>
+
+      <div class="flex flex-col divide-y divide-light-outline dark:divide-dark-outline">
+        <!-- Criteria -->
+        <div class="py-gutter-sm">
+          <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-center justify-between gap-gutter-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            <span data-design-text-token="label" data-i18n="recCriteria" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">
+              Criteria
+            </span>
+            <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">+</span>
+          </button>
+          <div class="accordion-panel hidden pl-gutter-md border-l-2 border-light-outline dark:border-dark-outline mt-gutter-sm flex flex-col gap-gutter-xs">
+            <p data-design-text-token="body" data-i18n="critTarget" class="font-body text-body text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              Stated target: 200 rural health centres opened by 31 October 2026.
+            </p>
+            <p data-design-text-token="body" data-i18n="critThresholds" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+              Came true: 180 or more (90%+) · Partly came true: 100 to 179 (50%–89%) · Did not come true: under 100.
+            </p>
+          </div>
+        </div>
+
+        <!-- How this was decided (Jury table) -->
+        <div class="py-gutter-sm">
+          <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-center justify-between gap-gutter-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            <span data-design-text-token="label" data-i18n="recDecided" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">
+              How this was decided
+            </span>
+            <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">+</span>
+          </button>
+          <div class="accordion-panel hidden pl-gutter-md border-l-2 border-light-outline dark:border-dark-outline mt-gutter-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline dark:border-dark-outline">
+                  <th scope="col" data-design-text-token="label" data-i18n="tblReviewer" class="font-label text-label text-light-on-surface dark:text-dark-on-surface py-gutter-xs pr-gutter-md">Reviewer</th>
+                  <th scope="col" data-design-text-token="label" data-i18n="tblVerdict" class="font-label text-label text-light-on-surface dark:text-dark-on-surface py-gutter-xs pr-gutter-md">Verdict</th>
+                  <th scope="col" data-design-text-token="label" data-i18n="tblBasis" class="font-label text-label text-light-on-surface dark:text-dark-on-surface py-gutter-xs">Basis</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline dark:divide-dark-outline">
+                <tr>
+                  <td data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface py-gutter-sm pr-gutter-md align-top">Anthropic</td>
+                  <td data-design-text-token="body" data-i18n="vPartly" class="font-body text-body text-light-on-surface dark:text-dark-on-surface py-gutter-sm pr-gutter-md align-top">Partly came true</td>
+                  <td data-design-text-token="body" data-i18n="tblAnthropicBasis" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted py-gutter-sm align-top tabular-nums">128 of 200 centres open (64%) in Ministry registry.</td>
+                </tr>
+                <tr>
+                  <td data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface py-gutter-sm pr-gutter-md align-top">OpenAI</td>
+                  <td data-design-text-token="body" data-i18n="vPartly" class="font-body text-body text-light-on-surface dark:text-dark-on-surface py-gutter-sm pr-gutter-md align-top">Partly came true</td>
+                  <td data-design-text-token="body" data-i18n="tblOpenaiBasis" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted py-gutter-sm align-top tabular-nums">Meets 50%–89% numeric threshold under Rule v12.</td>
+                </tr>
+                <tr>
+                  <td data-design-text-token="body" data-i18n="tblHuman" class="font-body text-body text-light-on-surface dark:text-dark-on-surface py-gutter-sm pr-gutter-md align-top">Human editor</td>
+                  <td data-design-text-token="body" data-i18n="vPartly" class="font-body text-body text-light-on-surface dark:text-dark-on-surface py-gutter-sm pr-gutter-md align-top">Partly came true</td>
+                  <td data-design-text-token="body" data-i18n="tblHumanBasis" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted py-gutter-sm align-top tabular-nums">Confirmed on 23 November 2026 against MS-2026-419.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div class="py-gutter-sm">
+          <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-center justify-between gap-gutter-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            <span data-design-text-token="label" data-i18n="recHistory" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">
+              History
+            </span>
+            <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">+</span>
+          </button>
+          <div class="accordion-panel hidden pl-gutter-md border-l-2 border-light-outline dark:border-dark-outline mt-gutter-sm flex flex-col gap-gutter-xs">
+            <p data-design-text-token="body" data-i18n="hist1" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+              5 April 2027 · Item 342 logged from Programme présidentiel 2027.
+            </p>
+            <p data-design-text-token="body" data-i18n="hist2" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+              15 October 2026 · Evidence 1 attached (Ref. MS-2026-419).
+            </p>
+            <p data-design-text-token="body" data-i18n="hist3" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+              22 November 2026 · AI jury assessment completed (Rule v12).
+            </p>
+            <p data-design-text-token="body" data-i18n="hist4" class="font-body text-body text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              23 November 2026 · Verdict confirmed by a person: Partly came true.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiet footer line -->
+    <footer class="pt-gutter-md border-t border-light-outline dark:border-dark-outline">
+      <p data-design-text-token="body" data-i18n="quietNote" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty">
+        Vague statements are kept and will be counted in a later phase.
+      </p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var i18n = {
+        en: {
+          langToggle: 'FR',
+          themeToggleLight: 'Dark',
+          themeToggleDark: 'Light',
+          backHome: '← Home',
+          updateNotice: '29 Nov 2026 · +3 added',
+          changeLogLink: 'Change log →',
+          itemMeta: 'Item 342 · Promise · Health',
+          speakerDate: ', 3 April 2027',
+          translationLabel: 'Translation',
+          translationText: '“Open 200 health centres in rural areas.”',
+          originalLabel: 'Original (French)',
+          vPartly: 'Partly came true',
+          verdictWhen: 'as of 31 Oct 2026',
+          aiJuryHeading: 'AI jury',
+          aiJuryTally: '2 / 2 Partly came true',
+          humanConfirmed: 'Confirmed by a person on 23 November 2026.',
+          summaryHeading: 'Summary',
+          summaryBody1: 'By the 31 October 2026 deadline, 128 multi-disciplinary rural health centres were certified open and staffed in the Ministry of Health registry, representing 64% of the 200 centres promised.',
+          summaryBody2: 'A further 44 sites remained in permitting or construction and were excluded from the count under the registry rule.',
+          chainHeading: 'Based on, in date order',
+          chainStep1Label: 'Said',
+          chainStep1Date: '3 Apr 2027',
+          chainStep1Detail: 'Programme 2027',
+          chainStep2Label: 'Evidence',
+          chainStep2Date: '14 Oct 2026',
+          chainStep2Detail: 'Ministry of Health',
+          chainStep3Label: 'Deadline',
+          chainStep3Date: '31 Oct 2026',
+          chainStep3Detail: 'Stated',
+          chainStep4Label: 'Confirmed',
+          chainStep4Date: '23 Nov 2026',
+          chainStep4Detail: 'Person',
+          rulesHeading: 'Rules applied, version 12',
+          rulesLine1: 'A numeric target is rated partly met when verified figures reach 50% to 89% of the stated number by the deadline.',
+          rulesLine2: 'Only centres listed as open and staffed in the official registry count; planned or permitted sites are excluded.',
+          fullRecordHeading: 'Full record',
+          recEvidence1: 'Evidence 1',
+          ev1Source: 'Official statistics, Ministry of Health — Rural Care Registry Q4 2026 (published 14 October 2026, Ref. MS-2026-419).',
+          ev1Excerpt: 'Table 4B records 128 multi-disciplinary rural health centres certified open and staffed across 64 departments, with 44 additional sites in regional permitting.',
+          recWhere: 'Where it was said',
+          whereDoc: 'Document: Programme présidentiel 2027 — Santé et territoires, Chapter 3, p. 18.',
+          whereMeta: 'Speaker: Jeanne Moreau · Date: 3 April 2027 · Original language: French.',
+          recCriteria: 'Criteria',
+          critTarget: 'Stated target: 200 rural health centres opened by 31 October 2026.',
+          critThresholds: 'Came true: 180 or more (90%+) · Partly came true: 100 to 179 (50%–89%) · Did not come true: under 100.',
+          recDecided: 'How this was decided',
+          tblReviewer: 'Reviewer',
+          tblVerdict: 'Verdict',
+          tblBasis: 'Basis',
+          tblAnthropicBasis: '128 of 200 centres open (64%) in Ministry registry.',
+          tblOpenaiBasis: 'Meets 50%–89% numeric threshold under Rule v12.',
+          tblHuman: 'Human editor',
+          tblHumanBasis: 'Confirmed on 23 November 2026 against MS-2026-419.',
+          recHistory: 'History',
+          hist1: '5 April 2027 · Item 342 logged from Programme présidentiel 2027.',
+          hist2: '15 October 2026 · Evidence 1 attached (Ref. MS-2026-419).',
+          hist3: '22 November 2026 · AI jury assessment completed (Rule v12).',
+          hist4: '23 November 2026 · Verdict confirmed by a person: Partly came true.',
+          quietNote: 'Vague statements are kept and will be counted in a later phase.'
+        },
+        fr: {
+          langToggle: 'EN',
+          themeToggleLight: 'Sombre',
+          themeToggleDark: 'Clair',
+          backHome: '← Accueil',
+          updateNotice: '29 nov. 2026 · +3 ajoutées',
+          changeLogLink: 'Journal →',
+          itemMeta: 'Élément 342 · Promesse · Santé',
+          speakerDate: ', 3 avril 2027',
+          translationLabel: 'Traduction (anglais)',
+          translationText: '“Open 200 health centres in rural areas.”',
+          originalLabel: 'Original (français)',
+          vPartly: 'Partiellement réalisée',
+          verdictWhen: 'au 31 oct. 2026',
+          aiJuryHeading: 'Jury IA',
+          aiJuryTally: '2 / 2 Partiellement réalisée',
+          humanConfirmed: 'Confirmé par une personne le 23 novembre 2026.',
+          summaryHeading: 'Résumé',
+          summaryBody1: 'À l’échéance du 31 octobre 2026, 128 maisons de santé rurales pluridisciplinaires étaient recensées comme ouvertes et pourvues en personnel dans le registre du ministère de la Santé, soit 64 % des 200 annoncées.',
+          summaryBody2: '44 autres sites restaient en instruction ou en travaux et ont été exclus du décompte selon la règle du registre.',
+          chainHeading: 'Fondé sur, par ordre chronologique',
+          chainStep1Label: 'Déclaré',
+          chainStep1Date: '3 avr. 2027',
+          chainStep1Detail: 'Programme 2027',
+          chainStep2Label: 'Preuve',
+          chainStep2Date: '14 oct. 2026',
+          chainStep2Detail: 'Ministère de la Santé',
+          chainStep3Label: 'Échéance',
+          chainStep3Date: '31 oct. 2026',
+          chainStep3Detail: 'Énoncée',
+          chainStep4Label: 'Confirmé',
+          chainStep4Date: '23 nov. 2026',
+          chainStep4Detail: 'Personne',
+          rulesHeading: 'Règles appliquées, version 12',
+          rulesLine1: 'Un objectif chiffré est jugé partiellement atteint lorsque les données vérifiées atteignent 50 % à 89 % du nombre annoncé à l’échéance.',
+          rulesLine2: 'Seules les maisons de santé ouvertes et dotées de personnel dans le registre officiel sont comptées ; les projets en cours sont exclus.',
+          fullRecordHeading: 'Dossier complet',
+          recEvidence1: 'Preuve 1',
+          ev1Source: 'Statistiques officielles, ministère de la Santé — Registre soins ruraux T4 2026 (publié le 14 octobre 2026, réf. MS-2026-419).',
+          ev1Excerpt: 'Le tableau 4B recense 128 maisons de santé rurales ouvertes et dotées de personnel dans 64 départements, et 44 sites en cours d’autorisation.',
+          recWhere: 'Où cela a été dit',
+          whereDoc: 'Document : Programme présidentiel 2027 — Santé et territoires, chapitre 3, p. 18.',
+          whereMeta: 'Auteur : Jeanne Moreau · Date : 3 avril 2027 · Langue d’origine : français.',
+          recCriteria: 'Critères',
+          critTarget: 'Objectif annoncé : 200 maisons de santé rurales ouvertes avant le 31 octobre 2026.',
+          critThresholds: 'Réalisée : 180 ou plus (90 %+) · Partiellement réalisée : 100 à 179 (50 %–89 %) · Non réalisée : moins de 100.',
+          recDecided: 'Comment cela a été décidé',
+          tblReviewer: 'Évaluateur',
+          tblVerdict: 'Verdict',
+          tblBasis: 'Motif',
+          tblAnthropicBasis: '128 centres sur 200 ouverts (64 %) au registre ministériel.',
+          tblOpenaiBasis: 'Atteint le seuil de 50 %–89 % selon la règle v12.',
+          tblHuman: 'Éditeur humain',
+          tblHumanBasis: 'Confirmé le 23 novembre 2026 d’après MS-2026-419.',
+          recHistory: 'Historique',
+          hist1: '5 avril 2027 · Élément 342 enregistré depuis Programme présidentiel 2027.',
+          hist2: '15 octobre 2026 · Preuve 1 jointe (réf. MS-2026-419).',
+          hist3: '22 novembre 2026 · Évaluation du jury IA terminée (règle v12).',
+          hist4: '23 novembre 2026 · Verdict confirmé par une personne : Partiellement réalisée.',
+          quietNote: 'Les déclarations vagues sont conservées et seront comptées dans une phase ultérieure.'
+        }
+      };
+
+      var lang = 'en';
+      var isDark = false;
+
+      var langBtn = document.getElementById('lang-toggle');
+      var themeBtn = document.getElementById('theme-toggle');
+
+      function applyText() {
+        var dict = i18n[lang];
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n');
+          if (key === 'themeToggle') {
+            el.textContent = isDark ? dict.themeToggleDark : dict.themeToggleLight;
+          } else if (dict[key]) {
+            el.textContent = dict[key];
+          }
+        });
+      }
+
+      document.querySelectorAll('.accordion-trigger').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          var expanded = trigger.getAttribute('aria-expanded') === 'true';
+          var panel = trigger.nextElementSibling;
+          var sign = trigger.querySelector('.accordion-sign');
+          trigger.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          panel.classList.toggle('hidden', expanded);
+          sign.textContent = expanded ? '+' : '\u2212';
+        });
+      });
+
+      langBtn.addEventListener('click', function () {
+        lang = lang === 'en' ? 'fr' : 'en';
+        applyText();
+      });
+
+      themeBtn.addEventListener('click', function () {
+        isDark = !isDark;
+        document.documentElement.classList.toggle('dark', isDark);
+        applyText();
+      });
+    })();
+  </script>
+
+
+</body></html>

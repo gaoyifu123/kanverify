@@ -1,0 +1,258 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KANVERIFY — Method (Dark, Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'verdict-unverifiable': '#D8D4CA',
+        'verdict-pending': '#F1EFEA',
+        'verdict-assessed': '#E9D7A6',
+        'verdict-true': '#ABC7E3',
+        'verdict-partly': '#C8BFE2',
+        'verdict-false': '#DBC2B0',
+        'on-verdict': '#1C1C1A',
+        'light-background': '#F7F6F3',
+        'light-on-background': '#1C1C1A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1C1C1A',
+        'light-on-surface-muted': '#4A4945',
+        'light-primary': '#1D4F7A',
+        'light-on-primary': '#FFFFFF',
+        'light-outline': '#979490',
+        'dark-background': '#161614',
+        'dark-on-background': '#F2F0EA',
+        'dark-surface': '#20201D',
+        'dark-on-surface': '#F2F0EA',
+        'dark-on-surface-muted': '#B8B5AD',
+        'dark-primary': '#7EB0DB',
+        'dark-on-primary': '#101E2B',
+        'dark-outline': '#6A6A67',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'title': ['"Source Serif 4"', 'sans-serif'],
+        'quote': ['"Source Serif 4"', 'sans-serif'],
+        'body': ['"system-ui"', 'sans-serif'],
+        'label': ['"system-ui"', 'sans-serif'],
+      },
+      fontSize: {
+        'title-serif': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'quote-serif': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '0ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body text-body min-h-[884px] antialiased" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-gutter-lg md:py-gutter-xl flex flex-col gap-section">
+    <header class="flex flex-col gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-baseline gap-gutter-md">
+          <a href="../home-mobile/HomeMobile.html" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface rounded-sm">
+            <span data-design-text-token="title-serif">KANVERIFY</span>
+          </a>
+          <a href="../home-mobile/HomeMobile.html" data-design-text-token="body" data-i18n="backHome" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 rounded-sm">
+            ← Home
+          </a>
+        </div>
+        <div class="flex items-center gap-gutter-md">
+          <button id="lang-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label">
+            <span data-design-text-token="label" data-i18n="langToggle">FR</span>
+          </button>
+          <button id="theme-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label">
+            <span data-design-text-token="label" data-i18n="themeToggle">Light</span>
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+        <p data-design-text-token="body" data-i18n="updateNotice" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+          29 Nov 2026 · +3 added
+        </p>
+        <a href="../corrections-mobile/CorrectionsMobile.html" data-design-text-token="body" data-i18n="changeLogLink" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 rounded-sm">
+          Corrections →
+        </a>
+      </div>
+    </header>
+    <main class="w-full max-w-2xl flex flex-col gap-gutter-xl">
+      <section class="flex flex-col gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-lg">
+        <h1 data-design-text-token="title-serif" data-i18n="pageTitle" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+          Method, version 12
+        </h1>
+        <p data-design-text-token="body" data-i18n="pageLead" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty">
+          How KANVERIFY selects public statements, checks them against primary documents, and records verdicts without scores or rankings.
+        </p>
+      </section>
+
+      <!-- Contents list -->
+      <nav aria-label="Contents" class="flex flex-col gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-lg">
+        <h2 data-design-text-token="label" data-i18n="contentsHeading" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Contents</h2>
+        <ol class="flex flex-col gap-gutter-xs list-decimal list-inside">
+          <li><a href="#sec-recorded" data-design-text-token="body" data-i18n="toc1" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4">What is recorded</a></li>
+          <li><a href="#sec-verdicts" data-design-text-token="body" data-i18n="toc2" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4">The six verdicts</a></li>
+          <li><a href="#sec-jury" data-design-text-token="body" data-i18n="toc3" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4">How the AI jury works</a></li>
+          <li><a href="#sec-deadlines" data-design-text-token="body" data-i18n="toc4" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4">Deadlines and corrections</a></li>
+          <li><a href="#sec-vague" data-design-text-token="body" data-i18n="toc5" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4">What is not counted yet</a></li>
+        </ol>
+      </nav>
+
+      <!-- Section 1 -->
+      <section id="sec-recorded" class="flex flex-col gap-gutter-sm">
+        <h2 data-design-text-token="title-serif" data-i18n="s1Title" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">1. What is recorded</h2>
+        <p data-design-text-token="body" data-i18n="s1P1" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">
+          Every entry begins with a verbatim quote taken from a dated public document: an election programme, a televised debate transcript, or a published speech. We never paraphrase the original claim, and when a statement was made in French, the English site shows both the translation and the original French text.
+        </p>
+        <p data-design-text-token="body" data-i18n="s1P2" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty">
+          Anything a public figure said outside the listed source documents for their page is not included. Scope is always stated at the top of each person’s record.
+        </p>
+      </section>
+
+      <!-- Section 2: Six verdicts -->
+      <section id="sec-verdicts" class="flex flex-col gap-gutter-md border-t border-light-outline dark:border-dark-outline pt-gutter-lg">
+        <h2 data-design-text-token="title-serif" data-i18n="s2Title" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">2. The six verdicts</h2>
+        <div class="flex flex-col divide-y divide-light-outline dark:divide-dark-outline border-t border-b border-light-outline dark:border-dark-outline">
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-gutter-sm py-gutter-sm">
+          <div class="shrink-0 sm:w-48">
+            <span data-component-id="chip-unverifiable" data-component-type="chip" data-component-variant="verdict" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-verdict-unverifiable text-on-verdict">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0"><rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="#1C1C1A" stroke-width="1"></rect><line x1="2" y1="4" x2="12" y2="4" stroke="#1C1C1A" stroke-width="1"></line><line x1="2" y1="7" x2="12" y2="7" stroke="#1C1C1A" stroke-width="1"></line><line x1="2" y1="10" x2="12" y2="10" stroke="#1C1C1A" stroke-width="1"></line></svg>
+              <span data-design-text-token="label" data-i18n="vUnverifiable" class="font-label text-label">Unverifiable</span>
+            </span>
+          </div>
+          <p data-design-text-token="body" data-i18n="mUnverifiable" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">The wording contains no measurable target or checkable condition.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-gutter-sm py-gutter-sm">
+          <div class="shrink-0 sm:w-48">
+            <span data-component-id="chip-pending" data-component-type="chip" data-component-variant="verdict" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-verdict-pending text-on-verdict">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0"><rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="#1C1C1A" stroke-width="1"></rect></svg>
+              <span data-design-text-token="label" data-i18n="vPending" class="font-label text-label">Pending</span>
+            </span>
+          </div>
+          <p data-design-text-token="body" data-i18n="mPending" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">The stated deadline has not yet passed.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-gutter-sm py-gutter-sm">
+          <div class="shrink-0 sm:w-48">
+            <span data-component-id="chip-assessed" data-component-type="chip" data-component-variant="verdict" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-verdict-assessed text-on-verdict">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0"><rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="#1C1C1A" stroke-width="1"></rect><circle cx="4" cy="4" r="1" fill="#1C1C1A"></circle><circle cx="10" cy="4" r="1" fill="#1C1C1A"></circle><circle cx="7" cy="7" r="1" fill="#1C1C1A"></circle><circle cx="4" cy="10" r="1" fill="#1C1C1A"></circle><circle cx="10" cy="10" r="1" fill="#1C1C1A"></circle></svg>
+              <span data-design-text-token="label" data-i18n="vAssessed" class="font-label text-label">To be assessed</span>
+            </span>
+          </div>
+          <p data-design-text-token="body" data-i18n="mAssessed" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">The deadline has passed, but required official records are not yet published.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-gutter-sm py-gutter-sm">
+          <div class="shrink-0 sm:w-48">
+            <span data-component-id="chip-true" data-component-type="chip" data-component-variant="verdict" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-verdict-true text-on-verdict">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0"><rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="#1C1C1A" stroke-width="1"></rect><line x1="2" y1="6" x2="6" y2="2" stroke="#1C1C1A" stroke-width="1"></line><line x1="2" y1="12" x2="12" y2="2" stroke="#1C1C1A" stroke-width="1"></line><line x1="8" y1="12" x2="12" y2="8" stroke="#1C1C1A" stroke-width="1"></line></svg>
+              <span data-design-text-token="label" data-i18n="vTrue" class="font-label text-label">Came true</span>
+            </span>
+          </div>
+          <p data-design-text-token="body" data-i18n="mTrue" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">Documentary evidence confirms the stated outcome was met.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-gutter-sm py-gutter-sm">
+          <div class="shrink-0 sm:w-48">
+            <span data-component-id="chip-partly" data-component-type="chip" data-component-variant="verdict" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-verdict-partly text-on-verdict">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0"><rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="#1C1C1A" stroke-width="1"></rect><line x1="4" y1="2" x2="4" y2="12" stroke="#1C1C1A" stroke-width="1"></line><line x1="7" y1="2" x2="7" y2="12" stroke="#1C1C1A" stroke-width="1"></line><line x1="10" y1="2" x2="10" y2="12" stroke="#1C1C1A" stroke-width="1"></line></svg>
+              <span data-design-text-token="label" data-i18n="vPartly" class="font-label text-label">Partly came true</span>
+            </span>
+          </div>
+          <p data-design-text-token="body" data-i18n="mPartly" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">Verified figures reached 50% to 89% of the target, or part of a multi-part pledge.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-gutter-sm py-gutter-sm">
+          <div class="shrink-0 sm:w-48">
+            <span data-component-id="chip-false" data-component-type="chip" data-component-variant="verdict" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-verdict-false text-on-verdict">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0"><rect x="0.5" y="0.5" width="13" height="13" fill="none" stroke="#1C1C1A" stroke-width="1"></rect><line x1="2" y1="8" x2="6" y2="12" stroke="#1C1C1A" stroke-width="1"></line><line x1="2" y1="2" x2="12" y2="12" stroke="#1C1C1A" stroke-width="1"></line><line x1="8" y1="2" x2="12" y2="6" stroke="#1C1C1A" stroke-width="1"></line></svg>
+              <span data-design-text-token="label" data-i18n="vFalse" class="font-label text-label">Did not come true</span>
+            </span>
+          </div>
+          <p data-design-text-token="body" data-i18n="mFalse" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">Official records show the stated outcome was not met by the deadline.</p>
+        </div>
+        </div>
+      </section>
+
+      <!-- Section 3 -->
+      <section id="sec-jury" class="flex flex-col gap-gutter-sm border-t border-light-outline dark:border-dark-outline pt-gutter-lg">
+        <h2 data-design-text-token="title-serif" data-i18n="s3Title" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">3. How the AI jury works</h2>
+        <p data-design-text-token="body" data-i18n="s3P1" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">
+          Once primary documentary evidence is attached, independent models from separate providers review the quote, the stated deadline, and the official record under the current rulebook. Every vote—including any dissent—is published in the item’s jury table before a human editor confirms the final entry.
+        </p>
+      </section>
+
+      <!-- Section 4 -->
+      <section id="sec-deadlines" class="flex flex-col gap-gutter-sm border-t border-light-outline dark:border-dark-outline pt-gutter-lg">
+        <h2 data-design-text-token="title-serif" data-i18n="s4Title" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">4. Deadlines and corrections</h2>
+        <p data-design-text-token="body" data-i18n="s4P1" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">
+          When an error in attribution, translation, or evidence is found, the item is either corrected with a dated note on the Corrections page or withdrawn in full with the reason stated.
+        </p>
+      </section>
+
+      <!-- Section 5 -->
+      <section id="sec-vague" class="flex flex-col gap-gutter-sm border-t border-light-outline dark:border-dark-outline pt-gutter-lg">
+        <h2 data-design-text-token="title-serif" data-i18n="s5Title" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">5. What is not counted yet</h2>
+        <p data-design-text-token="body" data-i18n="s5P1" class="font-body text-body text-light-on-surface dark:text-dark-on-surface text-pretty">
+          KANVERIFY publishes counts by status, never percentage scores, grades, or rankings of people. Vague statements are kept in the archive and will be counted in a later phase.
+        </p>
+      </section>
+    </main>
+    <footer class="pt-gutter-md border-t border-light-outline dark:border-dark-outline">
+      <p data-design-text-token="body" data-i18n="quietNote" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty">
+        Vague statements are kept and will be counted in a later phase.
+      </p>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      var i18n = {"en": {"langToggle": "FR", "themeToggleLight": "Dark", "themeToggleDark": "Light", "backHome": "← Home", "updateNotice": "29 Nov 2026 · +3 added", "changeLogLink": "Corrections →", "pageTitle": "Method, version 12", "pageLead": "How KANVERIFY selects public statements, checks them against primary documents, and records verdicts without scores or rankings.", "contentsHeading": "Contents", "toc1": "What is recorded", "toc2": "The six verdicts", "toc3": "How the AI jury works", "toc4": "Deadlines and corrections", "toc5": "What is not counted yet", "s1Title": "1. What is recorded", "s1P1": "Every entry begins with a verbatim quote taken from a dated public document: an election programme, a televised debate transcript, or a published speech. We never paraphrase the original claim, and when a statement was made in French, the English site shows both the translation and the original French text.", "s1P2": "Anything a public figure said outside the listed source documents for their page is not included. Scope is always stated at the top of each person’s record.", "s2Title": "2. The six verdicts", "vUnverifiable": "Unverifiable", "mUnverifiable": "The wording contains no measurable target or checkable condition.", "vPending": "Pending", "mPending": "The stated deadline has not yet passed.", "vAssessed": "To be assessed", "mAssessed": "The deadline has passed, but required official records are not yet published.", "vTrue": "Came true", "mTrue": "Documentary evidence confirms the stated outcome was met.", "vPartly": "Partly came true", "mPartly": "Verified figures reached 50% to 89% of the target, or part of a multi-part pledge.", "vFalse": "Did not come true", "mFalse": "Official records show the stated outcome was not met by the deadline.", "s3Title": "3. How the AI jury works", "s3P1": "Once primary documentary evidence is attached, independent models from separate providers review the quote, the stated deadline, and the official record under the current rulebook. Every vote—including any dissent—is published in the item’s jury table before a human editor confirms the final entry.", "s4Title": "4. Deadlines and corrections", "s4P1": "When an error in attribution, translation, or evidence is found, the item is either corrected with a dated note on the Corrections page or withdrawn in full with the reason stated.", "s5Title": "5. What is not counted yet", "s5P1": "KANVERIFY publishes counts by status, never percentage scores, grades, or rankings of people. Vague statements are kept in the archive and will be counted in a later phase.", "quietNote": "Vague statements are kept and will be counted in a later phase."}, "fr": {"langToggle": "EN", "themeToggleLight": "Sombre", "themeToggleDark": "Clair", "backHome": "← Accueil", "updateNotice": "29 nov. 2026 · +3 ajoutées", "changeLogLink": "Corrections →", "pageTitle": "Méthode, version 12", "pageLead": "Comment KANVERIFY sélectionne les déclarations publiques, les vérifie d’après les documents originaux et consigne les verdicts sans note ni classement.", "contentsHeading": "Sommaire", "toc1": "Ce qui est consigné", "toc2": "Les six verdicts", "toc3": "Fonctionnement du jury IA", "toc4": "Échéances et corrections", "toc5": "Ce qui n’est pas encore compté", "s1Title": "1. Ce qui est consigné", "s1P1": "Chaque fiche part d’une citation exacte issue d’un document public daté : programme électoral, transcription de débat ou discours publié.", "s1P2": "Tout propos tenu en dehors des documents listés sur la page d’une personne n’est pas inclus.", "s2Title": "2. Les six verdicts", "vUnverifiable": "Invérifiable", "mUnverifiable": "La formulation ne contient aucun objectif mesurable ni critère vérifiable.", "vPending": "En attente", "mPending": "L’échéance indiquée n’est pas encore dépassée.", "vAssessed": "À évaluer", "mAssessed": "L’échéance est passée, mais les données officielles manquent encore.", "vTrue": "Réalisée", "mTrue": "Les documents officiels confirment que le résultat annoncé est atteint.", "vPartly": "Partiellement réalisée", "mPartly": "Les chiffres vérifiés atteignent 50 % à 89 % de l’objectif annoncé.", "vFalse": "Non réalisée", "mFalse": "Les documents officiels montrent que le résultat n’a pas été atteint à l’échéance.", "s3Title": "3. Fonctionnement du jury IA", "s3P1": "Une fois les preuves jointes, des modèles indépendants examinent la citation et les documents selon les règles en vigueur avant confirmation humaine.", "s4Title": "4. Échéances et corrections", "s4P1": "Toute erreur d’attribution ou de source est consignée avec sa date sur la page Corrections, ou entraîne le retrait motivé de l’élément.", "s5Title": "5. Ce qui n’est pas encore compté", "s5P1": "KANVERIFY publie des décomptes par statut, jamais de note ni de classement. Les déclarations vagues sont conservées pour une phase ultérieure.", "quietNote": "Les déclarations vagues sont conservées et seront comptées dans une phase ultérieure."}};
+      var lang = 'en';
+      var isDark = true;
+      var langBtn = document.getElementById('lang-toggle');
+      var themeBtn = document.getElementById('theme-toggle');
+      function applyText() {
+        var dict = i18n[lang];
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n');
+          if (key === 'themeToggle') {
+            el.textContent = isDark ? dict.themeToggleDark : dict.themeToggleLight;
+          } else if (dict[key]) {
+            el.textContent = dict[key];
+          }
+        });
+      }
+      if (langBtn) langBtn.addEventListener('click', function () { lang = lang === 'en' ? 'fr' : 'en'; applyText(); });
+      if (themeBtn) themeBtn.addEventListener('click', function () { isDark = !isDark; document.documentElement.classList.toggle('dark', isDark); applyText(); });
+    })();
+  </script>
+
+
+</body></html>

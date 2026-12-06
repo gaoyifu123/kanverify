@@ -85,6 +85,38 @@ the options given, the founder's words, objections, and evidence.
    - the Gemini API key;
    - the lawyer question before promotion.
 5. **The 0019 rollout** must fit around launch work without pushing it back (0019).
+6. **Launch blocker: no verdict can be published.** The translation step for evidence excerpts was never built.
+   - Background: decision 3, "jury → translation → desk", and the open item in `docs/log/2026-11-22-desk-output.md`,
+     item 7.
+   - The ledger's bilingual rule therefore stops C on every outcome verdict. The founder hit it on c46 on
+     2026-12-06.
+   - Must be built before 23 December. It is high-risk: it touches the packs and the confirm path.
+7. **Desk redesign (D8, D9).**
+   - Stitch screens D1–D6 are in `stitch_kanverify_review_desk/` (project root, untracked), from Stitch project
+     15253383108386063646.
+   - Brief: `design/stitch-brief-desk.md`.
+   - Still to do:
+     - review the screens against the brief's 15 problems;
+     - write the developer spec (plain CSS, system fonts: the export loads Tailwind and Google Fonts);
+     - implement it in `src/desk-view.js` and `desk.css`.
+   - The stopped designer agent's `design/mockups/desk-verdict-v2.html` and `design/review-desk-v2.md` are unreviewed;
+     keep them as reference or delete them.
+   - Rendering bug seen at the desk: an excerpt shows `n&deg;` (an entity escaped twice).
+8. **Majority rule decided (D13, F4).** "原则是多数决定": the majority of the jury decides, and a tie goes to the
+   founder.
+   - Needs a decision record and a methodology note (Fable review) before `src/jury.js` and the desk change.
+   - The design decisions for both Stitch designs (F1–F5, S1–S6, R1–R4) are in
+     `design/stitch-critique-2026-12-06.md`; write the developer specs from it.
+9. **Jury of 4 models? (D11).** The founder had Stitch draw Claude, GPT, Gemini and Mistral. He decides on Monday
+   whether the real jury changes. Costs: twice the calls, and two more keys.
+10. **Public-site redesign in Stitch (D10): received; build to Stitch's layout (D13).** 48 screens are in
+   `stitch_kanverify_public_verification_portal/`, from Stitch project 17827333747832112356.
+   - Rule check: in the stand-in log under D10.
+   - **Do not copy the method page's "90%+ = came true" thresholds**: Stitch made them up, and they contradict OC-2.
+   - Still to do:
+     - the founder's visual verdict;
+     - a developer spec for `src/site.js`;
+     - the French text for the pages that lack it.
 
 ## Principle check
 

@@ -4,11 +4,49 @@
 - **From:** the KANVERIFY founder. Written on 2026-11-30 from the project's frozen MVP design spec (`design/DESIGN.md`,
   `ia.md`, `tokens.md`, `components.md`, `review-desk.md`).
 - **How to use this file:**
-  1. Read Parts 1–5 once.
+  1. Parts 1–7 are for the person, not for Stitch: read them once. Do not paste them into Stitch whole; Prompt 0
+     already sums them up.
   2. Start a Stitch project, choose **Web**, and paste **Prompt 0 (project context)** from Part 8 first.
-  3. Paste one screen prompt at a time.
-  4. Design every screen at **375 px (phone) first**, then at **1440 px (desktop)**, each in **light and dark** theme.
-  5. Send back the deliverables listed in Part 9.
+  3. Then paste **Part 7 (sample data)** as it is, with the line "Use only this sample data in every screen."
+  4. Paste one screen prompt at a time.
+  5. When a screen breaks a rule, paste that rule from Part 2 or Part 4 as a correction, e.g. "Fix this: no green or
+     red, no ticks" followed by the rule's text.
+  6. Design every screen at **375 px (phone) first**, then at **1440 px (desktop)**, each in **light and dark** theme.
+  7. Send back the deliverables listed in Part 9.
+
+## Update 2026-12-06: read this first
+
+Founder decisions since this brief was written change what the site shows at launch. Where this box and the parts
+below disagree, this box wins.
+
+1. **Launch: around 23 December 2026, France and the United States.**
+2. **Phase 1 shows only checkable promises.**
+   - Five verdicts appear at launch: Pending, To be assessed, Came true, Partly came true, Did not come true.
+   - **"Unverifiable" items and predictions come in phase 2.** Still draw them (item state (d), the "Prediction"
+     label), because the design must hold them later.
+   - Every screen must also look right with **Unverifiable 0** and **no predictions**: the counts still show all six
+     verdicts, zeros included (Part 2, rule 1).
+   - Add one quiet line on the Home and Method pages: *"Vague statements are kept and will be counted in a later
+     phase."* / « Les déclarations trop vagues sont conservées et seront comptées dans une phase ultérieure. »
+3. **Same family as the review desk** designed in Stitch on 6 December: same tokens, same verdict hues and
+   patterns, same calm book-like feel. The site is public, mobile-first and in two languages; the desk is private
+   and desktop-only.
+4. **The AI jury: two to four models, each from a different company.** Today there are two (Anthropic, OpenAI).
+   The founder asked for a 4-model jury in the desk mockups (adding Google and Mistral); the final number is not
+   decided yet.
+   - The jury line and the jury table must work for 2, 3 or 4 votes.
+   - Draw two in the sample data, and one variant of the item page with four votes, 3 : 1.
+5. **Fonts and code.** Stitch previews may use Tailwind and Google Fonts. The real site loads nothing from other
+   servers and is rebuilt by hand in plain CSS with system fonts (Part 2, rule 10), so do not rely on a web font
+   for the look.
+6. **Order of work if time is short:**
+   1. Prompt 0 (context);
+   2. Prompt 1, Home (the main page);
+   3. Prompt 4, Item page;
+   4. Prompt 2, Person page;
+   5. the rest.
+
+---
 
 All sample content in this file is **fictional**. Use only the fictional people, quotes and documents in Part 7. Never put a real
 politician's name next to a verdict in a mockup: a mockup showing a real person with "Did not come true" could be
@@ -380,7 +418,10 @@ came true 2 · Did not come true 1.
 > chip with a muted hue and a line-pattern square: Unverifiable (stone #D8D4CA, horizontal lines), Pending (paper
 > #F1EFEA, blank), To be assessed (ochre #E9D7A6, dots), Came true (blue #ABC7E3, "/" lines), Partly came true
 > (lavender #C8BFE2, vertical lines), Did not come true (clay #DBC2B0, "\" lines). Every verdict is always followed
-> by two lines of its reason. Use only the fictional sample data I give you.
+> by two lines of its reason. Use only the fictional sample data I give you. At launch the site holds only checkable
+> promises (no "Unverifiable" items and no predictions yet), so every count must still show all six verdicts with
+> zeros. Keep the same visual family as the KANVERIFY review desk in this account, but this is the public site:
+> mobile-first and bilingual.
 
 **Prompt 1: Home.**
 
@@ -393,7 +434,8 @@ came true 2 · Did not come true 1.
 > Below that, a grid of white cards: 1 column on mobile, 3 on desktop. Each card shows the person's name and date,
 > the quote in serif (max 3 lines), the verdict chip, a "Promise" label and two lines of summary.
 > At the bottom, an alphabetical list "People and parties" showing name · kind · country · item count.
-> No statistics and no featured items.
+> No statistics and no featured items. One quiet line near the bottom: "Vague statements are kept and will be counted
+> in a later phase."
 
 **Prompt 2: Person page.**
 
@@ -442,6 +484,9 @@ came true 2 · Did not come true 1.
 > - "Unverifiable": the chain shows "The wording itself · Vague · no deadline".
 > - "Pending": a deadline only.
 > - "Withdrawn": only the notice, the date, the reason and a link to Corrections.
+>
+> Then one more variant of item 341 with an AI jury of four models from four companies (Anthropic, OpenAI, Google,
+> Mistral) voting 3 : 1: the jury line reads "AI jury: 3 of 4 say Came true", and the jury table lists all four votes.
 
 **Prompt 6: Method page, Corrections page and Language choice page.**
 

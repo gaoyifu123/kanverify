@@ -1,0 +1,673 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KANVERIFY — Health (Dark, Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'verdict-unverifiable': '#D8D4CA',
+        'verdict-pending': '#F1EFEA',
+        'verdict-assessed': '#E9D7A6',
+        'verdict-true': '#ABC7E3',
+        'verdict-partly': '#C8BFE2',
+        'verdict-false': '#DBC2B0',
+        'on-verdict': '#1C1C1A',
+        'light-background': '#F7F6F3',
+        'light-on-background': '#1C1C1A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1C1C1A',
+        'light-on-surface-muted': '#4A4945',
+        'light-primary': '#1D4F7A',
+        'light-on-primary': '#FFFFFF',
+        'light-outline': '#979490',
+        'dark-background': '#161614',
+        'dark-on-background': '#F2F0EA',
+        'dark-surface': '#20201D',
+        'dark-on-surface': '#F2F0EA',
+        'dark-on-surface-muted': '#B8B5AD',
+        'dark-primary': '#7EB0DB',
+        'dark-on-primary': '#101E2B',
+        'dark-outline': '#6A6A67',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'title': ['"Source Serif 4"', 'sans-serif'],
+        'quote': ['"Source Serif 4"', 'sans-serif'],
+        'body': ['"system-ui"', 'sans-serif'],
+        'label': ['"system-ui"', 'sans-serif'],
+      },
+      fontSize: {
+        'title-serif': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'quote-serif': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '0ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body text-body min-h-[1024px] antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl py-gutter-lg md:py-gutter-xl flex flex-col gap-section">
+
+    <!-- Shared Top Bar + Compact Change Log -->
+    <header class="flex flex-col gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-baseline gap-gutter-md">
+          <a href="../home-mobile/HomeDesktop.html" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            <span data-design-text-token="title-serif">KANVERIFY</span>
+          </a>
+          <a href="../home-mobile/HomeDesktop.html" data-design-text-token="body" data-i18n="backHome" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+            ← Home
+          </a>
+        </div>
+        <div class="flex items-center gap-gutter-md">
+          <button id="lang-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="label" data-i18n="langToggle">FR</span>
+          </button>
+          <button id="theme-toggle" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="label" data-i18n="themeToggle">Light</span>
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+        <p data-design-text-token="body" data-i18n="updateNotice" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+          29 Nov 2026 · +2 added
+        </p>
+        <a href="#change-log" data-design-text-token="body" data-i18n="changeLogLink" class="font-body text-body text-light-primary dark:text-dark-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+          Change log →
+        </a>
+      </div>
+    </header>
+
+    <!-- Topic Title & Summary Counts -->
+    <section aria-labelledby="topic-heading" class="flex flex-col gap-gutter-md border-b border-light-outline dark:border-dark-outline pb-gutter-md">
+      <div class="flex flex-col gap-gutter-xs">
+        <h1 id="topic-heading" data-design-text-token="title-serif" data-i18n="topicTitle" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+          Health
+        </h1>
+        <p data-design-text-token="body" data-i18n="topicSub" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+          4 public figures · 14 items recorded across France, Sweden, and Canada
+        </p>
+      </div>
+
+      <div aria-label="Topic archive counts" class="grid grid-cols-3 gap-gutter-sm md:gap-gutter-lg pt-gutter-xs">
+        <div class="flex flex-col gap-gutter-xs border-l-2 border-light-primary dark:border-dark-primary pl-gutter-sm">
+          <span data-design-text-token="title-serif" class="font-label text-title-serif text-light-primary dark:text-dark-primary tabular-nums">14</span>
+          <span data-design-text-token="body" data-i18n="countLogged" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">Logged</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs border-l-2 border-light-primary dark:border-dark-primary pl-gutter-sm">
+          <span data-design-text-token="title-serif" class="font-label text-title-serif text-light-primary dark:text-dark-primary tabular-nums">7</span>
+          <span data-design-text-token="body" data-i18n="countVerified" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">Verified</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs border-l-2 border-light-primary dark:border-dark-primary pl-gutter-sm">
+          <span data-design-text-token="title-serif" class="font-label text-title-serif text-light-primary dark:text-dark-primary tabular-nums">4</span>
+          <span data-design-text-token="body" data-i18n="countPending" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">Pending (not due)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SVG Pattern Definitions -->
+    <svg width="0" height="0" class="absolute w-0 h-0 overflow-hidden pointer-events-none" aria-hidden="true">
+      <defs>
+        <pattern id="pat-unverifiable" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#D8D4CA"></rect>
+          <line x1="0" y1="3" x2="8" y2="3" stroke="#1C1C1A" stroke-width="1"></line>
+          <line x1="0" y1="7" x2="8" y2="7" stroke="#1C1C1A" stroke-width="1"></line>
+        </pattern>
+        <pattern id="pat-pending" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#F1EFEA"></rect>
+        </pattern>
+        <pattern id="pat-assessed" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#E9D7A6"></rect>
+          <circle cx="4" cy="4" r="1" fill="#1C1C1A"></circle>
+        </pattern>
+        <pattern id="pat-true" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#ABC7E3"></rect>
+          <line x1="0" y1="8" x2="8" y2="0" stroke="#1C1C1A" stroke-width="1"></line>
+        </pattern>
+        <pattern id="pat-partly" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#C8BFE2"></rect>
+          <line x1="4" y1="0" x2="4" y2="8" stroke="#1C1C1A" stroke-width="1"></line>
+        </pattern>
+        <pattern id="pat-false" width="8" height="8" patternUnits="userSpaceOnUse">
+          <rect width="8" height="8" fill="#DBC2B0"></rect>
+          <line x1="0" y1="0" x2="8" y2="8" stroke="#1C1C1A" stroke-width="1"></line>
+        </pattern>
+      </defs>
+    </svg>
+
+    <main class="flex flex-col gap-section">
+      <!-- Topic Selector with Counts + Country Filter + Order Selector -->
+      <section aria-label="Topic and filters" class="flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-gutter-sm" role="navigation" aria-label="Topics">
+          <a href="#health" aria-current="page" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-primary dark:border-dark-primary bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-body tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="body" data-i18n="tHealth">Health 14</span>
+          </a>
+          <a href="#transport" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="body" data-i18n="tTransport">Transport 9</span>
+          </a>
+          <a href="#education" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="body" data-i18n="tEducation">Education 7</span>
+          </a>
+          <a href="#energy" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="body" data-i18n="tEnergy">Energy 6</span>
+          </a>
+          <a href="#housing" class="px-gutter-sm py-gutter-xs rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <span data-design-text-token="body" data-i18n="tHousing">Housing 4</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-gutter-sm md:gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label" data-i18n="countryLabel" class="font-label text-label text-light-on-surface-muted dark:text-dark-on-surface-muted">Country</span>
+            <select id="filter-country" class="w-full rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body px-gutter-sm py-gutter-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+              <option value="all" data-i18n="optAllCountries">All</option>
+              <option value="France">France</option>
+              <option value="Sweden">Sweden</option>
+              <option value="Canada">Canada</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label" data-i18n="orderLabel" class="font-label text-label text-light-on-surface-muted dark:text-dark-on-surface-muted">Order</span>
+            <select id="order-select" class="w-full rounded-sm border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body px-gutter-sm py-gutter-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+              <option value="name" data-i18n="optByName">By name</option>
+              <option value="count" data-i18n="optByCount">By number of items</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <!-- Shared-Scale Six-Segment Horizontal Bars per Person -->
+      <section aria-labelledby="bars-heading" class="flex flex-col gap-gutter-md border-b border-light-outline dark:border-dark-outline pb-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 id="bars-heading" data-design-text-token="label" data-i18n="barsHeading" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">
+            Counts by person (shared scale)
+          </h2>
+          <p data-design-text-token="body" data-i18n="barsSub" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">
+            Order of counts: Unverifiable · Pending · To be assessed · Came true · Partly came true · Did not come true.
+          </p>
+        </div>
+
+        <!-- 6-Verdict Motif Legend -->
+        <div class="flex flex-wrap items-center gap-x-gutter-md gap-y-gutter-xs border-t border-b border-light-outline dark:border-dark-outline py-gutter-xs">
+          <span class="inline-flex items-center gap-gutter-xs">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+              <rect x="0.5" y="0.5" width="13" height="13" fill="#D8D4CA" stroke="#1C1C1A" stroke-width="1"></rect>
+              <line x1="2" y1="4" x2="12" y2="4" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="2" y1="7" x2="12" y2="7" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="2" y1="10" x2="12" y2="10" stroke="#1C1C1A" stroke-width="1"></line>
+            </svg>
+            <span data-design-text-token="body" data-i18n="vUnverifiable" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Unverifiable</span>
+          </span>
+          <span class="inline-flex items-center gap-gutter-xs">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+              <rect x="0.5" y="0.5" width="13" height="13" fill="#F1EFEA" stroke="#1C1C1A" stroke-width="1"></rect>
+            </svg>
+            <span data-design-text-token="body" data-i18n="vPending" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Pending</span>
+          </span>
+          <span class="inline-flex items-center gap-gutter-xs">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+              <rect x="0.5" y="0.5" width="13" height="13" fill="#E9D7A6" stroke="#1C1C1A" stroke-width="1"></rect>
+              <circle cx="4" cy="4" r="1" fill="#1C1C1A"></circle>
+              <circle cx="10" cy="4" r="1" fill="#1C1C1A"></circle>
+              <circle cx="7" cy="7" r="1" fill="#1C1C1A"></circle>
+              <circle cx="4" cy="10" r="1" fill="#1C1C1A"></circle>
+              <circle cx="10" cy="10" r="1" fill="#1C1C1A"></circle>
+            </svg>
+            <span data-design-text-token="body" data-i18n="vAssessed" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">To be assessed</span>
+          </span>
+          <span class="inline-flex items-center gap-gutter-xs">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+              <rect x="0.5" y="0.5" width="13" height="13" fill="#ABC7E3" stroke="#1C1C1A" stroke-width="1"></rect>
+              <line x1="2" y1="6" x2="6" y2="2" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="2" y1="12" x2="12" y2="2" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="8" y1="12" x2="12" y2="8" stroke="#1C1C1A" stroke-width="1"></line>
+            </svg>
+            <span data-design-text-token="body" data-i18n="vTrue" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Came true</span>
+          </span>
+          <span class="inline-flex items-center gap-gutter-xs">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+              <rect x="0.5" y="0.5" width="13" height="13" fill="#C8BFE2" stroke="#1C1C1A" stroke-width="1"></rect>
+              <line x1="4" y1="2" x2="4" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="7" y1="2" x2="7" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="10" y1="2" x2="10" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+            </svg>
+            <span data-design-text-token="body" data-i18n="vPartly" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Partly came true</span>
+          </span>
+          <span class="inline-flex items-center gap-gutter-xs">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+              <rect x="0.5" y="0.5" width="13" height="13" fill="#DBC2B0" stroke="#1C1C1A" stroke-width="1"></rect>
+              <line x1="2" y1="2" x2="12" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="6" y1="2" x2="12" y2="8" stroke="#1C1C1A" stroke-width="1"></line>
+              <line x1="2" y1="6" x2="8" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+            </svg>
+            <span data-design-text-token="body" data-i18n="vFalse" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Did not come true</span>
+          </span>
+        </div>
+
+        <!-- Person Bars Container (center-separated diverging balance chart on shared scale) -->
+        <div id="person-bars" class="flex flex-col gap-gutter-sm">
+          <!-- Amara Okafor (Canada, 2 items: 1, 0, 0, 0, 1, 0) -->
+          <div class="person-bar-row grid grid-cols-12 items-center gap-x-gutter-sm gap-y-gutter-xs" data-name="Amara Okafor" data-country="Canada" data-total="2">
+            <a href="../person-mobile/PersonDesktop.html" data-design-text-token="label" class="col-span-7 md:col-span-3 font-label text-label text-light-primary dark:text-dark-primary hover:underline">Amara Okafor · Canada</a>
+            <span data-design-text-token="body" class="col-span-5 md:col-span-4 md:order-3 font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums text-right">1 · 0 · 0 · 0 · 1 · 0</span>
+            <div class="col-span-12 md:col-span-5 md:order-2 grid grid-cols-2 items-center h-5">
+              <div class="flex justify-end items-center h-full border-r-2 border-light-on-surface dark:border-dark-on-surface pr-gutter-xs">
+                <svg class="w-full h-4" viewBox="0 0 300 18" preserveAspectRatio="none" aria-label="1 Unverifiable">
+                  <rect x="200" y="1" width="100" height="16" fill="url(#pat-unverifiable)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                </svg>
+              </div>
+              <div class="flex justify-start items-center h-full pl-gutter-xs">
+                <svg class="w-full h-4" viewBox="0 0 300 18" preserveAspectRatio="none" aria-label="1 Partly came true">
+                  <rect x="0" y="1" width="100" height="16" fill="url(#pat-partly)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Claire Moreau (France, 5 items: 0, 2, 1, 2, 0, 0) -->
+          <div class="person-bar-row grid grid-cols-12 items-center gap-x-gutter-sm gap-y-gutter-xs" data-name="Claire Moreau" data-country="France" data-total="5">
+            <a href="../person-mobile/PersonDesktop.html" data-design-text-token="label" class="col-span-7 md:col-span-3 font-label text-label text-light-primary dark:text-dark-primary hover:underline">Claire Moreau · France</a>
+            <span data-design-text-token="body" class="col-span-5 md:col-span-4 md:order-3 font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums text-right">0 · 2 · 1 · 2 · 0 · 0</span>
+            <div class="col-span-12 md:col-span-5 md:order-2 grid grid-cols-2 items-center h-5">
+              <div class="flex justify-end items-center h-full border-r-2 border-light-on-surface dark:border-dark-on-surface pr-gutter-xs">
+                <svg class="w-full h-4" viewBox="0 0 300 18" preserveAspectRatio="none" aria-label="2 Pending, 1 To be assessed">
+                  <rect x="0" y="1" width="200" height="16" fill="url(#pat-pending)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                  <rect x="200" y="1" width="100" height="16" fill="url(#pat-assessed)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                </svg>
+              </div>
+              <div class="flex justify-start items-center h-full pl-gutter-xs">
+                <svg class="w-full h-4" viewBox="0 0 300 18" preserveAspectRatio="none" aria-label="2 Came true">
+                  <rect x="0" y="1" width="200" height="16" fill="url(#pat-true)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Henrik Lindqvist (Sweden, 3 items: 0, 1, 0, 1, 0, 1) -->
+          <div class="person-bar-row grid grid-cols-12 items-center gap-x-gutter-sm gap-y-gutter-xs" data-name="Henrik Lindqvist" data-country="Sweden" data-total="3">
+            <a href="../person-mobile/PersonDesktop.html" data-design-text-token="label" class="col-span-7 md:col-span-3 font-label text-label text-light-primary dark:text-dark-primary hover:underline">Henrik Lindqvist · Sweden</a>
+            <span data-design-text-token="body" class="col-span-5 md:col-span-4 md:order-3 font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums text-right">0 · 1 · 0 · 1 · 0 · 1</span>
+            <div class="col-span-12 md:col-span-5 md:order-2 grid grid-cols-2 items-center h-5">
+              <div class="flex justify-end items-center h-full border-r-2 border-light-on-surface dark:border-dark-on-surface pr-gutter-xs">
+                <svg class="w-full h-4" viewBox="0 0 300 18" preserveAspectRatio="none" aria-label="1 Pending">
+                  <rect x="200" y="1" width="100" height="16" fill="url(#pat-pending)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                </svg>
+              </div>
+              <div class="flex justify-start items-center h-full pl-gutter-xs">
+                <svg class="w-full h-4" viewBox="0 0 300 18" preserveAspectRatio="none" aria-label="1 Came true, 1 Did not come true">
+                  <rect x="0" y="1" width="100" height="16" fill="url(#pat-true)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                  <rect x="100" y="1" width="100" height="16" fill="url(#pat-false)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Jeanne Moreau (France, 4 items: 1, 1, 0, 1, 1, 0) -->
+          <div class="person-bar-row grid grid-cols-12 items-center gap-x-gutter-sm gap-y-gutter-xs" data-name="Jeanne Moreau" data-country="France" data-total="4">
+            <a href="../person-mobile/PersonDesktop.html" data-design-text-token="label" class="col-span-7 md:col-span-3 font-label text-label text-light-primary dark:text-dark-primary hover:underline">Jeanne Moreau · France</a>
+            <span data-design-text-token="body" class="col-span-5 md:col-span-4 md:order-3 font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums text-right">1 · 1 · 0 · 1 · 1 · 0</span>
+            <div class="col-span-12 md:col-span-5 md:order-2 grid grid-cols-2 items-center h-5">
+              <div class="flex justify-end items-center h-full border-r-2 border-light-on-surface dark:border-dark-on-surface pr-gutter-xs">
+                <svg class="w-full h-4" viewBox="0 0 300 18" preserveAspectRatio="none" aria-label="1 Unverifiable, 1 Pending">
+                  <rect x="100" y="1" width="100" height="16" fill="url(#pat-unverifiable)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                  <rect x="200" y="1" width="100" height="16" fill="url(#pat-pending)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                </svg>
+              </div>
+              <div class="flex justify-start items-center h-full pl-gutter-xs">
+                <svg class="w-full h-4" viewBox="0 0 300 18" preserveAspectRatio="none" aria-label="1 Came true, 1 Partly came true">
+                  <rect x="0" y="1" width="100" height="16" fill="url(#pat-true)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                  <rect x="100" y="1" width="100" height="16" fill="url(#pat-partly)" stroke="#1C1C1A" stroke-width="1.5"></rect>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Accordion Item Rows -->
+      <section aria-labelledby="items-heading" class="flex flex-col gap-gutter-md">
+        <h2 id="items-heading" data-design-text-token="title-serif" data-i18n="itemsHeading" class="font-title text-title-serif text-light-on-surface dark:text-dark-on-surface">
+          Recorded items in Health
+        </h2>
+
+        <div id="topic-accordions" class="divide-y divide-light-outline dark:divide-dark-outline border-t border-b border-light-outline dark:border-dark-outline">
+
+          <!-- Accordion Row 1 (Open by default) -->
+          <div class="accordion-item py-gutter-md" data-name="Claire Moreau" data-country="France">
+            <button type="button" aria-expanded="true" class="accordion-trigger w-full flex items-start justify-between gap-gutter-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Claire Moreau · France</span>
+                <span data-design-text-token="quote-serif" class="font-quote text-quote-serif text-light-on-surface dark:text-dark-on-surface">
+                  “Every rural clinic will have twenty-four-hour pharmacy access within twenty minutes by October 2026.”
+                </span>
+                <span class="inline-flex items-center gap-gutter-xs">
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+                    <rect x="0.5" y="0.5" width="13" height="13" fill="#ABC7E3" stroke="#1C1C1A" stroke-width="1"></rect>
+                    <line x1="2" y1="6" x2="6" y2="2" stroke="#1C1C1A" stroke-width="1"></line>
+                    <line x1="2" y1="12" x2="12" y2="2" stroke="#1C1C1A" stroke-width="1"></line>
+                    <line x1="8" y1="12" x2="12" y2="8" stroke="#1C1C1A" stroke-width="1"></line>
+                  </svg>
+                  <span data-design-text-token="body" data-i18n="vTrue" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Came true</span>
+                </span>
+              </div>
+              <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">−</span>
+            </button>
+            <div class="accordion-panel pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary mt-gutter-sm flex flex-col gap-gutter-sm">
+              <p data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">
+                Based on: Health Ministry Circular 2026-19 and Regional Pharmacy Duty Roster (Oct 2026).
+              </p>
+              <p data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">
+                National duty roster confirms all 94 rural health zones meet the twenty-minute overnight access threshold.
+              </p>
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+                <span data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+                  Deadline: 31 October 2026 · Confirmed by a person on 29 November 2026
+                </span>
+                <a href="#item-412" data-design-text-token="label" class="font-label text-label text-light-primary dark:text-dark-primary underline underline-offset-4">
+                  Full record, item 412
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Accordion Row 2 (Closed) -->
+          <div class="accordion-item py-gutter-md" data-name="Jeanne Moreau" data-country="France">
+            <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-start justify-between gap-gutter-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Jeanne Moreau · France</span>
+                <span data-design-text-token="quote-serif" class="font-quote text-quote-serif text-light-on-surface dark:text-dark-on-surface">
+                  “Hospital nursing intake places will increase by fifteen percent across all regional faculties in 2026.”
+                </span>
+                <span class="inline-flex items-center gap-gutter-xs">
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+                    <rect x="0.5" y="0.5" width="13" height="13" fill="#C8BFE2" stroke="#1C1C1A" stroke-width="1"></rect>
+                    <line x1="4" y1="2" x2="4" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+                    <line x1="7" y1="2" x2="7" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+                    <line x1="10" y1="2" x2="10" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+                  </svg>
+                  <span data-design-text-token="body" data-i18n="vPartly" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Partly came true</span>
+                </span>
+              </div>
+              <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">+</span>
+            </button>
+            <div class="accordion-panel hidden pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary mt-gutter-sm flex flex-col gap-gutter-sm">
+              <p data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">
+                Based on: Programme présidentiel 2027, p. 18, and University Enrolment Decree 2026-71.
+              </p>
+              <p data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">
+                Intake places rose by nine percent nationwide rather than the fifteen percent stated in the manifesto.
+              </p>
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+                <span data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+                  Deadline: 15 September 2026 · Confirmed by a person on 29 November 2026
+                </span>
+                <a href="#item-347" data-design-text-token="label" class="font-label text-label text-light-primary dark:text-dark-primary underline underline-offset-4">
+                  Full record, item 347
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Accordion Row 3 (Closed) -->
+          <div class="accordion-item py-gutter-md" data-name="Henrik Lindqvist" data-country="Sweden">
+            <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-start justify-between gap-gutter-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Henrik Lindqvist · Sweden</span>
+                <span data-design-text-token="quote-serif" class="font-quote text-quote-serif text-light-on-surface dark:text-dark-on-surface">
+                  “Maximum waiting time for non-urgent dental surgery will be capped at thirty days by October 2026.”
+                </span>
+                <span class="inline-flex items-center gap-gutter-xs">
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+                    <rect x="0.5" y="0.5" width="13" height="13" fill="#DBC2B0" stroke="#1C1C1A" stroke-width="1"></rect>
+                    <line x1="2" y1="2" x2="12" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+                    <line x1="6" y1="2" x2="12" y2="8" stroke="#1C1C1A" stroke-width="1"></line>
+                    <line x1="2" y1="6" x2="8" y2="12" stroke="#1C1C1A" stroke-width="1"></line>
+                  </svg>
+                  <span data-design-text-token="body" data-i18n="vFalse" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Did not come true</span>
+                </span>
+              </div>
+              <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">+</span>
+            </button>
+            <div class="accordion-panel hidden pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary mt-gutter-sm flex flex-col gap-gutter-sm">
+              <p data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">
+                Based on: Parliamentary Address, 11 Feb 2026, and National Health Board Quarterly Report Q4 2026.
+              </p>
+              <p data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">
+                Median waiting time in eight counties remained forty-six days in the October 2026 audit.
+              </p>
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+                <span data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+                  Deadline: 31 October 2026 · Confirmed by a person on 29 November 2026
+                </span>
+                <a href="#item-419" data-design-text-token="label" class="font-label text-label text-light-primary dark:text-dark-primary underline underline-offset-4">
+                  Full record, item 419
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Accordion Row 4 (Closed) -->
+          <div class="accordion-item py-gutter-md" data-name="Amara Okafor" data-country="Canada">
+            <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-start justify-between gap-gutter-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label" class="font-label text-label text-light-on-surface dark:text-dark-on-surface">Amara Okafor · Canada</span>
+                <span data-design-text-token="quote-serif" class="font-quote text-quote-serif text-light-on-surface dark:text-dark-on-surface">
+                  “Community health centres will always remain welcoming places for every family.”
+                </span>
+                <span class="inline-flex items-center gap-gutter-xs">
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="shrink-0">
+                    <rect x="0.5" y="0.5" width="13" height="13" fill="#D8D4CA" stroke="#1C1C1A" stroke-width="1"></rect>
+                    <line x1="2" y1="4" x2="12" y2="4" stroke="#1C1C1A" stroke-width="1"></line>
+                    <line x1="2" y1="7" x2="12" y2="7" stroke="#1C1C1A" stroke-width="1"></line>
+                    <line x1="2" y1="10" x2="12" y2="10" stroke="#1C1C1A" stroke-width="1"></line>
+                  </svg>
+                  <span data-design-text-token="body" data-i18n="vUnverifiable" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">Unverifiable</span>
+                </span>
+              </div>
+              <span data-design-text-token="label" class="accordion-sign font-label text-label text-light-primary dark:text-dark-primary shrink-0">+</span>
+            </button>
+            <div class="accordion-panel hidden pl-gutter-md border-l-2 border-light-primary dark:border-dark-primary mt-gutter-sm flex flex-col gap-gutter-sm">
+              <p data-design-text-token="body" class="font-body text-body text-light-on-surface dark:text-dark-on-surface">
+                Based on: Budget Debate Transcript, 04 May 2026.
+              </p>
+              <p data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted">
+                Statement contains no measurable target or deadline; kept in the archive without an outcome check.
+              </p>
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline dark:border-dark-outline">
+                <span data-design-text-token="body" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
+                  No deadline · Confirmed by a person on 29 November 2026
+                </span>
+                <a href="#item-425" data-design-text-token="label" class="font-label text-label text-light-primary dark:text-dark-primary underline underline-offset-4">
+                  Full record, item 425
+                </a>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </main>
+
+    <!-- Quiet footer line -->
+    <footer class="pt-gutter-md border-t border-light-outline dark:border-dark-outline">
+      <p data-design-text-token="body" data-i18n="quietNote" class="font-body text-body text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty">
+        Vague statements are kept and will be counted in a later phase.
+      </p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var i18n = {
+        en: {
+          langToggle: 'FR',
+          themeToggleLight: 'Dark',
+          themeToggleDark: 'Light',
+          backHome: '← Home',
+          updateNotice: '29 Nov 2026 · +2 added',
+          changeLogLink: 'Change log →',
+          topicTitle: 'Health',
+          topicSub: '4 public figures · 14 items recorded across France, Sweden, and Canada',
+          countLogged: 'Logged',
+          countVerified: 'Verified',
+          countPending: 'Pending (not due)',
+          tHealth: 'Health 14',
+          tTransport: 'Transport 9',
+          tEducation: 'Education 7',
+          tEnergy: 'Energy 6',
+          tHousing: 'Housing 4',
+          countryLabel: 'Country',
+          orderLabel: 'Order',
+          optAllCountries: 'All',
+          optByName: 'By name',
+          optByCount: 'By number of items',
+          barsHeading: 'Counts by person (shared scale)',
+          barsSub: 'Order of counts: Unverifiable · Pending · To be assessed · Came true · Partly came true · Did not come true.',
+          vUnverifiable: 'Unverifiable',
+          vPending: 'Pending',
+          vAssessed: 'To be assessed',
+          vTrue: 'Came true',
+          vPartly: 'Partly came true',
+          vFalse: 'Did not come true',
+          itemsHeading: 'Recorded items in Health',
+          quietNote: 'Vague statements are kept and will be counted in a later phase.'
+        },
+        fr: {
+          langToggle: 'EN',
+          themeToggleLight: 'Sombre',
+          themeToggleDark: 'Clair',
+          backHome: '← Accueil',
+          updateNotice: '29 nov. 2026 · +2 ajoutées',
+          changeLogLink: 'Journal →',
+          topicTitle: 'Santé',
+          topicSub: '4 personnalités · 14 éléments enregistrés en France, Suède et Canada',
+          countLogged: 'Enregistrées',
+          countVerified: 'Vérifiées',
+          countPending: 'En attente (non échues)',
+          tHealth: 'Santé 14',
+          tTransport: 'Transports 9',
+          tEducation: 'Éducation 7',
+          tEnergy: 'Énergie 6',
+          tHousing: 'Logement 4',
+          countryLabel: 'Pays',
+          orderLabel: 'Ordre',
+          optAllCountries: 'Tous',
+          optByName: 'Par nom',
+          optByCount: 'Par nombre d’éléments',
+          barsHeading: 'Décomptes par personne (échelle commune)',
+          barsSub: 'Ordre : Invérifiable · En attente · À évaluer · Réalisée · Partiellement réalisée · Non réalisée.',
+          vUnverifiable: 'Invérifiable',
+          vPending: 'En attente',
+          vAssessed: 'À évaluer',
+          vTrue: 'Réalisée',
+          vPartly: 'Partiellement réalisée',
+          vFalse: 'Non réalisée',
+          itemsHeading: 'Éléments enregistrés en Santé',
+          quietNote: 'Les déclarations vagues sont conservées et seront comptées dans une phase ultérieure.'
+        }
+      };
+
+      var lang = 'en';
+      var isDark = true;
+
+      var langBtn = document.getElementById('lang-toggle');
+      var themeBtn = document.getElementById('theme-toggle');
+      var countrySel = document.getElementById('filter-country');
+      var orderSel = document.getElementById('order-select');
+      var barsContainer = document.getElementById('person-bars');
+
+      function applyText() {
+        var dict = i18n[lang];
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          var key = el.getAttribute('data-i18n');
+          if (key === 'themeToggle') {
+            el.textContent = isDark ? dict.themeToggleDark : dict.themeToggleLight;
+          } else if (dict[key]) {
+            el.textContent = dict[key];
+          }
+        });
+      }
+
+      function updateBarsAndRows() {
+        var country = countrySel.value;
+        var order = orderSel.value;
+
+        var rows = Array.prototype.slice.call(barsContainer.querySelectorAll('.person-bar-row'));
+        rows.sort(function (a, b) {
+          if (order === 'count') {
+            return Number(b.getAttribute('data-total')) - Number(a.getAttribute('data-total'));
+          }
+          return a.getAttribute('data-name').localeCompare(b.getAttribute('data-name'));
+        });
+        rows.forEach(function (r) {
+          r.hidden = country !== 'all' && r.getAttribute('data-country') !== country;
+          barsContainer.appendChild(r);
+        });
+
+        document.querySelectorAll('#topic-accordions .accordion-item').forEach(function (item) {
+          item.hidden = country !== 'all' && item.getAttribute('data-country') !== country;
+        });
+      }
+
+      document.querySelectorAll('.accordion-trigger').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          var expanded = trigger.getAttribute('aria-expanded') === 'true';
+          var panel = trigger.nextElementSibling;
+          var sign = trigger.querySelector('.accordion-sign');
+          trigger.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          panel.classList.toggle('hidden', expanded);
+          sign.textContent = expanded ? '+' : '\u2212';
+        });
+      });
+
+      countrySel.addEventListener('change', updateBarsAndRows);
+      orderSel.addEventListener('change', updateBarsAndRows);
+
+      langBtn.addEventListener('click', function () {
+        lang = lang === 'en' ? 'fr' : 'en';
+        applyText();
+      });
+
+      themeBtn.addEventListener('click', function () {
+        isDark = !isDark;
+        document.documentElement.classList.toggle('dark', isDark);
+        applyText();
+      });
+    })();
+  </script>
+
+
+</body></html>
