@@ -85,12 +85,24 @@ the options given, the founder's words, objections, and evidence.
    - the Gemini API key;
    - the lawyer question before promotion.
 5. **The 0019 rollout** must fit around launch work without pushing it back (0019).
-6. **Launch blocker: no verdict can be published.** The translation step for evidence excerpts was never built.
+5a. **Done on 7 December (D17, the Monday rule lifted).** All uncommitted; details in the stand-in log.
+   - Translation step D16: built, reviewed (REJECT, fixed, then accept with nits), and run on the 4 trial packs:
+     12 excerpts checked in.
+   - Entity intake fix B2.
+   - Desk v2, view-only part (A1–A10), with the review nits fixed.
+   - `npm test`: 480/480.
+   - Founder to merge by hand: `src/desk.js` and `scripts/backup.mjs`.
+   - c46 is blocked until it is re-cut; c79, c151 and c160 can be tried at the desk.
+6. **Launch blocker (now built, see 5a): no verdict could be published.** The translation step for evidence excerpts was never built.
    - Background: decision 3, "jury → translation → desk", and the open item in `docs/log/2026-11-22-desk-output.md`,
      item 7.
    - The ledger's bilingual rule therefore stops C on every outcome verdict. The founder hit it on c46 on
      2026-12-06.
    - Must be built before 23 December. It is high-risk: it touches the packs and the confirm path.
+   - **Option A approved (D16).** Spec: `docs/log/2026-12-06-translation-step-proposal.md`. Build it first on
+     Monday.
+   - **The bigger risk, found while writing the proposal:** 92 of the 98 measurable items have no evidence pack.
+     Without one they cannot reach the desk, not even as "Pending". Plan this throughput first.
 7. **Desk redesign (D8, D9).**
    - Stitch screens D1–D6 are in `stitch_kanverify_review_desk/` (project root, untracked), from Stitch project
      15253383108386063646.
@@ -102,6 +114,22 @@ the options given, the founder's words, objections, and evidence.
    - The stopped designer agent's `design/mockups/desk-verdict-v2.html` and `design/review-desk-v2.md` are unreviewed;
      keep them as reference or delete them.
    - Rendering bug seen at the desk: an excerpt shows `n&deg;` (an entity escaped twice).
+7b. **Two developer specs are ready, uncommitted and not reviewed:** `design/review-desk-v2.md` (desk) and
+   `design/site-v2.md` (site).
+   - Each splits layout-only work from the high-risk parts.
+   - The site's B1 (review state per ledger entry) is a release gate for 0023.
+   - The method page text must be fixed before 0023 ships (site spec, B3).
+7a. **Start Monday from the throughput plan:** `docs/log/2026-12-06-launch-throughput-plan.md`.
+   - Order: decisions first (translation step, 0023), then build, then 4 pack batches, with the jury at night.
+   - Checkpoint 15 December.
+8a. **Majority verdicts are published without the founder's C (D15).** Recorded as decision 0023: decided, not
+   implemented. Items he has reviewed get a mark.
+   - This reverses "不发布未经确认的结论" (CLAUDE.md) and the site's "Every verdict is confirmed by a person".
+   - Needed first, all high-risk: a decision record; then the methodology, the confirm path, the ledger, possibly the
+     schema, and the site.
+   - Open: does 2 : 0 count as a majority? Do the automatic checks still block?
+   - Objections are recorded in the stand-in log under D15: the lawyer question, a visible mark, and random sampling
+     for calibration.
 8. **Majority rule decided (D13, F4).** "原则是多数决定": the majority of the jury decides, and a tie goes to the
    founder.
    - Needs a decision record and a methodology note (Fable review) before `src/jury.js` and the desk change.
