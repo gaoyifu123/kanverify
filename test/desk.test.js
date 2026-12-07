@@ -15,6 +15,7 @@ import { blockerText, renderCandidatePage } from '../src/desk-view.js';
 import { closeRound as closeRoundWith, judgeInputText, readRounds, roundsFileName, voteContext } from '../src/jury.js';
 import { publicationBlockers, withdraw } from '../src/ledger.js';
 import { packPromptVersion, sha256Of } from '../src/pack.js';
+import * as packModule from '../src/pack.js';
 import { sameSessionProblem } from '../src/rules.js';
 import { TEST_JURY, addClaim, addSource, addVerdict, freshDb, CODEX_VOTE_FACTS, claudeVoteRaw } from './helpers.js';
 
@@ -91,7 +92,7 @@ function setup(t, { subjectInFile = true, pdfLaw = false, lawKind = 'law' } = {}
 }
 
 /** A pack for workspace claim `claimId` (candidate 1) and its votes; then the jury step closes the round, as tally does (close: false leaves it open). */
-function writePack(s, verdicts = ['came_true', 'came_true'], { claim: claimOver = {}, cutSession = null, sessions = [], close = true, notUsed = [], made = '2026-11-22' } = {}) {
+function writePack(s, verdicts = ['came_true', 'came_true'], { claim: claimOver = {}, cutSession = null, sessions = [], close = true, notUsed = [], made = '2026-11-22', textEn = true, excerptsBefore = [] } = {}) {
   const c = CANDIDATES[0];
   const law = s.db.prepare('SELECT * FROM sources WHERE id = ?').get(s.law);
   const where = law.media_type === 'application/pdf' ? { locator: 'p. 2', pdf_page: 2 } : { locator: '§2', pdf_page: null };
@@ -103,7 +104,8 @@ function writePack(s, verdicts = ['came_true', 'came_true'], { claim: claimOver 
       ...claimOver,
     },
     sources: [{ source_id: s.law, kind: law.kind, title: 'Loi', publisher: 'JO', published_on: '2025-01-01', url: 'https://example.org/l', lang: 'fr' }],
-    excerpts: [{ source_id: s.law, locator: where.locator, pdf_page: where.pdf_page, text: 'X est en vigueur depuis 2025.', text_en: 'X has been in force since 2025.' }],
+    // textEn: false is a pack as the pack prompt makes it (rule 6a: no translation); the translation step supplies it (D16).
+    excerpts: [...excerptsBefore, { source_id: s.law, locator: where.locator, pdf_page: where.pdf_page, text: 'X est en vigueur depuis 2025.', ...(textEn && { text_en: 'X has been in force since 2025.' }) }],
     considered_not_used: notUsed, gaps: null,
     read: [{ source_id: s.law, units: 'all', not_read_why: null }],
     before_reading: { met: 'X in force', not_met: 'X not in force, or only in part' }, transcription_doubts: [],
@@ -143,6 +145,8 @@ const packPathOf = (s) => join(s.packDir, 'c1.pack.json');
 const claims = (db) => db.prepare('SELECT * FROM claims ORDER BY id').all();
 /** The round the page shows for this item: adopt, edit and confirm must carry it. */
 const roundOf = (s, id) => s.desk.verdictView(id).round;
+/** The hash of what C would publish as the page shows it: C must carry it (D16 review 1). */
+const shownOf = (s, id) => s.desk.verdictView(id).shown;
 const importOne = (s) => autoImport(s.db, s.candPath, s.opts);
 
 test('auto-import: only unflagged candidates that pass the verbatim check, logged as the program, once', (t) => {
@@ -251,18 +255,18 @@ test('queue B: confirm waits for the window, records review_seconds, and Z withi
   const html = s.desk.verdictPage(item.id);
   assert.match(html, /2 : 0 agree/);
   assert.match(html, /vote 1 pre-selected/);
-  assert.match(html, /all checks pass/);
+  assert.match(html, /All checks pass/);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdicts').get().n, 0, 'rendering writes nothing');
 
   // Cancel within the window: nothing written.
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 81 });
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 81 });
   assert.equal(s.desk.verdictQueue().items.length, 0, 'the pending item leaves the queue');
   s.desk.undo();
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdicts').get().n, 0);
 
   // Confirm again; committing before 5 s is refused.
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 81 });
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 81 });
   const id = s.desk.pending.id;
   const during = s.desk.verdictPage();
   assert.ok(!during.includes(id), 'no page carries the pending id: only the page that pressed C can commit');
@@ -288,7 +292,7 @@ test('queue B: a confirmation that waited too long, or whose claim changed, writ
   importOne(s);
   writePack(s);
   const [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 5 });
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 5 });
   const id1 = s.desk.pending.id;
   // The page was closed: nobody commits within 2 s after the window; a later commit is refused.
   s.advance(7_500);
@@ -297,7 +301,7 @@ test('queue B: a confirmation that waited too long, or whose claim changed, writ
   assert.equal(s.desk.verdictQueue().items.length, 1, 'the item is back in the queue');
   assert.throws(() => s.desk.commit(id1), /abandoned/);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 5 });
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 5 });
   s.db.prepare("UPDATE claims SET criteria_en = 'X is in force, really.'").run();
   s.advance(6_000);
   assert.throws(() => s.desk.commit(s.desk.pending.id), /changed during the window/);
@@ -312,7 +316,7 @@ test('queue B: on a split nothing is pre-selected; adopt and edit set decided_by
   let [item] = s.desk.verdictQueue().items;
   assert.equal(item.preselect, null);
   assert.equal(item.canConfirm, false);
-  assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm' }), /cannot confirm/);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id) }), /cannot confirm/);
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'adopt', vote: 2, seconds: 10 });
   const v = () => s.db.prepare('SELECT * FROM verdicts').get();
   assert.equal(v().verdict, 'partly_came_true');
@@ -360,7 +364,7 @@ test('queue B: reject the claim saves everything first, undo restores it; publis
 
   // Published once (even if withdrawn since): refused.
   [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 1 });
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 1 });
   s.advance(5_000);
   s.desk.commit(s.desk.pending.id);
   withdraw(s.db, back.id, 'founder', { noteFr: 'Retiré.', noteEn: 'Withdrawn.' });
@@ -461,7 +465,7 @@ test('server: a refused confirmation through HTTP leaves the ledger empty until 
   const port = server.address().port;
   const headers = { Host: `127.0.0.1:${port}`, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' };
   const item = s.desk.verdictQueue().items[0].id;
-  const r = await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, action: 'confirm', seconds: 12 }) });
+  const r = await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, shown: s.desk.verdictView(item).shown, action: 'confirm', seconds: 12 }) });
   assert.equal(r.status, 200);
   const early = await call(port, { method: 'POST', path: '/api/commit', headers, body: JSON.stringify({ id: s.desk.pending.id }) });
   assert.equal(early.status, 409);
@@ -490,7 +494,7 @@ test('review 1: a confirmation whose page went away is never written, even by a 
   const port = server.address().port;
   const headers = { Host: `127.0.0.1:${port}`, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' };
   const item = s.desk.verdictQueue().items[0].id;
-  const r = JSON.parse((await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, action: 'confirm', seconds: 3 }) })).body);
+  const r = JSON.parse((await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, shown: s.desk.verdictView(item).shown, action: 'confirm', seconds: 3 }) })).body);
   assert.ok(r.pending?.id, 'only the response to C carries the pending id');
   // The page is closed. A new page loads after the window: it learns nothing it could commit with.
   s.advance(8_000);
@@ -501,7 +505,7 @@ test('review 1: a confirmation whose page went away is never written, even by a 
   assert.equal(late.status, 409);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
   // Within the window plus 2 s, the page that pressed C can commit.
-  const r2 = JSON.parse((await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, action: 'confirm', seconds: 3 }) })).body);
+  const r2 = JSON.parse((await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, shown: s.desk.verdictView(item).shown, action: 'confirm', seconds: 3 }) })).body);
   s.advance(6_500);
   const ok = await call(port, { method: 'POST', path: '/api/commit', headers, body: JSON.stringify({ id: r2.pending.id }) });
   assert.equal(ok.status, 200);
@@ -717,7 +721,7 @@ test('browser test: a page load from anywhere but the committing view cancels th
   const host = `127.0.0.1:${port}`;
   const headers = { Host: host, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' };
   const item = s.desk.verdictQueue().items[0].id;
-  const confirmC = async () => JSON.parse((await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, action: 'confirm', seconds: 2 }) })).body).pending.id;
+  const confirmC = async () => JSON.parse((await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, shown: s.desk.verdictView(item).shown, action: 'confirm', seconds: 2 }) })).body).pending.id;
 
   // The committing view fetches the next page with its view id: the window stays open, no stale toast.
   let id = await confirmC();
@@ -799,8 +803,8 @@ test('decision 9: after a second jury round the newest votes are shown, pre-sele
   assert.match(html, /data-round="2"/);
   // The page's round goes with every adopt, edit and confirm.
   assert.throws(() => s.desk.verdictAction({ item: item.id, round: 1, action: 'adopt', vote: 2 }), /new votes arrived/);
-  assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'confirm' }), /new votes arrived/);
-  s.desk.verdictAction({ item: item.id, round: 2, action: 'confirm', seconds: 4 });
+  assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'confirm', shown: shownOf(s, item.id) }), /new votes arrived/);
+  s.desk.verdictAction({ item: item.id, round: 2, action: 'confirm', shown: shownOf(s, item.id), seconds: 4 });
   s.advance(5_200);
   const { publicationId } = s.desk.commit(s.desk.pending.id);
   const snap = JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot);
@@ -817,7 +821,7 @@ test('decision 9: new votes during the 5-second window stop the commit, even wit
   s.desk.verdictAction({ item: item.id, round: 1, action: 'adopt', vote: 1 });
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.preselect, null, 'adopted, so nothing is pre-selected');
-  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', seconds: 3 });
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
   writePack(s, ['not_came_true', 'not_came_true']);
   s.advance(5_200);
   assert.throws(() => s.desk.commit(s.desk.pending.id), /new votes arrived during the window/);
@@ -831,7 +835,7 @@ test('decision 9: a published item comes back when a new round arrives, labelled
   const claim = { deadline: '2027-12-31' };
   writePack(s, ['pending', 'pending'], { claim });
   let [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', seconds: 2 });
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
   s.advance(5_200);
   s.desk.commit(s.desk.pending.id);
   assert.equal(s.desk.verdictQueue().items.length, 0, 'published, nothing new: not in the queue');
@@ -841,7 +845,7 @@ test('decision 9: a published item comes back when a new round arrives, labelled
   assert.match(item.recheck, /Re-check of a published item/);
   assert.match(s.desk.verdictPage(item.id), /Re-check of a published item/);
   assert.equal(item.canConfirm, true);
-  s.desk.verdictAction({ item: item.id, round: 2, action: 'confirm', seconds: 2 });
+  s.desk.verdictAction({ item: item.id, round: 2, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
   s.advance(5_200);
   s.desk.commit(s.desk.pending.id);
   const verdicts = s.db.prepare('SELECT snapshot FROM publications ORDER BY id').all().map((r) => JSON.parse(r.snapshot).verdict.verdict);
@@ -944,7 +948,7 @@ test('Fable review 7: the desk does not hand its own date to confirm(); the ledg
   writePack(s, ['pending', 'pending'], { claim });
   const [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, true, 'on the desk clock the deadline day is not over');
-  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', seconds: 2 });
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
   s.advance(5_200);
   assert.throws(() => s.desk.commit(s.desk.pending.id), /deadline 2026-11-22 passed, but verdict is pending/);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
@@ -1004,13 +1008,13 @@ test('0012 A3: figures from a PDF keep C off until the original was opened from 
   assert.equal(readActions(s.logPath).filter((e) => e.action === 'opened_original').length, 1);
 });
 
-test('0012 A4: kind and publisher beside each excerpt; one key sends back "wrong kind"; an official publisher needs a tick once', (t) => {
+test('0012 A4, D15: kind and publisher once per document group, above its excerpts; one key sends back "wrong kind"; an official publisher needs a tick once', (t) => {
   const s = setup(t, { lawKind: 'official' });
   importOne(s);
   writePack(s);
   let [item] = s.desk.verdictQueue().items;
   const html = s.desk.verdictPage(item.id);
-  assert.match(html, /<b>Official document<\/b> · publisher <b lang="fr">JO<\/b>/);
+  assert.match(html, /<p class="doc-head"><span class="muted">Official document<\/span> · <b lang="fr">JO<\/b>.*<\/p><ol class="excerpts"><li class="excerpt cited" id="x1">/);
   assert.equal(item.canConfirm, false);
   assert.match(item.stops.join(), /first use of the official publisher “JO”/);
   s.desk.verdictAction({ item: item.id, action: 'tick_publisher', seconds: 2 });
@@ -1045,7 +1049,7 @@ test('0012 A5: a vague claim goes to queue B without pack or jury; the founder w
   assert.equal(item.direct, true);
   assert.equal(item.canConfirm, false);
   assert.match(item.stops.join(), /write the summary/);
-  assert.match(s.desk.verdictPage(item.id), /no evidence pack, no jury/);
+  assert.match(s.desk.verdictPage(item.id), /No evidence pack, no jury/);
   assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Trop vague.', summary_en: '⠀' } }), /summary missing/);
   // Whatever verdict is sent, a vague item gets "unverifiable".
   s.desk.verdictAction({ item: item.id, action: 'edit', fields: { verdict: 'came_true', summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.' } });
@@ -1053,7 +1057,7 @@ test('0012 A5: a vague claim goes to queue B without pack or jury; the founder w
   assert.deepEqual([v.verdict, v.decided_by, v.based_on_round], ['unverifiable', 'human', null]);
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, true);
-  s.desk.verdictAction({ item: item.id, action: 'confirm', seconds: 6 });
+  s.desk.verdictAction({ item: item.id, action: 'confirm', shown: shownOf(s, item.id), seconds: 6 });
   s.advance(5_200);
   const { publicationId } = s.desk.commit(s.desk.pending.id);
   assert.equal(JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot).verdict.verdict, 'unverifiable');
@@ -1084,7 +1088,7 @@ test('re-check A: votes arriving one by one make no round until the jury step cl
   assert.equal(item.round, 1);
   assert.deepEqual(roundsOf(s.db), [[1, 3]]);
   s.desk.verdictAction({ item: item.id, round: 1, action: 'adopt', vote: 1 });
-  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', seconds: 3 });
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
   s.advance(5_200);
   const { publicationId } = s.desk.commit(s.desk.pending.id);
   const snap = JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot);
@@ -1163,7 +1167,7 @@ test('re-check B: a stray vote file neither adds a round nor removes the item; a
   writeFileSync(input, inputText);
   // A file of the closed round changes during the 5-second window: nothing is written.
   [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', seconds: 2 });
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
   const openai = join(s.packDir, 'c1.vote-openai-subscription.json');
   writeFileSync(openai, JSON.stringify({ ...JSON.parse(readFileSync(openai, 'utf8')), reasoning: 'rewritten' }));
   s.advance(5_200);
@@ -1176,7 +1180,7 @@ test('re-check B: a stray vote file neither adds a round nor removes the item; a
   [item] = s.desk.verdictQueue().items;
   assert.match(item.stops.join(), /c1\.vote-openai-subscription\.json was removed after round 1 was closed/);
   assert.match(s.desk.verdictPage(item.id), /was removed after round 1 was closed/);
-  assert.throws(() => s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm' }), /cannot confirm/);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id) }), /cannot confirm/);
 });
 
 test('re-check C: a vague item sent back returns once the item changes (a translation, a summary)', (t) => {
@@ -1205,7 +1209,7 @@ test('re-check D: a corrected person row is seen without a restart, and C goes t
   const [item] = s.desk.verdictQueue().items;
   s.desk.verdictPage(item.id);
   s.db.prepare("UPDATE subjects SET name = 'Corrected Name'").run();
-  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', seconds: 2 });
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
   s.advance(5_200);
   const { publicationId } = s.desk.commit(s.desk.pending.id);
   assert.equal(JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot).subject.name, 'Corrected Name');
@@ -1280,7 +1284,7 @@ test('Fable review 6 (A9, decision 0012 item 1): coverage per cited source, "dec
   const packPath = writePack(s);
   let [item] = s.desk.verdictQueue().items;
   let page = s.desk.verdictPage(item.id);
-  assert.match(page, /pack prompt <span class="mono">pack-\d+\.\d+<\/span>/);
+  assert.match(page, /<dt>Pack prompt<\/dt><dd><span class="mono">pack-\d+\.\d+<\/span>/);
   assert.match(page, /declared read/);
   assert.match(page, /1 of 2 units excerpted · 1 declared read, not excerpted · 0 not read · 0 not transcribed/);
   assert.doesNotMatch(page, /Check the cut/);
@@ -1291,6 +1295,13 @@ test('Fable review 6 (A9, decision 0012 item 1): coverage per cited source, "dec
   [item] = s.desk.verdictQueue().items;
   page = s.desk.verdictPage(item.id);
   assert.match(page, /Check the cut:<\/b> this excerpt does not start at a sentence or unit boundary/);
+  assert.doesNotMatch(page, /Why not read:/, 'nothing shown when every unit was read');
+  // Decision 0025: the cutter's one-line reason for units not read is shown with the coverage, escaped like pack text.
+  pack.read = [{ source_id: s.law, units: '2', not_read_why: '§1 is the <b>preamble</b> & title' }];
+  writeFileSync(packPath, JSON.stringify(pack));
+  [item] = s.desk.verdictQueue().items;
+  page = s.desk.verdictPage(item.id);
+  assert.match(page, /1 not read \(1\) · 0 not transcribed · <b>Why not read:<\/b> §1 is the &lt;b&gt;preamble&lt;\/b&gt; &amp; title<\/li>/);
   // A pack without the program-stamped session: no vote counts.
   const s2 = setup(t);
   importOne(s2);
@@ -1310,9 +1321,9 @@ test('format 12: the desk records the rules a vote names, shows them, and lets t
   writePack(s, ['came_true', 'came_true']);
   let [item] = s.desk.verdictQueue().items;
   let html = s.desk.verdictPage(item.id);
-  assert.match(html, /· rules EA-1, EV-1<\/p>/, 'each vote shows its rules');
-  assert.match(html, /Rules applied \(verdict standard 0\.8\): <span class="mono">EA-1<\/span> “Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline; <span class="mono">EV-1<\/span>/);
-  assert.match(html, /name="rules_applied" class="mono" value="EA-1, EV-1"/);
+  assert.match(html, /Rules named by this vote: EA-1, EV-1<\/p>/, 'each vote shows its rules');
+  assert.match(html, /Rules applied \(verdict standard 0\.8\): <b class="rule-id">EA-1<\/b> “Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline; <b class="rule-id">EV-1<\/b>/);
+  assert.match(html, /name="rules_applied" value="EA-1, EV-1"/);
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'adopt', vote: 1 });
   const v = () => s.db.prepare('SELECT * FROM verdicts').get();
   assert.deepEqual([v().rules_version, v().rules_applied], ['0.8', '["EA-1","EV-1"]']);
@@ -1336,7 +1347,7 @@ test('format 12: the desk records the rules a vote names, shows them, and lets t
   edit('OC-1, EV-1');
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, true, item.stops.join(' | '));
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm' });
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id) });
   s.advance(5_200);
   const { publicationId } = s.desk.commit(s.desk.pending.id);
   const snap = JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot);
@@ -1352,7 +1363,7 @@ test('format 12: a vague item is recorded under VG-1; a vote without rules does 
   const [item] = s.desk.verdictQueue().items;
   s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.', rules_applied: 'EV-1' } });
   assert.equal(s.db.prepare('SELECT rules_applied FROM verdicts').get().rules_applied, '["VG-1"]');
-  assert.match(s.desk.verdictPage(item.id), /Rules applied \(verdict standard 0\.8\): <span class="mono">VG-1<\/span>/);
+  assert.match(s.desk.verdictPage(item.id), /Rules applied \(verdict standard 0\.8\): <b class="rule-id">VG-1<\/b>/);
 });
 
 test('R2: every given source that could be evidence but has no excerpt is listed in the open, with its why', (t) => {
@@ -1393,7 +1404,7 @@ test('review 8, finding 1: an early “came true” comes back after the deadlin
   s.db.prepare('UPDATE claims SET deadline = ?').run(deadline);
   writePack(s, ['came_true', 'came_true'], { claim: { deadline } });
   let [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm' });
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id) });
   s.advance(5_200);
   s.desk.commit(s.desk.pending.id);
   assert.equal(s.desk.verdictQueue().items.length, 0, 'done while the deadline has not passed');
@@ -1424,4 +1435,465 @@ test('review 8, finding 1: an early “came true” comes back after the deadlin
   [item] = s.desk.verdictQueue().items;
   assert.doesNotMatch(item.stops.join(), /provisional/);
   assert.equal(item.canConfirm, true, item.stops.join(' | '));
+});
+
+// ---------------------------------------------------------------- D16: translations of cited excerpts (option A)
+//
+// docs/log/2026-12-06-translation-step-proposal.md section 5. The module namespace is used so that, before the
+// translation step exists, each check fails on its own instead of the whole file failing to load.
+
+const EXCERPT = 'X est en vigueur depuis 2025.';
+const EXCERPT_EN = 'X has been in force since 2025.';
+const translationsPathOf = (s) => join(s.packDir, 'c1.translations.json');
+const packShaOf = (s) => sha256Of(readFileSync(packPathOf(s)));
+const langOf = (s) => (id) => s.db.prepare('SELECT lang FROM sources WHERE id = ?').get(id)?.lang ?? null;
+function translationsFile(s, item = {}, over = {}) {
+  return {
+    kind: 'kanverify-translations', pack_sha256: packShaOf(s),
+    items: [{ n: 1, source_id: s.law, text_sha256: sha256Of(Buffer.from(EXCERPT, 'utf8')), excerpt_en: EXCERPT_EN, ...item }],
+    made_by: { model: 'claude-opus-5-5', channel: 'subscription' }, ...over,
+  };
+}
+const putTranslationsByHand = (s, value) => writeFileSync(translationsPathOf(s), JSON.stringify(value));
+const publicationCount = (s) => s.db.prepare('SELECT count(*) AS n FROM publications').get().n;
+
+test('D16 check 1: a verdict citing a French excerpt with no translation file cannot be confirmed', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { textEn: false });
+  const [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, false);
+  assert.deepEqual(item.bilingual, ['evidence excerpt 1: English translation missing']);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 3 }), /cannot confirm/);
+  assert.equal(publicationCount(s), 0);
+});
+
+test('D16 check 2: with a valid translation file C is allowed and verdict_evidence.excerpt_en holds the translation', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { textEn: false });
+  assert.equal(s.desk.verdictQueue().items[0].canConfirm, false, 'blocked before the file exists');
+  // Written after the desk has read the pack: the desk must notice the new file.
+  putTranslationsByHand(s, translationsFile(s));
+  const [item] = s.desk.verdictQueue().items;
+  assert.deepEqual(item.bilingual, []);
+  assert.equal(item.canConfirm, true, item.stops.join(' | '));
+  assert.match(s.desk.verdictPage(item.id), /Translation \(machine\) · English<\/span><p>X has been in force since 2025\.<\/p>/, 'the founder can read it before C');
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
+  s.advance(5_500);
+  const r = s.desk.commit(s.desk.pending.id);
+  const rows = s.db.prepare('SELECT * FROM verdict_evidence').all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].excerpt, EXCERPT);
+  assert.equal(rows[0].excerpt_en, EXCERPT_EN);
+  assert.equal(rows[0].excerpt_fr, null, 'nothing into the source\'s own language');
+  const snap = JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(r.publicationId).snapshot);
+  assert.equal(snap.evidence[0].excerpt_en, EXCERPT_EN);
+});
+
+test('D16 check 3: a translation whose text_sha256 no longer matches its excerpt is ignored, and C stays blocked', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { textEn: false });
+  putTranslationsByHand(s, translationsFile(s));
+  assert.equal(s.desk.verdictQueue().items[0].canConfirm, true, 'control: the valid file is taken');
+  // Replaced by one made for an earlier wording of excerpt 1: the desk notices the change and ignores the item.
+  putTranslationsByHand(s, translationsFile(s, { text_sha256: sha256Of(Buffer.from('X est en vigueur depuis 2024.', 'utf8')), excerpt_en: 'X has been in force since 2024 (old).' }));
+  const [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, false);
+  assert.deepEqual(item.bilingual, ['evidence excerpt 1: English translation missing']);
+  assert.doesNotMatch(s.desk.verdictPage(item.id), /X has been in force since 202[45]/);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 3 }), /cannot confirm/);
+  assert.equal(publicationCount(s), 0);
+});
+
+test('D16 check 4: a translation into the source\'s own language is refused on write, and ignored by the desk', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { textEn: false });
+  const pack = JSON.parse(readFileSync(packPathOf(s), 'utf8'));
+  for (const bad of [translationsFile(s, { excerpt_fr: 'X est en vigueur depuis 2025.' }), translationsFile(s, { excerpt_fr: EXCERPT, excerpt_en: undefined })]) {
+    assert.throws(() => packModule.writeTranslations(translationsPathOf(s), bad, pack, packShaOf(s), langOf(s)), /own language/);
+    assert.equal(existsSync(translationsPathOf(s)), false, 'nothing written');
+  }
+  putTranslationsByHand(s, translationsFile(s, { excerpt_fr: 'X est en vigueur depuis 2025.' }));
+  assert.equal(s.desk.verdictQueue().items[0].canConfirm, false);
+});
+
+test('D16 check 5: translations of another version of the pack (pack_sha256) are refused, and ignored by the desk', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { textEn: false });
+  const pack = JSON.parse(readFileSync(packPathOf(s), 'utf8'));
+  const other = translationsFile(s, {}, { pack_sha256: 'b'.repeat(64) });
+  assert.throws(() => packModule.writeTranslations(translationsPathOf(s), other, pack, packShaOf(s), langOf(s)), /pack_sha256/);
+  assert.equal(existsSync(translationsPathOf(s)), false, 'nothing written');
+  putTranslationsByHand(s, other);
+  const [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, false);
+  assert.deepEqual(item.bilingual, ['evidence excerpt 1: English translation missing']);
+});
+
+test('D16: a verdict taken before the translations came says so; E takes them in and keeps the founder\'s summary; a refused file says why', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { textEn: false });
+  let [item] = s.desk.verdictQueue().items;
+  assert.match(s.desk.verdictPage(item.id), /<b class="missing-translation">English translation missing<\/b>/, 'a cited excerpt without its translation says so');
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'adopt', vote: 1 });
+  const mine = { verdict: 'came_true', summary_fr: 'X est en vigueur, selon le JO.', summary_en: 'X is in force, per the gazette.' };
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'edit', fields: mine });
+  putTranslationsByHand(s, translationsFile(s));
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, false, 'the workspace evidence was written without the translation');
+  assert.match(s.desk.verdictPage(item.id), /The English translation is in the translations file but not in this verdict, which was taken before it: press <kbd>E<\/kbd> and save/);
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'edit', fields: mine });
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, true, item.stops.join(' | '));
+  assert.equal(s.db.prepare('SELECT excerpt_en FROM verdict_evidence').get().excerpt_en, EXCERPT_EN);
+  const v = s.db.prepare('SELECT * FROM verdicts').get();
+  assert.deepEqual([v.summary_fr, v.summary_en, v.decided_by], [mine.summary_fr, mine.summary_en, 'jury'], 'the founder\'s summary stays');
+  assert.deepEqual(readActions(s.logPath).at(-1).edited, ['evidence translation']);
+  // Z puts the evidence back as it was before E.
+  s.desk.undo();
+  assert.equal(s.db.prepare('SELECT excerpt_en FROM verdict_evidence').get().excerpt_en, null);
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'edit', fields: mine });
+  // A refused file: its problems are shown, and nothing of it is used.
+  putTranslationsByHand(s, translationsFile(s, {}, { pack_sha256: 'b'.repeat(64), note: 'a longer file' }));
+  assert.match(s.desk.verdictPage(item.id), /The translations file is not used where it fails its check:<\/b> pack_sha256 is not the pack/);
+});
+
+test('D16: a translation that changes during the 5-second window stops the commit; nothing is written', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { textEn: false });
+  putTranslationsByHand(s, translationsFile(s));
+  const [item] = s.desk.verdictQueue().items;
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
+  putTranslationsByHand(s, translationsFile(s, { excerpt_en: 'X has been in force since 2025, a different wording.' }));
+  s.advance(5_500);
+  assert.throws(() => s.desk.commit(s.desk.pending.id), /changed during the window/);
+  assert.equal(publicationCount(s), 0);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdict_evidence').get().n, 0);
+});
+
+const shownIn = (html) => /data-shown="([0-9a-f]{64})"/.exec(html)?.[1];
+
+test('D16 review 1: C carries what the page showed; a translation rewritten after the page was shown is refused, never published unseen', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { textEn: false });
+  putTranslationsByHand(s, translationsFile(s, { excerpt_en: 'SEEN VERSION' }));
+  const [item] = s.desk.verdictQueue().items;
+  const html = s.desk.verdictPage(item.id);
+  assert.match(html, /SEEN VERSION/);
+  const shown = shownIn(html);
+  putTranslationsByHand(s, translationsFile(s, { excerpt_en: 'NEVER SHOWN VERSION' }));
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 3, shown }), /page is out of date/);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 3 }), /page is out of date/, 'no proof of what was shown, no confirmation');
+  assert.equal(s.desk.pending, null, 'nothing pending');
+  // Reloaded, the page shows the new translation, and C publishes exactly that.
+  const again = s.desk.verdictPage(item.id);
+  assert.match(again, /NEVER SHOWN VERSION/);
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 3, shown: shownIn(again) });
+  s.advance(5_500);
+  s.desk.commit(s.desk.pending.id);
+  assert.equal(s.db.prepare('SELECT excerpt_en FROM verdict_evidence').get().excerpt_en, 'NEVER SHOWN VERSION');
+  // The browser sends it with every action, as it sends the round.
+  const client = readFileSync(new URL('../src/desk-assets/desk-client.js', import.meta.url), 'utf8');
+  assert.match(client, /shown: document\.body\.dataset\.shown/);
+});
+
+test('D16 review 2: an item sent back for its translation comes back when a translations file arrives', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { textEn: false });
+  const [item] = s.desk.verdictQueue().items;
+  s.desk.verdictAction({ item: item.id, action: 'send_back', reason: 4, note: 'excerpt 1 needs its English translation', seconds: 2 });
+  assert.equal(s.desk.verdictQueue().items.length, 0, 'away while nothing changes');
+  putTranslationsByHand(s, translationsFile(s));
+  const back = s.desk.verdictQueue().items;
+  assert.equal(back.length, 1, 'back once the translation is there');
+  assert.equal(back[0].canConfirm, true, back[0].stops.join(' | '));
+});
+
+// ---------------------------------------------------------------- desk v2 (design/review-desk-v2.md §8, the checks a test can make)
+
+const section = (html, start) => {
+  const at = html.indexOf(start);
+  return at < 0 ? '' : html.slice(at, html.indexOf('</section>', at));
+};
+const seatsOf = (html) => [...html.matchAll(/<li class="seat( reserved)?">(.*?)<\/li>/g)].map((m) => m[2].replace(/<[^>]+>/g, ''));
+const buttonTag = (html, key) => new RegExp(`<button [^>]*data-key="${key}"[^>]*>`).exec(html)?.[0] ?? '';
+
+test('desk v2 §8 checks 1-4, 16: the stylesheet uses two sizes, two weights, no hyphenation, tokens only, nothing remote', () => {
+  const css = readFileSync(new URL('../src/desk-assets/desk.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /:root \{ --text: 1rem; \}/, '16 px body text');
+  for (const [, v] of css.matchAll(/font-size:\s*([^;}]+)/g)) assert.ok(['var(--text)', 'var(--large)', '1em'].includes(v.trim()), `font-size ${v}`);
+  for (const [, v] of css.matchAll(/font-weight:\s*([^;}]+)/g)) assert.ok(['var(--bold)', 'var(--regular)', '400', '600'].includes(v.trim()), `font-weight ${v}`);
+  for (const [, v] of css.matchAll(/(?:^|[\s;{])font:\s*([^;}]+)/g)) assert.ok(['inherit', '600 var(--text)/1.5 var(--sans)'].includes(v.trim()), `font ${v}`);
+  assert.match(css, /\.mono \{ font-size: 1em; \}/, 'kanverify.css sets .mono below 16 px; the desk sets it back');
+  assert.match(css, /body \{ hyphens: none; -webkit-hyphens: none; text-align: left;/);
+  assert.doesNotMatch(css, /text-align:\s*justify|hyphens:\s*auto/);
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'colours are tokens only');
+  assert.doesNotMatch(css, /@import|url\(|@font-face|box-shadow|opacity/);
+  assert.match(css, /\.desk button:disabled \{ background: var\(--bg\); color: var\(--ink-2\); border: 1px dashed var\(--edge\); cursor: not-allowed; \}/);
+  assert.match(css, /html:not\(\[data-pl="fr"\]\) \[data-pl-only="fr"\], html\[data-pl="fr"\] \[data-pl-only="en"\] \{ display: none; \}/);
+});
+
+test('desk v2 §8 checks 5, 6, 9, 10, 21: C is disabled exactly when it cannot confirm; the stops come first; cited excerpts are marked', (t) => {
+  const s = setup(t, { lawKind: 'official' });
+  importOne(s);
+  writePack(s, ['came_true', 'came_true'], { excerptsBefore: [{ source_id: s.law, locator: '§1', pdf_page: null, text: 'Article 1.', text_en: 'Article 1.' }] });
+  let [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, false);
+  let html = s.desk.verdictPage(item.id);
+  const c = buttonTag(html, 'c');
+  assert.match(c, / disabled /);
+  assert.match(c, /aria-describedby="stops"/);
+  const stops = html.slice(html.indexOf('id="stops"'), html.indexOf('</div>', html.indexOf('id="stops"')));
+  assert.ok(stops.length > 0 && html.indexOf('id="stops"') < html.indexOf('class="card promise"'), '#stops comes before the promise card');
+  for (const stop of item.stops) assert.ok(stops.includes(blockerText(stop).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))), stop);
+  assert.match(stops, /tick it \(T\).*Press <kbd>T<\/kbd>\./);
+  assert.doesNotMatch(html, /Confirm = publish/, 'the heavy box is gone');
+  const decision = section(html, '<section class="card decision"');
+  assert.match(decision, /<h1 id="decision-title">What C will publish<\/h1>/);
+  assert.match(decision, /<kbd>C<\/kbd> publishes permanently; <kbd>Z<\/kbd> undoes within 5 s/);
+  assert.match(decision, /Cannot confirm yet: see the top of the page/);
+  // "Based on excerpts" names the cited excerpts, and each one exists; cited and uncited excerpts say which they are.
+  const based = /Based on excerpts (.*?) · /.exec(decision)?.[1] ?? '';
+  assert.equal(based, '<a href="#x2">[2]</a>');
+  assert.match(html, /<li class="excerpt" id="x1"><p class="x-head"><span class="n">\[1\]<\/span> Not cited · §1/);
+  assert.match(html, /<li class="excerpt cited" id="x2"><p class="x-head"><span class="n">\[2\]<\/span> Cited in verdict · §2/);
+  assert.equal(html.match(/<p class="doc-head">/g).length, 1, 'two excerpts of one document: one group heading');
+
+  s.desk.verdictAction({ item: item.id, action: 'tick_publisher', seconds: 2 });
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, true, item.stops.join(' | '));
+  html = s.desk.verdictPage(item.id);
+  assert.doesNotMatch(buttonTag(html, 'c'), / disabled|aria-describedby/);
+  assert.match(buttonTag(html, 'c'), /data-toast="Item #\d+ · Came true · Test Subject"/);
+  assert.doesNotMatch(html, /id="stops"/);
+  assert.match(section(html, '<section class="card decision"'), /All checks pass/);
+});
+
+test('desk v2 §8 check 11: on a split nothing is pre-selected, the decision card shows "No verdict yet" (no swatch) and C is disabled', (t) => {
+  for (const [votes, jury, banner] of [
+    [['came_true', 'partly_came_true'], 'Jury: 1 : 1 disagree', /The two votes disagree: pick one with <kbd>1<\/kbd> or <kbd>2<\/kbd>, or write your own with <kbd>E<\/kbd>\./],
+    [['came_true', 'came_true', 'partly_came_true'], 'Jury: 2 : 1 split', /The votes are split 2 : 1\. Nothing is pre-selected on a split: pick one with <kbd>1<\/kbd>–<kbd>3<\/kbd>/],
+  ]) {
+    const s = setup(t);
+    importOne(s);
+    writePack(s, votes);
+    const [item] = s.desk.verdictQueue().items;
+    assert.equal(item.preselect, null);
+    assert.equal(item.canConfirm, false);
+    const html = s.desk.verdictPage(item.id);
+    assert.match(html, banner);
+    assert.ok(html.includes(`<h2>${jury}</h2>`), jury);
+    assert.doesNotMatch(html, /nothing is pre-selected on a split\)/, 'the split stop is not said twice');
+    const decision = section(html, '<section class="card decision"');
+    assert.match(decision, /<p class="no-verdict">No verdict yet<\/p>/);
+    assert.doesNotMatch(decision, /class="verdict|data-v=/, 'no swatch, and never the Pending one');
+    assert.match(decision, /Pick a vote \(<kbd>1<\/kbd>–<kbd>\d<\/kbd>\) or write your own/);
+    assert.match(buttonTag(html, 'c'), / disabled .*aria-describedby="(stops|pick)"/);
+    assert.doesNotMatch(html, /class="vote chosen"/, 'no vote card is marked');
+  }
+});
+
+test('desk v2 §8 checks 7, 14, 15: the promise card holds only the promise; both language copies are in the page; one seat per company', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s);
+  const [item] = s.desk.verdictQueue().items;
+  const html = s.desk.verdictPage(item.id);
+  const promise = section(html, '<section class="card promise"');
+  for (const text of ['depuis 2025', 'since 2025', '(vote 1)', '(vote 2)', 'Came true']) assert.ok(!promise.includes(text), text);
+  assert.match(promise, /<h2>Criteria<\/h2><div class="pl" data-pl-only="fr" lang="fr"><p>X est en vigueur\.<\/p><\/div><div class="pl" data-pl-only="en" lang="en"><p>X is in force\.<\/p><\/div>/);
+  assert.match(promise, /<span data-pl-only="fr" lang="fr">Candidat<\/span><span data-pl-only="en" lang="en">Candidate<\/span>/);
+  // D15, CLAUDE.md: the French quote's English translation, collapsed until L (data-tr); none for the language it was said in.
+  assert.match(promise, /<div class="translation" data-tr lang="en"><span class="label" lang="en">English translation<\/span><p>We will do X before 2027\.<\/p><\/div>/);
+  assert.doesNotMatch(promise, /class="translation"[^>]*lang="fr"/);
+  assert.match(promise, /<b>17 March 2022<\/b>.*<b>31 December 2022<\/b> · Stated deadline/);
+  const decision = section(html, '<section class="card decision"');
+  assert.match(decision, /<div class="pl" data-pl-only="fr" lang="fr"><p>X est en vigueur \(vote 1\)\.<\/p><\/div><div class="pl" data-pl-only="en" lang="en"><p>X is in force \(vote 1\)\.<\/p><\/div>/);
+  assert.match(decision, /<span data-pl-only="en">Also published: the French summary<\/span><span data-pl-only="fr">Also published: the English summary<\/span> \(<kbd>L<\/kbd>\)/);
+  assert.match(decision, /Votes 1 and 2 agree · vote 1 pre-selected/);
+  // D15: the excerpt's translation is in the page, collapsed until L; the excerpt itself is in every page.
+  assert.match(html, /<div class="quote" lang="fr"><p>X est en vigueur depuis 2025\.<\/p><\/div><div class="translation" data-tr lang="en"><span class="label" lang="en">Translation \(machine\) · English<\/span>/);
+  // F2: one seat per company of the jury table; the round (closed under the test jury) decides who sat, the rest are reserved.
+  assert.deepEqual(seatsOf(html), ['OpenAI · Vote 2 Came true', 'Anthropic · Vote 1 Came true', 'Google · Reserved', 'Mistral · Reserved']);
+  assert.match(html, /Round 1 · 2 active, 2 reserved/);
+  assert.doesNotMatch(html, /<svg|<img/);
+  assert.doesNotMatch(html, /Reporting lag|expected|months/);
+});
+
+/** Whether the desk's CSS hides an element (its opening tag) for a state of <html>: page language `pl`, translations `tr`. */
+const hiddenBy = (tag, { pl, tr }) => (/data-pl-only="(fr|en)"/.exec(tag)?.[1] ?? pl) !== pl || (/ data-tr[ =>]/.test(tag) && tr !== 'on');
+
+test('CLAUDE.md, D15: a French or English original shows no translation on first render, in either page language; L shows them', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s);
+  const [item] = s.desk.verdictQueue().items;
+  const html = s.desk.verdictPage(item.id);
+  const boxes = [...html.matchAll(/<div class="translation"[^>]*>/g)].map((m) => m[0]);
+  assert.equal(boxes.length, 2, 'the French quote\'s and the French excerpt\'s English translations are in the page, so C\'s hash covers them');
+  assert.doesNotMatch(html.slice(0, html.indexOf('<body')), /data-tr/, 'the server never renders them open');
+  for (const pl of ['en', 'fr']) {
+    assert.deepEqual(boxes.filter((b) => !hiddenBy(b, { pl, tr: 'off' })), [], `nothing visible on first render, page language ${pl}`);
+    assert.equal(boxes.filter((b) => !hiddenBy(b, { pl, tr: 'on' })).length, 2, `L shows both, page language ${pl}`);
+  }
+  const css = readFileSync(new URL('../src/desk-assets/desk.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /html:not\(\[data-tr="on"\]\) \[data-tr\] \{ display: none; \}/);
+  const client = readFileSync(new URL('../src/desk-assets/desk-client.js', import.meta.url), 'utf8');
+  const toggle = client.slice(client.indexOf('function toggleLang()'), client.indexOf('}', client.indexOf('function toggleLang()')));
+  assert.match(toggle, /root\.dataset\.tr = root\.dataset\.tr === 'on' \? 'off' : 'on';/, 'L shows and hides them');
+  assert.doesNotMatch(client, /localStorage\.[a-zA-Z]+\([^)]*\btr\b/, 'not kept across a reload');
+  assert.match(client, /if \(item !== trItem\) \{ trItem = item; root\.dataset\.tr = 'off'; \}/, 'each new item starts collapsed');
+
+  // Without a translation the box is collapsed too; the note in the excerpt's header stays visible.
+  const s2 = setup(t);
+  importOne(s2);
+  writePack(s2, ['came_true', 'came_true'], { textEn: false });
+  const html2 = s2.desk.verdictPage(s2.desk.verdictQueue().items[0].id);
+  const head = /<p class="x-head">[^]*?<\/p>/.exec(html2.slice(html2.indexOf('id="x1"')))[0];
+  assert.match(head, /<b class="missing-translation">English translation missing<\/b>/);
+  for (const pl of ['en', 'fr']) assert.deepEqual([...html2.matchAll(/<div class="translation"[^>]*>/g)].map((m) => m[0]).filter((b) => !hiddenBy(b, { pl, tr: 'off' })), [], pl);
+});
+
+test('CLAUDE.md: an original in a third language keeps its page-language translation open on first render, at the quote and the excerpts', (t) => {
+  const s = setup(t);
+  importOne(s);
+  s.db.prepare("UPDATE claims SET lang = 'de', quote_fr = 'Nous ferons X avant 2027 (traduction).'").run();
+  s.db.prepare("UPDATE sources SET lang = 'de' WHERE id = ?").run(s.law);
+  writePack(s, ['came_true', 'came_true'], { excerptsBefore: [{ source_id: s.law, locator: '§1', pdf_page: null, text: 'Artikel 1.', text_fr: 'Article 1.', text_en: 'Article 1 (en).' }] });
+  const html = s.desk.verdictPage(s.desk.verdictQueue().items[0].id);
+  const promise = section(html, '<section class="card promise"');
+  const quoteBoxes = [...promise.matchAll(/<div class="translation"[^>]*>/g)].map((m) => m[0]);
+  const excerptBoxes = [...html.slice(html.indexOf('id="x1"')).split('</li>')[0].matchAll(/<div class="translation"[^>]*>/g)].map((m) => m[0]);
+  for (const [where, boxes] of [['quote', quoteBoxes], ['excerpt', excerptBoxes]]) {
+    assert.deepEqual(boxes, ['<div class="translation" data-pl-only="fr" lang="fr">', '<div class="translation" data-pl-only="en" lang="en">'], where);
+    for (const pl of ['en', 'fr']) assert.equal(boxes.filter((b) => !hiddenBy(b, { pl, tr: 'off' })).length, 1, `${where}: the ${pl} copy is open on first render`);
+  }
+});
+
+test('desk v2 §2.1, §5: one action row with B, K, X in "More"; L in the header and the keys list, verdict queue only; the client keeps it', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s);
+  const [item] = s.desk.verdictQueue().items;
+  const html = s.desk.verdictPage(item.id);
+  assert.equal(html.match(/role="toolbar"/g).length, 1);
+  const bar = html.slice(html.indexOf('role="toolbar"'), html.indexOf('<p hidden>'));
+  const more = bar.slice(bar.indexOf('<details class="more">'), bar.indexOf('</details>'));
+  for (const k of ['b', 'k', 'x']) assert.ok(more.includes(`data-key="${k}"`), `${k} in More`);
+  for (const k of ['c', '1', '2', 'e', 's', 'z', 'q', '?']) assert.ok(bar.includes(`data-key="${k}"`) && !more.includes(`data-key="${k}"`), `${k} in the bar`);
+  assert.match(bar, /<button type="button" data-key="1" data-act="adopt" data-vote="1" [^>]*aria-label="Adopt vote 1"[^>]*><kbd>1<\/kbd><\/button>/);
+  assert.match(html, /<header class="desk-head">[\s\S]*<button type="button" data-key="l" data-lang-toggle[^>]*><span data-pl-only="en">Page language: English<\/span><span data-pl-only="fr">Page language: French<\/span> <kbd>L<\/kbd><\/button>[\s\S]*<\/header>/);
+  assert.match(html, /<dt><kbd>L<\/kbd><\/dt><dd>switch the page language/);
+  assert.match(html, /<span>Item 1 of 1<\/span>/);
+  assert.match(html, /<ul class="tabs"><li><a href="\/verdicts" aria-current="page">Verdicts · 1 left<\/a><\/li><li><a href="\/candidates">Candidates/);
+  assert.doesNotMatch(s.desk.candidatePage(), /data-key="l"|data-lang-toggle/);
+  // The edit dialog: six verdicts in our order, both summaries, both "what is missing", the rules; a save and a discard button.
+  const edit = html.slice(html.indexOf('<form class="panel edit dialog" id="edit-panel"'));
+  assert.deepEqual([...edit.matchAll(/<option value="([a-z_]+)"/g)].map((m) => m[1]), ['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true']);
+  for (const f of ['summary_fr', 'summary_en', 'open_question_fr', 'open_question_en', 'rules_applied']) assert.match(edit, new RegExp(`name="${f}"`));
+  assert.match(edit, /<button type="button" data-close><kbd>Esc<\/kbd> Discard<\/button><button type="submit" class="primary"><kbd>Ctrl\+Enter<\/kbd> Save<\/button>/);
+
+  const client = readFileSync(new URL('../src/desk-assets/desk-client.js', import.meta.url), 'utf8');
+  assert.match(client, /root\.dataset\.pl = localStorage\.getItem\(LANG_KEY\) === 'fr' \? 'fr' : 'en';/, 'the language survives a reload');
+  assert.ok(client.indexOf("hasAttribute('data-lang-toggle')") < client.indexOf("b.dataset.act === 'adopt'"), 'the L branch comes before the actions');
+  assert.match(client, /closest\('details\.more'\)\?\.removeAttribute\('open'\)/);
+  assert.match(client, /header\.desk-head button\[data-key\]'\)\) wire\(b\)/, 'the header\'s L button works after a refresh');
+  assert.match(client, /createElement\('progress'\)/);
+  assert.match(client, /dataset\.toast/);
+});
+
+test('desk v2 A8: a vague item has no criteria column, says "No deadline", and asks for the reason', (t) => {
+  const s = setup(t);
+  addClaim(s.db, s.origin, {
+    quote_original: 'Nous baisserons Y.', quote_en: 'We will lower Y.', source_locator: '§2', verifiability: 'vague',
+    criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17',
+  });
+  const [item] = s.desk.verdictQueue().items;
+  const html = s.desk.verdictPage(item.id);
+  const promise = section(html, '<section class="card promise"');
+  assert.doesNotMatch(promise, /Criteria/);
+  assert.match(promise, /<li class="none">No deadline<\/li>/);
+  assert.match(promise, /Promise · Economy · Vague/);
+  assert.match(html, /No reason written yet\. Press <kbd>E<\/kbd> to write it in French and English\./);
+  assert.match(html, /a vague item can only be “Unverifiable”; the reason is yours/);
+  assert.match(html, /write the summary in French and English \(E\).*Fix it here with <kbd>E<\/kbd>\./);
+  assert.match(html, /<label class="label" for="v-summary_fr">Why this cannot be checked \(FR\)<\/label>/);
+  assert.doesNotMatch(html, /data-key="k"|data-key="1"/, 'no wrong-kind or adopt keys without a pack');
+});
+
+test('desk v2 A9, §8 check 20: an undecoded entity in an excerpt is pointed out, never decoded by the page', (t) => {
+  const s = setup(t);
+  importOne(s);
+  const packPath = writePack(s);
+  // The round's votes are then about another version of the pack; only the page is checked here.
+  const pack = JSON.parse(readFileSync(packPath, 'utf8'));
+  pack.excerpts[0].text = 'La loi n&deg; 2020-1525 est en vigueur.';
+  writeFileSync(packPath, JSON.stringify(pack));
+  const [item] = s.desk.verdictQueue().items;
+  const html = s.desk.verdictPage(item.id);
+  assert.match(html, /<p>La loi n&amp;deg; 2020-1525 est en vigueur\.<\/p><\/div><p class="entity-note" lang="en">This text contains an undecoded HTML entity \(“&amp;deg;”\): send it back \(<kbd>B<\/kbd>, 1 Evidence pack\)\.<\/p>/);
+  assert.doesNotMatch(html, /n° 2020/);
+});
+
+// ---------------------------------------------------------------- review of desk v2 (coordinator, 2026-12-07)
+
+
+test('desk v2 review 1: the seats are the round\'s jury, never the settings file; a vote refused as not in the round is no seat', (t) => {
+  // The verdict page does not read jury-members.json at all, so a malformed one cannot break /verdicts.
+  const deskSource = readFileSync(new URL('../src/desk.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(deskSource, /loadJury|JURY_CONFIG_PATH|jury-members/);
+  // Round 1 was closed with Gemini on (the settings file has it off): its seat holds its vote.
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true']);
+  let [item] = s.desk.verdictQueue().items;
+  let html = s.desk.verdictPage(item.id);
+  assert.deepEqual(seatsOf(html), ['OpenAI · Vote 3 Came true', 'Anthropic · Vote 1 Came true', 'Google · Vote 2 Came true', 'Mistral · Reserved']);
+  assert.match(html, /Round 1 · 3 active, 1 reserved/);
+  // A round line naming a jury without Gemini but listing its vote: the vote is refused, and Gemini is no seat of the round.
+  const s2 = setup(t);
+  importOne(s2);
+  writePack(s2, ['came_true', 'came_true', 'not_came_true'], { close: false });
+  const r = closeRound(packPathOf(s2));
+  forceRound(packPathOf(s2), ['c1.vote-anthropic-subscription.json', 'c1.vote-gemini-api.json', 'c1.vote-openai-subscription.json'], r.closed.jury);
+  [item] = s2.desk.verdictQueue().items;
+  assert.equal(item.p.votes.find((v) => v.file === 'c1.vote-gemini-api.json').valid, false);
+  html = s2.desk.verdictPage(item.id);
+  assert.deepEqual(seatsOf(html), ['OpenAI · Vote 3 Came true', 'Anthropic · Vote 1 Came true', 'Google · Reserved', 'Mistral · Reserved']);
+  assert.match(html, /Round \d+ · 2 active, 2 reserved/);
+  // A member of the round whose vote is refused has a seat without a vote.
+  const s3 = setup(t);
+  importOne(s3);
+  writePack(s3);
+  const vote = JSON.parse(readFileSync(join(s3.packDir, 'c1.vote-anthropic-subscription.json'), 'utf8'));
+  writeFileSync(join(s3.packDir, 'c1.vote-anthropic-subscription.json'), JSON.stringify({ ...vote, via: 'api' }));
+  forceRound(packPathOf(s3), ['c1.vote-anthropic-subscription.json', 'c1.vote-openai-subscription.json'], readRounds(packPathOf(s3))[0].jury);
+  [item] = s3.desk.verdictQueue().items;
+  assert.deepEqual(seatsOf(s3.desk.verdictPage(item.id)), ['OpenAI · Vote 2 Came true', 'Anthropic · No vote this round', 'Google · Reserved', 'Mistral · Reserved']);
+});
+
+test('desk v2 review 4, 5: the keys list names the real adopt keys; the "More" menu closes on Esc and on a click outside', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true']);
+  const [item] = s.desk.verdictQueue().items;
+  assert.match(s.desk.verdictPage(item.id), /<dt><kbd>1–3<\/kbd><\/dt><dd>adopt vote n<\/dd>/);
+  const s2 = setup(t);
+  importOne(s2);
+  writePack(s2);
+  assert.match(s2.desk.verdictPage(s2.desk.verdictQueue().items[0].id), /<dt><kbd>1–2<\/kbd><\/dt><dd>adopt vote n<\/dd>/);
+  const s3 = setup(t);
+  addClaim(s3.db, s3.origin, { quote_original: 'Nous baisserons Y.', quote_en: 'We will lower Y.', source_locator: '§2', verifiability: 'vague', criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17' });
+  assert.doesNotMatch(s3.desk.verdictPage(s3.desk.verdictQueue().items[0].id), /adopt vote/, 'no adopt keys without a jury');
+  const client = readFileSync(new URL('../src/desk-assets/desk-client.js', import.meta.url), 'utf8');
+  assert.match(client, /if \(ev\.key === 'Escape' && \$\('details\.more\[open\]'\)\) \{ ev\.preventDefault\(\); closeMenus\(\); return; \}/);
+  assert.match(client, /addEventListener\('click', \(ev\) => closeMenus\(ev\.target instanceof Element \? ev\.target\.closest\('details\.more'\) : null\)\);/);
 });

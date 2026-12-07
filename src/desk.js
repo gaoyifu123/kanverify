@@ -22,11 +22,14 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DEFAULT_EVIDENCE_DIR, evidencePath } from './archive.js';
 import { openDatabase } from './db.js';
-import { candidateProblems, checkVerbatim, normalizeForMatch } from './extract.js';
+import { candidateProblems, checkVerbatim } from './extract.js';
 import { confirm, hasUnconfirmedChanges, publicationBlockers } from './ledger.js';
 import { juryVoteProblems, readRounds, roundMembers, roundsFileName, sameCompanyProblems, voteContext } from './jury.js';
 import { publisherKey, sameSessionProblem, sessionsRecorded } from './rules.js';
-import { DEFAULT_TEXT_DIR, PACK_PROMPT_PATH, VERDICTS, checkCandidatesFile, checkPack, checkVote, sha256Of, sourceUnits, voteProblems, writeJsonAtomic } from './pack.js';
+import {
+  DEFAULT_TEXT_DIR, PACK_PROMPT_PATH, VERDICTS, checkCandidatesFile, checkPack, checkVote, excerptCited, readTranslations, sha256Of, sourceUnits, textSha256,
+  translationsFileName, voteProblems, writeJsonAtomic,
+} from './pack.js';
 import { renderCandidatePage, renderVerdictPage } from './desk-view.js';
 import { STANDARD_PATH, loadStandard, parseRuleList } from './standard.js';
 
@@ -304,22 +307,30 @@ export function claimQuoteSha(claim) {
   return sha256Of(Buffer.from(`${claim.source_id}\n${claim.quote_original}`, 'utf8'));
 }
 
-/** The pack excerpts a vote cites, as verdict_evidence rows: text and locator from the pack. */
-export function evidenceOfVote(vote, pack, sourceLang) {
+/**
+ * The pack excerpts a vote cites, as verdict_evidence rows: text and locator from the pack. Translations come from
+ * the pack's translations file (D16; `translations` maps excerpt n to its checked item), and only while the item is
+ * of this excerpt's exact text; never into the source's own language.
+ */
+export function evidenceOfVote(vote, pack, sourceLang, translations = new Map()) {
   const excerpts = pack.excerpts ?? [];
   const used = new Map();
   const loose = [];
   for (const e of vote.evidence ?? []) {
-    const needle = normalizeForMatch(e?.excerpt ?? '');
-    const i = excerpts.findIndex((x) => x.source_id === e?.source_id && needle.length > 0 && normalizeForMatch(x.text ?? '').includes(needle));
+    const i = excerpts.findIndex((x) => excerptCited(x, e));
     if (i >= 0) used.set(i, true);
     else loose.push(e);
   }
   const rows = [...used.keys()].sort((a, b) => a - b).map((i) => {
     const x = excerpts[i];
     const lang = sourceLang(x.source_id);
-    // Translations, when the translation step has added them to the pack; never into the source's own language.
-    return { n: i + 1, source_id: x.source_id, excerpt: x.text, locator: x.locator, excerpt_fr: lang === 'fr' ? null : x.text_fr ?? null, excerpt_en: lang === 'en' ? null : x.text_en ?? null };
+    const t = translations.get(i + 1);
+    const own = t && t.source_id === x.source_id && t.text_sha256 === textSha256(x.text) ? t : {};
+    return {
+      n: i + 1, source_id: x.source_id, excerpt: x.text, locator: x.locator,
+      excerpt_fr: lang === 'fr' ? null : filled(x.text_fr) ? x.text_fr : own.excerpt_fr ?? null,
+      excerpt_en: lang === 'en' ? null : filled(x.text_en) ? x.text_en : own.excerpt_en ?? null,
+    };
   });
   for (const e of loose) rows.push({ n: null, source_id: e.source_id, excerpt: e.excerpt, locator: e.locator, excerpt_fr: null, excerpt_en: null });
   return rows;
@@ -596,7 +607,7 @@ export function createDesk({
   function packEntry(f, globalKey) {
     const closed = newestClosed(f.path);
     const key = [
-      globalKey, statKey(f.path), statKey(join(f.dir, `${f.stem}.judge-input.md`)), closed?.id ?? 'no round',
+      globalKey, statKey(f.path), statKey(join(f.dir, `${f.stem}.judge-input.md`)), statKey(translationsFileName(f.path)), closed?.id ?? 'no round',
       ...(closed?.votes ?? []).map((v) => `${v.file}=${statKey(join(f.dir, v.file))}`),
     ].join('|');
     const hit = packIndex.get(f.path);
@@ -672,8 +683,13 @@ export function createDesk({
       v.problems = [...v.problems, twice[v.file]];
     }
     const validSig = roundSig(votes.filter((v) => v.valid).map((v) => voteRow(v.vote)));
+    // D16: the checked translations of cited excerpts; a refused file or item gives none, so the bilingual stop stays.
+    const translations = readTranslations(translationsFileName(path), pack, packSha256, sourceLang);
     // judgedOn: the date the judges of this round were shown (the judge input's "made" date), for the deadline re-check.
-    return { path, pack, packSha256, checked, votes, closed, roundProblems, validSig, judgedOn: ctx.today ?? null, mtime: statSync(path).mtimeMs };
+    return {
+      path, pack, packSha256, checked, votes, closed, roundProblems, validSig, judgedOn: ctx.today ?? null, mtime: statSync(path).mtimeMs,
+      translations: translations.items, translationProblems: translations.problems, translationsSha256: translations.sha256,
+    };
   }
 
   /** The rounds of a claim as recorded in jury_votes: round -> { pack_sha256, sig }. */
@@ -796,7 +812,31 @@ ${p.pack.claim?.quote_original}`) ?? [];
       ).run(claimId, ...fields).lastInsertRowid);
     }
     const add = db.prepare('INSERT INTO verdict_evidence (verdict_id, source_id, excerpt, excerpt_fr, excerpt_en, locator) VALUES (?, ?, ?, ?, ?, ?)');
-    for (const e of evidenceOfVote(vote, p.pack, sourceLang)) add.run(verdictId, e.source_id, e.excerpt, e.excerpt_fr, e.excerpt_en, e.locator);
+    for (const e of evidenceOfVote(vote, p.pack, sourceLang, p.translations)) add.run(verdictId, e.source_id, e.excerpt, e.excerpt_fr, e.excerpt_en, e.locator);
+  }
+
+  /**
+   * D16 review: a verdict taken before the pack's translations file came keeps its evidence without them. On E, each
+   * kept row of an excerpt of this pack gets the checked file's translation where the row has none (the same rule as
+   * evidenceOfVote: exact source and text); the verdict and its summaries are not touched, and nothing is overwritten.
+   * Returns the number of rows filled.
+   */
+  function fillTranslations(verdictId, p) {
+    const excerpts = p.pack.excerpts ?? [];
+    let n = 0;
+    for (const row of db.prepare('SELECT * FROM verdict_evidence WHERE verdict_id = ?').all(verdictId)) {
+      const i = excerpts.findIndex((x) => x.source_id === row.source_id && x.text === row.excerpt);
+      const t = i < 0 ? null : p.translations.get(i + 1);
+      if (!t || t.source_id !== row.source_id || t.text_sha256 !== textSha256(row.excerpt)) continue;
+      const lang = sourceLang(row.source_id);
+      for (const l of ['fr', 'en']) {
+        const col = `excerpt_${l}`;
+        if (l === lang || filled(row[col]) || !filled(t[col])) continue;
+        db.prepare(`UPDATE verdict_evidence SET ${col} = ? WHERE id = ?`).run(t[col], row.id);
+        n++;
+      }
+    }
+    return n;
   }
 
   /** The judges' rules (pack.js voteProblems) applied to a workspace verdict, whoever wrote it (principle 3). */
@@ -985,6 +1025,8 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const origin = actions.originOf.get(claimId) ?? null;
     return {
       ...core, roundId: entry.roundId ?? null, stops, canConfirm: stops.length === 0, figures, toOpen, officials,
+      // What C would publish, as this page shows it: the page sends it back with C, and C is refused on any other.
+      shown: sha256Of(Buffer.from(core.after.snapshot ?? '', 'utf8')),
       entered: origin === 'auto_accept' ? 'auto' : origin ? 'candidate' : null,
       lastAction: actions.last.get(`verdict|c${claimId}`) ?? null,
     };
@@ -1023,10 +1065,12 @@ ${p.pack.claim?.quote_original}`) ?? [];
       if (pendingActive()?.claimId === entry.claim.id) continue;
       const la = actions.last.get(`verdict|c${entry.claim.id}`);
       // Sent back: away until something it was sent back for changes: the claim, its verdict or evidence
-      // (Fable re-check C: a fixed translation brings it back), or for a judged item the pack or the
-      // closed round. A stray vote file outside the closed round changes nothing.
+      // (Fable re-check C: a translation fixed in the workspace brings it back), or for a judged item the pack,
+      // the closed round or the pack's translations file (D16: a new or changed file brings it back). A stray
+      // vote file outside the closed round changes nothing.
       if (la?.action === 'send_back' && la.ws_sha256 === workspaceSha(entry.claim.id)
-        && (entry.direct ? la.direct === true : la.pack_sha256 === entry.p.packSha256 && la.round_id === entry.roundId)) continue;
+        && (entry.direct ? la.direct === true : la.pack_sha256 === entry.p.packSha256 && la.round_id === entry.roundId
+          && (la.translations_sha256 ?? null) === (entry.p.translationsSha256 ?? null))) continue;
       let view;
       try {
         view = verdictView(entry, actions, world);
@@ -1049,7 +1093,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
     return item;
   }
 
-  function verdictAction({ item, action, seconds, reason, note, vote, fields, round, source }) {
+  function verdictAction({ item, action, seconds, reason, note, vote, fields, round, source, shown: shownSnapshot }) {
     seconds = cleanSeconds(seconds);
     const view = findVerdict(item);
     const { claimId, p } = view;
@@ -1061,6 +1105,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const base = {
       queue: 'verdict', item, claim_id: claimId, quote_sha256: claimQuoteSha(view.ws.claim), round: view.round,
       pack_sha256: p?.packSha256 ?? null, round_id: view.roundId ?? null, ws_sha256: workspaceSha(claimId), ...(view.direct && { direct: true }),
+      ...(!view.direct && { translations_sha256: p?.translationsSha256 ?? null }),
     };
     if (action === 'adopt') {
       if (view.direct) throw new DeskError('a vague or hedged item has no votes');
@@ -1103,6 +1148,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
           db.prepare('UPDATE verdicts SET verdict = ?, summary_fr = ?, summary_en = ?, open_question_fr = ?, open_question_en = ?, based_on_round = ?, rules_version = ?, rules_applied = ?, decided_by = ? WHERE id = ?').run(...values, decidedBy, cur.id);
           // A stale verdict's evidence belongs to the old round; a decision without a vote has none.
           if (!baseRow) db.prepare('DELETE FROM verdict_evidence WHERE verdict_id = ?').run(cur.id);
+          else if (p && fillTranslations(cur.id, p) > 0) edited.push('evidence translation');
         } else {
           db.prepare('INSERT INTO verdicts (claim_id, verdict, summary_fr, summary_en, open_question_fr, open_question_en, based_on_round, rules_version, rules_applied, decided_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(claimId, ...values, decidedBy);
         }
@@ -1151,6 +1197,8 @@ ${p.pack.claim?.quote_original}`) ?? [];
     }
     if (action === 'confirm') {
       if (!view.canConfirm) throw new DeskError(`cannot confirm: ${view.stops.join('; ')}`);
+      // D16 review: a file outside the database (a translation, a vote) can change between the page view and C.
+      if (shownSnapshot !== view.shown) throw new DeskError('the page is out of date: what C would publish has changed since this page was shown; reload the page and look again');
       if (pendingActive()) throw new DeskError('another confirmation is in its 5-second window; wait for it');
       pending = {
         id: randomUUID(), claimId, item, round: view.round, direct: view.direct, adoptVote: view.preselect, snapshot: view.after.snapshot, seconds,
@@ -1531,7 +1579,7 @@ function handlePost(desk, path, body, res) {
   if (path === '/api/action') {
     const queue = body.queue === 'verdict' ? 'verdict' : body.queue === 'candidate' ? 'candidate' : null;
     if (!queue) throw new DeskError('unknown queue');
-    const args = { item: String(body.item ?? ''), action: String(body.action ?? ''), seconds: body.seconds ?? null, reason: body.reason, note: typeof body.note === 'string' ? body.note : null, fields: body.fields && typeof body.fields === 'object' ? body.fields : null, vote: body.vote, round: body.round, source: body.source };
+    const args = { item: String(body.item ?? ''), action: String(body.action ?? ''), seconds: body.seconds ?? null, reason: body.reason, note: typeof body.note === 'string' ? body.note : null, fields: body.fields && typeof body.fields === 'object' ? body.fields : null, vote: body.vote, round: body.round, source: body.source, shown: typeof body.shown === 'string' ? body.shown : null };
     const text = queue === 'candidate' ? desk.candidateAction(args) : desk.verdictAction(args);
     // After C the page that pressed it shows its own countdown; a stored toast would go stale.
     desk.setToast(args.action === 'confirm' ? null : text, queue);

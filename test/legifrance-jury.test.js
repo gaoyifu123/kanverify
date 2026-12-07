@@ -49,6 +49,19 @@ test('legifranceToUnits: title, issue line, then articles in published order, la
   assert.deepEqual(legifranceToUnits({}), []);
 });
 
+test('legifranceToUnits decodes entities in the title and the issue line too (desk spec B2)', () => {
+  const units = legifranceToUnits({
+    title: 'LOI n&deg; 2020-1525 du 7 d&eacute;cembre 2020 d&#039;acc&#xE9;l&eacute;ration &amp; de simplification',
+    jorfText: 'JORF n&deg;0296 du 8 d&eacute;cembre 2020',
+    articles: [{ num: '1', intOrdre: 1, content: '<p>Article n&deg; 1</p>' }],
+  });
+  assert.deepEqual(units.map((u) => u.text), [
+    "LOI n° 2020-1525 du 7 décembre 2020 d'accélération & de simplification",
+    'JORF n°0296 du 8 décembre 2020',
+    'Article n° 1',
+  ]);
+});
+
 function withEvidence(t, bytes) {
   const dir = mkdtempSync(join(tmpdir(), 'kv-lfj-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

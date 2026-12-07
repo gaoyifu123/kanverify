@@ -19,6 +19,24 @@
   }
   const token = sessionStorage.getItem(KEY);
 
+  // Page language of the verdict queue (design/review-desk-v2.md §5). It sits on <html>, which the body swap in
+  // go() keeps, and in localStorage, which a reload keeps. The CSS shows the copies of that language.
+  const LANG_KEY = 'kanverify-desk-lang';
+  const root = document.documentElement;
+  root.dataset.pl = localStorage.getItem(LANG_KEY) === 'fr' ? 'fr' : 'en';
+  // The translations of a French or English quote and excerpts (data-tr) start collapsed on each item, whatever the
+  // page language (CLAUDE.md), and L shows or hides them (D15). Not stored: a reload or the next item starts collapsed.
+  let trItem = null;
+  function collapseOnNewItem() {
+    const item = document.body.dataset.item ?? '';
+    if (item !== trItem) { trItem = item; root.dataset.tr = 'off'; }
+  }
+  function toggleLang() {
+    root.dataset.pl = root.dataset.pl === 'fr' ? 'en' : 'fr';
+    localStorage.setItem(LANG_KEY, root.dataset.pl);
+    root.dataset.tr = root.dataset.tr === 'on' ? 'off' : 'on';
+  }
+
   let seconds = 0;
   let lastActivity = Date.now();
   let openPanel = null;
@@ -110,6 +128,7 @@
         if (fresh) $(sel)?.replaceWith(document.adoptNode(fresh));
       }
       for (const a of document.querySelectorAll('.tabs a')) a.addEventListener('click', (ev) => { ev.preventDefault(); go(a.getAttribute('href')); });
+      for (const b of document.querySelectorAll('header.desk-head button[data-key]')) wire(b);
     } catch (e) {
       toast(`The desk did not answer (${e.message}).`, { error: true });
     }
@@ -118,15 +137,18 @@
 
   async function act(data, form = null) {
     // The round the page shows goes with every action: the server refuses adopt, edit and confirm on newer votes.
+    // So does the hash of what C would publish as this page shows it: the server refuses C on anything else (D16 review).
     const round = document.body.dataset.round === undefined ? undefined : Number(document.body.dataset.round);
-    const r = await post('/api/action', { queue: document.body.dataset.queue, item: document.body.dataset.item, seconds, round, ...data });
+    // The countdown names the item as this page shows it; read before the next item replaces the page.
+    const line = data.action === 'confirm' ? $('button[data-act="confirm"]')?.dataset.toast : undefined;
+    const r = await post('/api/action', { queue: document.body.dataset.queue, item: document.body.dataset.item, seconds, round, shown: document.body.dataset.shown, ...data });
     if (!r) return;
     if (r.error) {
       const slot = form?.querySelector('.form-error');
       if (slot) { slot.textContent = r.error; slot.hidden = false; } else toast(r.error, { error: true });
       return;
     }
-    if (r.pending) startCountdown(r.pending);
+    if (r.pending) startCountdown(r.pending, line);
     await go(r.next);
   }
 
@@ -144,15 +166,45 @@
     pendingConfirm.el?.remove();
     pendingConfirm = null;
   }
-  function startCountdown({ id, ms, claimId }) {
+  /** The undo panel (design/review-desk-v2.md §2.7): seconds left, the item, a cancel button and a bar. */
+  function countdownPanel(line, ms) {
+    const el = document.createElement('div');
+    el.className = 'countdown';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'assertive');
+    const big = document.createElement('p');
+    big.className = 'big';
+    const what = document.createElement('p');
+    what.textContent = line;
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.setAttribute('data-undo', '');
+    const cap = document.createElement('kbd');
+    cap.textContent = 'Z';
+    cancel.append(cap, ' Cancel');
+    cancel.addEventListener('click', () => undo());
+    const bar = document.createElement('progress');
+    bar.max = ms;
+    el.append(big, what, cancel, bar);
+    return el;
+  }
+  function startCountdown({ id, ms, claimId }, line) {
     const due = Date.now() + ms;
     pendingConfirm = { id, claimId, due };
     const render = () => {
       if (!pendingConfirm) return;
-      const left = Math.max(0, Math.ceil((due - Date.now()) / 1000));
-      const text = `Item #${claimId} will be written to the ledger in ${left} s. Z to cancel (nothing will be written)`;
-      if (!pendingConfirm.el || !pendingConfirm.el.isConnected) pendingConfirm.el = toast(text);
-      else pendingConfirm.el.textContent = text;
+      let el = pendingConfirm.el;
+      if (!el || !el.isConnected) {
+        el = countdownPanel(line || `Item #${claimId}`, ms);
+        ($('#toasts') ?? document.body).prepend(el);
+        pendingConfirm.el = el;
+      }
+      const leftMs = Math.max(0, due - Date.now());
+      const text = `Publishing in ${Math.ceil(leftMs / 1000)} s · press Z to cancel`;
+      const big = el.querySelector('.big');
+      // Rewritten only when the second changes, so a screen reader is not flooded.
+      if (big.textContent !== text) big.textContent = text;
+      el.querySelector('progress').value = leftMs;
     };
     pendingConfirm.render = render;
     pendingConfirm.tick = setInterval(render, 250);
@@ -211,23 +263,30 @@
     }
   }
 
+  function wire(b) {
+    b.addEventListener('click', () => {
+      if (b.disabled) return;
+      // A button in the "More" menu closes the menu; its key works with the menu closed too.
+      b.closest('details.more')?.removeAttribute('open');
+      if (b.hasAttribute('data-lang-toggle')) return toggleLang();
+      if (b.hasAttribute('data-undo')) return undo();
+      if (b.dataset.href) return go(b.dataset.href);
+      if (b.dataset.open) return open(b.dataset.open);
+      if (b.dataset.act === 'adopt') return act({ action: 'adopt', vote: Number(b.dataset.vote) });
+      if (b.dataset.act) return act({ action: b.dataset.act });
+    });
+  }
+
   /** Wires up the page that is showing: buttons, forms, the timer, the marked quote. */
   function init({ keepTimer = false } = {}) {
     if (!keepTimer) seconds = 0;
     openPanel = null;
+    collapseOnNewItem();
     for (const form of document.querySelectorAll('form.dialog')) {
       form.addEventListener('submit', (ev) => { ev.preventDefault(); submit(form); });
     }
-    for (const b of document.querySelectorAll('button[data-key]')) {
-      b.addEventListener('click', () => {
-        if (b.disabled) return;
-        if (b.hasAttribute('data-undo')) return undo();
-        if (b.dataset.href) return go(b.dataset.href);
-        if (b.dataset.open) return open(b.dataset.open);
-        if (b.dataset.act === 'adopt') return act({ action: 'adopt', vote: Number(b.dataset.vote) });
-        if (b.dataset.act) return act({ action: b.dataset.act });
-      });
-    }
+    for (const b of document.querySelectorAll('form.dialog button[data-close]')) b.addEventListener('click', () => close());
+    for (const b of document.querySelectorAll('button[data-key]')) wire(b);
     for (const a of document.querySelectorAll('.tabs a')) {
       a.addEventListener('click', (ev) => { ev.preventDefault(); go(a.getAttribute('href')); });
     }
@@ -241,7 +300,13 @@
 
   // ---- keys (not while typing in a field)
   const typing = (t) => t instanceof HTMLElement && (t.isContentEditable || (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) && t.type !== 'radio'));
+  // The "More" menu closes on Esc and on a click outside it (a click inside it is handled by its buttons).
+  const closeMenus = (keep = null) => {
+    for (const m of document.querySelectorAll('details.more[open]')) if (m !== keep) m.removeAttribute('open');
+  };
+  addEventListener('click', (ev) => closeMenus(ev.target instanceof Element ? ev.target.closest('details.more') : null));
   addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && $('details.more[open]')) { ev.preventDefault(); closeMenus(); return; }
     if (openPanel) {
       if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }
       if (openPanel.tagName === 'FORM' && openPanel.classList.contains('reasons')) {

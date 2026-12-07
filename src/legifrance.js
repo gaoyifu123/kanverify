@@ -24,7 +24,7 @@ import { parseArgs } from 'node:util';
 import { DEFAULT_EVIDENCE_DIR, MAX_BYTES, evidencePath, registerSource, removeIfCreated, storeEvidenceBytes } from './archive.js';
 import { loadEnv } from './ai/env.js';
 import { openDatabase } from './db.js';
-import { htmlToParagraphs } from './extract.js';
+import { decodeEntities, htmlToParagraphs } from './extract.js';
 
 export const TOKEN_URL = 'https://oauth.piste.gouv.fr/api/oauth/token';
 export const API_BASE = 'https://api.piste.gouv.fr/dila/legifrance/lf-engine-app';
@@ -305,8 +305,8 @@ export function legifranceToUnits(json) {
     const clean = String(text ?? '').replace(/\s+/gu, ' ').trim();
     if (clean) units.push({ unit: units.length + 1, label, text: clean });
   };
-  add('titre', json?.title);
-  add('JORF', json?.jorfText);
+  add('titre', decodeEntities(String(json?.title ?? '')));
+  add('JORF', decodeEntities(String(json?.jorfText ?? '')));
   const byOrder = (a, b) => (a?.intOrdre ?? 0) - (b?.intOrdre ?? 0);
   // Articles and sections of one level interleave by intOrdre, as in the published text.
   const walk = (node, sectionTitle) => {

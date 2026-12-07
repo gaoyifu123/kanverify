@@ -96,7 +96,16 @@ export function normalizeForMatch(text) {
 }
 
 /**
- * Looks a quote up in the units (pages or paragraphs) of a text. A quote may run across units.
+ * What goes between two units when they are joined for matching: nothing when they follow each other, else a space.
+ * normalizeForMatch removes every space, so no quote can match across it: a quote never splices the unit before a
+ * missing (untranscribed) unit onto the unit after it.
+ */
+export function unitJoin(previous, unit) {
+  return previous && unit.unit !== previous.unit + 1 ? ' ' : '';
+}
+
+/**
+ * Looks a quote up in the units (pages or paragraphs) of a text. A quote may run across consecutive units.
  * @returns {{ verbatim: boolean, verbatim_unit: number|null }} the unit where the match starts.
  */
 export function checkVerbatim(quote, units) {
@@ -104,7 +113,10 @@ export function checkVerbatim(quote, units) {
   if (needle.length === 0) return { verbatim: false, verbatim_unit: null };
   let haystack = '';
   const starts = [];
+  let previous = null;
   for (const unit of units) {
+    haystack += unitJoin(previous, unit);
+    previous = unit;
     starts.push({ at: haystack.length, unit: unit.unit });
     haystack += normalizeForMatch(unit.text ?? '');
   }
@@ -115,21 +127,38 @@ export function checkVerbatim(quote, units) {
   return { verbatim: true, verbatim_unit: found };
 }
 
+// HTML named entities: all of Latin-1 (U+00A0 to U+00FF, in code point order) and the HTML 4 "special" and
+// typographic ones. A name outside the table is left as typed: guessing would change a source's words.
+// Bidi marks (lrm, rlm, U+200E, U+200F) become nothing: an invisible mark in an excerpt would break the
+// verbatim check of a quote typed without it, and it says nothing a reader can see.
+const BIDI_MARKS = new Set([0x200e, 0x200f]);
+const LATIN1 = 'nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 '
+  + 'acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring '
+  + 'AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times '
+  + 'Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave '
+  + 'eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute '
+  + 'ucirc uuml yacute thorn yuml';
 const ENTITIES = {
-  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘',
-  rdquo: '”', ldquo: '“', laquo: '«', raquo: '»', ndash: '–', mdash: '—',
-  hellip: '…', eacute: 'é', egrave: 'è', ecirc: 'ê', agrave: 'à', acirc: 'â', ccedil: 'ç',
-  ocirc: 'ô', icirc: 'î', iuml: 'ï', ucirc: 'û', ugrave: 'ù', euml: 'ë', oelig: 'œ', Eacute: 'É',
-  copy: '©', reg: '®', trade: '™', bull: '•', middot: '·',
+  ...Object.fromEntries(LATIN1.split(' ').map((name, i) => [name, String.fromCodePoint(0xa0 + i)])),
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
+  OElig: 'Œ', oelig: 'œ', Scaron: 'Š', scaron: 'š', Yuml: 'Ÿ', fnof: 'ƒ', circ: 'ˆ', tilde: '˜',
+  ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', zwnj: '\u200C', zwj: '\u200D',
+  ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', sbquo: '‚', ldquo: '“', rdquo: '”', bdquo: '„',
+  dagger: '†', Dagger: '‡', bull: '•', hellip: '…', permil: '‰', prime: '′', Prime: '″', lsaquo: '‹', rsaquo: '›',
+  oline: '‾', frasl: '⁄', euro: '€', trade: '™', larr: '←', rarr: '→', harr: '↔', minus: '−', lowast: '∗',
+  asymp: '≈', ne: '≠', le: '≤', ge: '≥', infin: '∞',
 };
+if (LATIN1.split(' ').length !== 96) throw new Error('extract.js: the Latin-1 entity list must have 96 names');
 
-function decodeEntities(text) {
-  return text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, name) => {
+export function decodeEntities(text) {
+  return text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/gi, (whole, name) => {
     if (name[0] === '#') {
       const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+      if (BIDI_MARKS.has(code)) return '';
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
-    return ENTITIES[name] ?? whole;
+    if (name === 'lrm' || name === 'rlm') return '';
+    return Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : whole;
   });
 }
 

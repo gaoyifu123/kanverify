@@ -10,7 +10,7 @@ import { ask, unavailable } from '../src/ai/index.js';
 import { createClaudeAdapter } from '../src/ai/claude-cli.js';
 import { childEnv, createCodexAdapter, parseCodexStderr } from '../src/ai/codex-cli.js';
 import { storeEvidenceBytes } from '../src/archive.js';
-import { loadPrompt } from '../src/extract.js';
+import { checkVerbatim, loadPrompt } from '../src/extract.js';
 import {
   JUDGE_SCHEMA, closeRound, judgeInputHeader, judgeInputText, loadJury, packJudgeRequest, principlesText, runPackVotes, tallyPack, voteFileName,
 } from '../src/jury.js';
@@ -881,10 +881,111 @@ test('A7, A9: untranscribed units or a transcription doubt stop the pack; read i
     /transcription doubt 1 \(source \d+, PDF page 2\): stop/);
   assert.match(problemsOf((p) => { delete p.transcription_doubts; }).problems.join(), /transcription_doubts must be a list/);
   assert.match(problemsOf((p) => { p.before_reading.not_met = ''; }).problems.join(), /before_reading must give both lists/);
-  // A given source with pages not transcribed: stop and transcribe first, whether it is cited or not.
+  // A given source with pages not transcribed: "all" would declare them read (D23: list the units read instead).
   const path = join(s.textDir, `source-${s.ids.report}-text.json`);
   writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), missing_units: [3] }));
-  assert.match(checkPack(s.db, s.pack, s.opts).problems.join(), new RegExp(`source ${s.ids.report} has units not transcribed \\(3\\)`));
+  assert.match(checkPack(s.db, s.pack, s.opts).problems.join(), new RegExp(`read 2: units "all" but source ${s.ids.report} has units not transcribed \\(3\\)`));
+});
+
+// ---------------------------------------------------------------- D23 / decision 0025: pack-0.4, proportionate reading
+
+/** The report (PDF pages 1-2 transcribed) gets a third page that is not transcribed. */
+function withUntranscribedPage3(s) {
+  const path = join(s.textDir, `source-${s.ids.report}-text.json`);
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), missing_units: [3] }));
+}
+
+test('D23: packs started under pack-0.3 stay valid under pack-0.4; any other version is refused', (t) => {
+  const s = setup(t);
+  assert.equal(PACK_VERSION, 'pack-0.4');
+  for (const v of ['pack-0.3', 'pack-0.4']) {
+    const p = clone(s.pack);
+    p.header.prompt_version = v;
+    assert.deepEqual(checkPack(s.db, p, s.opts).problems, [], v);
+  }
+  for (const v of ['pack-0.2', 'pack-0.5', null]) {
+    const p = clone(s.pack);
+    p.header.prompt_version = v;
+    assert.match(checkPack(s.db, p, s.opts).problems.join(), /is not the current pack prompt pack-0\.4 nor pack-0\.3; start the pack again/, String(v));
+  }
+});
+
+test('D23: the question named before reading is optional (pack-0.3 packs have none); when given it is text without the name', (t) => {
+  const s = setup(t);
+  const withQuestion = (q) => {
+    const p = clone(s.pack);
+    p.before_reading.question = q;
+    return checkPack(s.db, p, s.opts).problems;
+  };
+  assert.equal(Object.hasOwn(s.pack.before_reading, 'question'), false);
+  assert.deepEqual(checkPack(s.db, s.pack, s.opts).problems, []);
+  assert.deepEqual(withQuestion(null), []);
+  assert.deepEqual(withQuestion('Did primary schools give thirty minutes of sport a day by the end of 2022?'), []);
+  for (const bad of ['  ', 7, ['a']]) assert.match(withQuestion(bad).join(), /before_reading\.question, when given, is one sentence of text/, JSON.stringify(bad));
+  assert.match(withQuestion('Did Testard deliver thirty minutes a day?').join(), /the speaker's name appears in before_reading\.question/);
+  assert.equal(startPack(s.db, addClaim(s.db, s.ids.origin, { quote_original: '30 minutes par jour en primaire dès 2022' }), [s.ids.law]).before_reading.question, null);
+});
+
+test('D23: a partly untranscribed source passes when nothing untranscribed is excerpted or declared read', (t) => {
+  const s = setup(t);
+  withUntranscribedPage3(s);
+  const withRead = (units, why) => {
+    const p = clone(s.pack);
+    p.read[1] = { source_id: s.ids.report, units, not_read_why: why };
+    return checkPack(s.db, p, s.opts);
+  };
+  const ok = withRead('1-2', 'p. 3 is an annex table on school canteens, another measure');
+  assert.deepEqual(ok.problems, []);
+  assert.deepEqual(ok.coverage.find((c) => c.source_id === s.ids.report),
+    { source_id: s.ids.report, cited: true, units: 3, excerpted: [2], read_not_excerpted: 1, not_read: [], not_transcribed: [3] });
+  // A unit not read, transcribed or not, gets its one-line reason.
+  for (const why of [null, '  ']) {
+    assert.match(withRead('1-2', why).problems.join(), new RegExp(`read 2: not every unit of source ${s.ids.report} was read, so not_read_why must say why`));
+  }
+  // Declaring an untranscribed unit read is refused, by number or by "all".
+  assert.match(withRead('1-3', 'x').problems.join(), new RegExp(`read 2: source ${s.ids.report} has no transcribed unit 3`));
+  assert.match(withRead('all', null).problems.join(), new RegExp(`read 2: units "all" but source ${s.ids.report} has units not transcribed \\(3\\)`));
+});
+
+test('D23 review F1: an excerpt never splices across an untranscribed unit; across consecutive pages it still works', (t) => {
+  const s = setup(t);
+  const path = join(s.textDir, `source-${s.ids.report}-text.json`);
+  const saved = JSON.parse(readFileSync(path, 'utf8'));
+  const spliced = 'Le dispositif est appliqué dans toutes les écoles primaires.';
+  const cut = (units, missing, read) => {
+    writeFileSync(path, JSON.stringify({ ...saved, missing_units: missing, units }));
+    const p = clone(s.pack);
+    p.read[1] = { source_id: s.ids.report, units: read, not_read_why: 'the untranscribed page is not needed' };
+    p.excerpts[1] = { source_id: s.ids.report, locator: 'p. 1', pdf_page: 1, text: spliced };
+    return checkPack(s.db, p, s.opts);
+  };
+  // The reviewer's repro: page 2 is missing, so pages 1 and 3 are not one text.
+  const gap = [{ unit: 1, text: 'Rapport. Le dispositif est appliqué' }, { unit: 3, text: 'dans toutes les écoles primaires. Annexe.' }];
+  assert.deepEqual(checkVerbatim(spliced, gap), { verbatim: false, verbatim_unit: null });
+  assert.equal(locateSpan(spliced, gap), null);
+  const refused = cut(gap, [2], '1, 3');
+  assert.deepEqual(refused.problems, [`excerpt 2: excerpt not found verbatim in source ${s.ids.report} (pages not transcribed: 2)`]);
+  assert.deepEqual(refused.coverage.find((c) => c.source_id === s.ids.report).excerpted, []);
+  // The same sentence across two consecutive pages is one text.
+  const next = [{ unit: 1, text: 'Rapport. Le dispositif est appliqué' }, { unit: 2, text: 'dans toutes les écoles primaires. Annexe.' }];
+  assert.deepEqual(checkVerbatim(spliced, next), { verbatim: true, verbatim_unit: 1 });
+  const ok = cut(next, [3], '1-2');
+  assert.deepEqual(ok.problems, []);
+  assert.deepEqual(ok.coverage.find((c) => c.source_id === s.ids.report).excerpted, [1, 2]);
+});
+
+test('D23: an excerpt from an untranscribed unit is refused, and that is the only refusal', (t) => {
+  const s = setup(t);
+  withUntranscribedPage3(s);
+  const later = 'En 2023, 47 % des écoles primaires appliquent le dispositif.';
+  const p = clone(s.pack);
+  p.read[1] = { source_id: s.ids.report, units: '1-2', not_read_why: 'p. 3 not transcribed' };
+  p.excerpts[1] = { source_id: s.ids.report, locator: 'p. 3', pdf_page: 3, text: later };
+  assert.deepEqual(checkPack(s.db, p, s.opts).problems, [`excerpt 2: excerpt not found verbatim in source ${s.ids.report} (pages not transcribed: 3)`]);
+  const q = clone(s.pack);
+  q.read[1] = { source_id: s.ids.report, units: '1-2', not_read_why: 'p. 3 not transcribed' };
+  q.considered_not_used.push({ source_id: s.ids.report, locator: 'p. 3', pdf_page: 3, text: later, why: 'a later figure' });
+  assert.deepEqual(checkPack(s.db, q, s.opts).problems, [`considered_not_used 2: excerpt not found verbatim in source ${s.ids.report} (pages not transcribed: 3)`]);
 });
 
 test('R3: a hyphen between letters is inside the word: "raccordables" cut from "non-raccordables" is refused', () => {
@@ -932,4 +1033,37 @@ test('R1 (RN-1 row 3, pack rule 4): on a promise a given reversal is dated, not 
   // On a prediction it is a lead (RN-1 row 1): listed in sources it is refused; left out it passes, undated or not.
   assert.match(checkPack(s.db, withRen(good, { type: 'prediction' }), s.opts).problems.join(), /counts only on a promise \(RN-1 row 1; list it under considered_not_used\)/);
   assert.deepEqual(checkPack(s.db, withRen(undated, { listed: false, type: 'prediction' }), s.opts).problems, []);
+});
+
+test('D22/D23: a pack over a source transcribed by pdftotext passes; a flagged page is left unread with a reason, or filled', async (t) => {
+  const { fillTranscription, transcribeSource } = await import('../src/transcribe.js');
+  const fake = (pages) => async (_file, args) => {
+    if (args.includes('-v')) return { code: 99, stdout: Buffer.from('pdftotext version 4.06 [www.xpdfreader.com]\n'), stderr: '' };
+    const f = args.indexOf('-f');
+    const chosen = f >= 0 ? pages.slice(Number(args[f + 1]) - 1, Number(args[args.indexOf('-l') + 1])) : pages;
+    return { code: 0, stdout: Buffer.from(chosen.map((p) => `${p}\f`).join('')), stderr: '' };
+  };
+  const now = () => new Date('2026-12-07T10:00:00Z');
+  const tool = { path: 'C:/tools/pdftotext.exe', version: 'pdftotext 4.06', tool: 'pdftotext 4.06 (xpdf)' };
+  const whole = setup(t);
+  rmSync(join(whole.textDir, `source-${whole.ids.report}-text.json`));
+  const cover = `${REPORT_PAGES[0]} Commission des finances, session ordinaire.`;
+  await transcribeSource(sourceRowOf(whole, whole.ids.report), { ...whole.opts, tool, run: fake([cover, REPORT_PAGES[1]]), now });
+  assert.deepEqual(checkPack(whole.db, whole.pack, whole.opts).problems, []);
+  // The short cover page is flagged as near-empty: the pack stops until a model transcribes it.
+  const s = setup(t);
+  rmSync(join(s.textDir, `source-${s.ids.report}-text.json`));
+  const report = sourceRowOf(s, s.ids.report);
+  const { record } = await transcribeSource(report, { ...s.opts, tool, run: fake(REPORT_PAGES), now });
+  assert.deepEqual(record.missing_units, [1]);
+  assert.match(checkPack(s.db, s.pack, s.opts).problems.join(), new RegExp(`units "all" but source ${s.ids.report} has units not transcribed \\(1\\)`));
+  // D23: the flagged page is not needed, so the pack goes ahead without it, with a one-line reason.
+  const skipped = clone(s.pack);
+  skipped.read[1] = { source_id: s.ids.report, units: '2', not_read_why: 'p. 1 is the cover, flagged and not needed' };
+  assert.deepEqual(checkPack(s.db, skipped, s.opts).problems, []);
+  fillTranscription(report, {
+    source_id: report.id, sha256: report.sha256, provider: 'anthropic', model: 'claude-x', prompt_version: loadPrompt(new URL('../team/run/transcribe-prompt.md', import.meta.url)).version,
+    units: [{ unit: 1, text: REPORT_PAGES[0] }],
+  }, { textDir: s.textDir, now });
+  assert.deepEqual(checkPack(s.db, s.pack, s.opts).problems, []);
 });

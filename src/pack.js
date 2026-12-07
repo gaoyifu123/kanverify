@@ -14,8 +14,9 @@
 //
 // The text an excerpt is compared with: a web page's visible text (htmlToParagraphs), a
 // Légifrance file (legifranceToUnits), plain text by paragraph, or for a PDF the saved
-// transcription data/candidates/source-<id>-text.json, made once per file and tied to its hash.
-// There is no PDF text-layer reader (principle 5: no PDF parser; the transcription exists).
+// transcription data/candidates/source-<id>-text.json, made once per file and tied to its hash
+// (src/transcribe.js: pdftotext's text layer, flagged pages by a model or, for tables, pdftotext -table;
+// decisions 0024 and 0025).
 
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -24,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { DEFAULT_EVIDENCE_DIR, evidencePath } from './archive.js';
 import { openDatabase } from './db.js';
-import { candidateProblems, checkVerbatim, htmlToParagraphs, loadPrompt, normalizeForMatch } from './extract.js';
+import { candidateProblems, checkVerbatim, htmlToParagraphs, loadPrompt, normalizeForMatch, unitJoin } from './extract.js';
 import { textRefusal } from './ai/index.js';
 import { isLegifranceSource, legifranceToUnits } from './legifrance.js';
 import {
@@ -35,11 +36,13 @@ import { loadStandard, rulesAppliedProblems } from './standard.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_TEXT_DIR = resolve(here, '../data/candidates');
-/** The rules a pack is cut under (team/run/pack-prompt.md); checkPack accepts only its current version. */
+/** The rules a pack is cut under (team/run/pack-prompt.md); checkPack accepts its current version and EARLIER_PACK_VERSIONS. */
 export const PACK_PROMPT_PATH = resolve(here, '../team/run/pack-prompt.md');
 export function packPromptVersion(path = PACK_PROMPT_PATH) {
   return loadPrompt(path).version;
 }
+// pack-0.4 only relaxed reading (decision 0025): a pack cut under pack-0.3 read more, never less, so it stays valid.
+const EARLIER_PACK_VERSIONS = Object.freeze(['pack-0.3']);
 
 export const VERDICTS = Object.freeze(['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true']);
 // Same three classes as publication_checks in db/schema.sql; with ORIGIN_KINDS, every row of
@@ -99,7 +102,14 @@ export function sourceUnits(source, { evidenceDir = DEFAULT_EVIDENCE_DIR, textDi
     const saved = JSON.parse(readFileSync(textPath, 'utf8'));
     if (saved.sha256 !== source.sha256) return { error: `the transcription of source ${source.id} belongs to another file (hash differs)` };
     const units = (Array.isArray(saved.units) ? saved.units : []).filter((u) => Number.isInteger(u?.unit) && typeof u.text === 'string');
-    const basis = `transcription (${saved.method ?? 'unknown method'}${saved.model ? `, ${saved.model}` : ''})`;
+    // Pages a different model transcribed (flagged pages of a text-layer transcription) are named in the basis.
+    const others = new Map();
+    for (const u of units) {
+      const m = u.transcribed_by?.model;
+      if (filled(m) && m !== saved.model) others.set(m, [...(others.get(m) ?? []), u.unit]);
+    }
+    const mixed = [...others].map(([m, list]) => `; ${list.length === 1 ? 'page' : 'pages'} ${unitRanges(list)} by ${m}`).join('');
+    const basis = `transcription (${saved.method ?? 'unknown method'}${saved.model ? `, ${saved.model}` : ''}${mixed})`;
     return { kind: 'pdf_page', basis, units, missing: Array.isArray(saved.missing_units) ? saved.missing_units : [] };
   }
   if (source.media_type === 'text/html' || source.media_type === 'application/xhtml+xml') {
@@ -117,6 +127,18 @@ export function sourceUnits(source, { evidenceDir = DEFAULT_EVIDENCE_DIR, textDi
     }
   }
   return { error: `source ${source.id} has media type ${source.media_type}, which is not handled` };
+}
+
+/** [1, 2, 3, 5] -> "1-3, 5", the form parseUnitList reads. */
+function unitRanges(list) {
+  const sorted = [...list].sort((a, b) => a - b);
+  const out = [];
+  for (const n of sorted) {
+    const last = out.at(-1);
+    if (last && n === last[1] + 1) last[1] = n;
+    else out.push([n, n]);
+  }
+  return out.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(', ');
 }
 
 function sourceRow(db, id) {
@@ -252,9 +274,12 @@ export function locateSpan(text, units) {
   if (!needle) return null;
   const parts = [];
   let hay = '';
+  let previous = null;
   for (const u of units) {
     const m = normalizedWithMap(u.text);
     if (!m) return null;
+    hay += unitJoin(previous, u); // as checkVerbatim: never across a missing unit
+    previous = u;
     parts.push({ unit: u.unit, start: hay.length, ...m });
     hay += m.norm;
   }
@@ -407,7 +432,7 @@ export function startPack(db, claimId, sourceIds, { now = () => new Date(), prom
       session: `pack-${randomUUID()}`, given_sources: [...sourceIds].sort((a, b) => a - b), claim: structuredClone(claim),
     },
     made_by: { role: 'evidence', channel: null, provider: null, via: null, model: null },
-    before_reading: { met: null, not_met: null },
+    before_reading: { question: null, met: null, not_met: null },
     claim, sources: [], excerpts: [], read: [], considered_not_used: [], transcription_doubts: [], gaps: null,
   };
 }
@@ -495,7 +520,9 @@ export function checkPack(db, pack, opts = {}) {
     problems.push('header is missing: a pack is started by the program (node src/pack.js start <claim_id> <source_id...>)');
   } else {
     const current = packPromptVersion();
-    if (header.prompt_version !== current) problems.push(`header.prompt_version ${JSON.stringify(header.prompt_version ?? null)} is not the current pack prompt ${current}; start the pack again`);
+    if (header.prompt_version !== current && !EARLIER_PACK_VERSIONS.includes(header.prompt_version)) {
+      problems.push(`header.prompt_version ${JSON.stringify(header.prompt_version ?? null)} is not the current pack prompt ${current} nor ${EARLIER_PACK_VERSIONS.join(', ')}; start the pack again`);
+    }
     if (!filled(header.session)) problems.push('header.session is empty: the session is stamped by the program when the pack is started');
     if (!isDeepStrictEqual(header.claim, claim)) {
       const keys = [...new Set([...Object.keys(header.claim ?? {}), ...Object.keys(claim)])].filter((k) => !isDeepStrictEqual(header.claim?.[k], claim[k]));
@@ -529,7 +556,8 @@ export function checkPack(db, pack, opts = {}) {
     if (!sourceTexts.has(row.id)) sourceTexts.set(row.id, sourceUnits(row, opts));
     return sourceTexts.get(row.id);
   };
-  // Every given source: in the database, its text readable, nothing left untranscribed (A7: stop first).
+  // Every given source: in the database, its text readable. Units not transcribed may stay so when the cutter does
+  // not need them (decision 0025); nothing can be excerpted from them or declared read in them (below).
   const givenRows = new Map();
   for (const id of given) {
     const row = sourceRow(db, id);
@@ -537,7 +565,6 @@ export function checkPack(db, pack, opts = {}) {
     givenRows.set(id, row);
     const st = textOf(row);
     if (st.error) problems.push(`given source ${id}: ${st.error}`);
-    else if (st.missing.length > 0) problems.push(`source ${id} has units not transcribed (${st.missing.join(', ')}): get them transcribed before cutting the pack`);
   }
 
   // Sources: given, listed once in the given order, as the database has them, each with at least one excerpt.
@@ -631,11 +658,16 @@ export function checkPack(db, pack, opts = {}) {
     const all = new Set([...st.units.map((u) => u.unit), ...st.missing]);
     const units = parseUnitList(r.units);
     if (!units) { problems.push(`${at}: units must be "all" or unit numbers and ranges such as "1-5, 9"`); return; }
-    if (units === 'all') { reads.set(row.id, new Set(st.units.map((u) => u.unit))); return; }
+    if (units === 'all') {
+      if (st.missing.length > 0) problems.push(`${at}: units "all" but source ${row.id} has units not transcribed (${st.missing.join(', ')}), which cannot be read: list the units read and say in not_read_why what was skipped`);
+      reads.set(row.id, new Set(st.units.map((u) => u.unit)));
+      return;
+    }
     const outside = sortedNums(units).filter((u) => !all.has(u) || st.missing.includes(u));
     if (outside.length > 0) problems.push(`${at}: source ${row.id} has no transcribed unit ${outside.join(', ')}`);
     const set = new Set(sortedNums(units).filter((u) => all.has(u) && !st.missing.includes(u)));
-    if (set.size < st.units.length && !filled(r.not_read_why)) problems.push(`${at}: not every unit of source ${row.id} was read, so not_read_why must say why`);
+    // An untranscribed unit is a unit not read: it needs the reason as much as a skipped one.
+    if (set.size < all.size && !filled(r.not_read_why)) problems.push(`${at}: not every unit of source ${row.id} was read, so not_read_why must say why`);
     reads.set(row.id, set);
   });
   for (const id of givenRows.keys()) {
@@ -664,6 +696,9 @@ export function checkPack(db, pack, opts = {}) {
   if (!filled(pack.before_reading?.met) || !filled(pack.before_reading?.not_met)) {
     problems.push('before_reading must give both lists of rule 2: what would show the criteria met, and not met or only partly met');
   }
+  // Optional (pack-0.3 has no such field): the question pack-0.4 rule 3 names before reading. Never shown to judges.
+  const question = pack.before_reading?.question;
+  if (question !== null && question !== undefined && !filled(question)) problems.push('before_reading.question, when given, is one sentence of text (rule 3, step 1)');
   if (!Array.isArray(pack.transcription_doubts)) problems.push('transcription_doubts must be a list (empty if none)');
   else {
     pack.transcription_doubts.forEach((d, i) => problems.push(`transcription doubt ${i + 1} (source ${JSON.stringify(d?.source_id ?? null)}${d?.pdf_page ? `, PDF page ${d.pdf_page}` : ''}): stop; the transcription is checked and fixed before the pack is cut`));
@@ -827,6 +862,176 @@ export function checkVote(vote, pack, checked, { packSha256, promptVersion, syst
   return problems;
 }
 
+// ---------------------------------------------------------------- translations of cited excerpts
+//
+// Decision D16 (docs/log/2026-12-06-translation-step-proposal.md, option A). The ledger's bilingual rule needs a
+// French and an English version of every published excerpt, except into its own language; the pack prompt forbids
+// the cutter to translate (rule 6a), and changing the pack would void its votes. So after a jury round the program
+// lists the cited excerpts that still need a translation (<stem>.translate-input.json), a separate run of the
+// translator role (team/run/translate.md) returns them, and the program checks them into <stem>.translations.json
+// beside the pack. Each item is bound to the pack (pack_sha256) and to its excerpt's exact text (text_sha256), so a
+// translation of another wording is never used. No model is called here.
+
+export const TRANSLATIONS_KIND = 'kanverify-translations';
+export const TRANSLATE_INPUT_KIND = 'kanverify-translate-input';
+const TRANSLATION_LANGS = ['fr', 'en'];
+// made_by_fr and made_by_en: who made each language, written by writeTranslations (a later run may add a language).
+const TRANSLATION_ITEM_FIELDS = new Set(['n', 'source_id', 'text_sha256', 'excerpt_fr', 'excerpt_en', 'made_by_fr', 'made_by_en']);
+const TRANSLATION_FILE_FIELDS = new Set(['kind', 'pack_sha256', 'items', 'made_by']);
+
+/** The SHA-256 of an excerpt's exact text, as UTF-8. */
+export function textSha256(text) {
+  return sha256Of(Buffer.from(String(text), 'utf8'));
+}
+
+/** Whether pack excerpt `x` is the one a vote's evidence item `e` quotes from (the desk's match, src/desk.js evidenceOfVote). */
+export function excerptCited(x, e) {
+  const needle = normalizeForMatch(e?.excerpt ?? '');
+  return x?.source_id === e?.source_id && needle.length > 0 && normalizeForMatch(x?.text ?? '').includes(needle);
+}
+
+const madeByOk = (m) => filled(m?.model) && CHANNELS.includes(m?.channel);
+
+/**
+ * Checks a translations file against the pack it translates. Returns { problems, items }: items maps excerpt
+ * number n to its checked item; it is empty when the file as a whole is refused (kind, pack_sha256, made_by).
+ * An item is refused when it names no excerpt of the pack, another source, another text (text_sha256), carries
+ * an empty translation or one into the source's own language, or an unknown field; the file, for an unknown field too.
+ * @param {(sourceId: number) => string|null} sourceLang the source's language as the database has it
+ */
+export function checkTranslations(record, pack, packSha256, sourceLang) {
+  const problems = [];
+  const items = new Map();
+  if (record?.kind !== TRANSLATIONS_KIND) problems.push(`kind is not ${TRANSLATIONS_KIND}`);
+  if (record?.pack_sha256 !== packSha256) problems.push('pack_sha256 is not the pack\'s: these translations are of another version of it');
+  if (!madeByOk(record?.made_by)) problems.push(`made_by must name the model and the channel (${CHANNELS.join(' or ')})`);
+  if (!Array.isArray(record?.items)) problems.push('items must be a list');
+  for (const f of Object.keys(record ?? {})) if (!TRANSLATION_FILE_FIELDS.has(f)) problems.push(`unknown field ${f}`);
+  const fileOk = problems.length === 0;
+  const excerpts = Array.isArray(pack?.excerpts) ? pack.excerpts : [];
+  const list = Array.isArray(record?.items) ? record.items : [];
+  // Two translations of one excerpt: neither is taken, since file order must not pick one.
+  const twice = new Set(list.map((i) => i?.n).filter((n, k, all) => all.indexOf(n) !== k));
+  list.forEach((item, k) => {
+    const own = [];
+    const n = item?.n;
+    const x = Number.isInteger(n) && n >= 1 ? excerpts[n - 1] : undefined;
+    for (const f of Object.keys(item ?? {})) if (!TRANSLATION_ITEM_FIELDS.has(f)) own.push(`unknown field ${f}`);
+    if (!x) own.push(`n ${JSON.stringify(n ?? null)} is not an excerpt of the pack`);
+    else {
+      if (twice.has(n)) own.push(`excerpt ${n} is translated twice`);
+      if (item.source_id !== x.source_id) own.push(`source_id ${JSON.stringify(item.source_id ?? null)} is not the source of excerpt ${n} (${x.source_id})`);
+      if (item.text_sha256 !== textSha256(x.text)) own.push(`text_sha256 does not match the text of excerpt ${n}: the translation is of another wording`);
+      const lang = sourceLang(x.source_id);
+      const given = TRANSLATION_LANGS.filter((l) => item[`excerpt_${l}`] !== undefined && item[`excerpt_${l}`] !== null);
+      if (given.length === 0) own.push('no translation: give excerpt_fr or excerpt_en');
+      for (const l of given) {
+        if (l === lang) own.push(`excerpt_${l}: excerpt ${n} is in ${lang} already; nothing is translated into the source's own language`);
+        else if (!filled(item[`excerpt_${l}`])) own.push(`excerpt_${l} is empty`);
+      }
+      for (const l of TRANSLATION_LANGS) {
+        const m = item[`made_by_${l}`];
+        if (m === undefined || m === null) continue;
+        if (!given.includes(l)) own.push(`made_by_${l} without excerpt_${l}`);
+        else if (!madeByOk(m)) own.push(`made_by_${l} must name the model and the channel`);
+      }
+    }
+    problems.push(...own.map((p) => `item ${k + 1}: ${p}`));
+    if (fileOk && own.length === 0) {
+      items.set(n, Object.fromEntries(Object.entries(item).filter(([, v]) => v !== undefined && v !== null)));
+    }
+  });
+  return { problems, items };
+}
+
+/** <dir>/<name>.pack.json -> <dir>/<name>.translations.json, the file the desk reads. */
+export function translationsFileName(packPath) {
+  return `${packPath.slice(0, -'.pack.json'.length)}.translations.json`;
+}
+
+/**
+ * The checked translations of a pack: { problems, items } as checkTranslations, and sha256, the file's hash (null
+ * without a file), so a change to the file is seen even where nothing of it is usable. No file is no translation.
+ */
+export function readTranslations(path, pack, packSha256, sourceLang) {
+  if (!existsSync(path)) return { problems: [], items: new Map(), sha256: null };
+  const bytes = readFileSync(path);
+  let record;
+  try {
+    record = JSON.parse(bytes.toString('utf8'));
+  } catch {
+    return { problems: ['not valid JSON'], items: new Map(), sha256: sha256Of(bytes) };
+  }
+  return { ...checkTranslations(record, pack, packSha256, sourceLang), sha256: sha256Of(bytes) };
+}
+
+/**
+ * Checks a returned translations file and writes it to `path`, or throws and writes nothing. It is merged with the
+ * valid translations already at `path` language by language, so a later run that translates only what is still
+ * missing adds to them; each language keeps the model that made it (made_by_fr, made_by_en).
+ */
+export function writeTranslations(path, record, pack, packSha256, sourceLang) {
+  const { problems, items } = checkTranslations(record, pack, packSha256, sourceLang);
+  if (problems.length > 0) throw new Error(`translations refused: ${problems.join('; ')}`);
+  const madeBy = { model: record.made_by.model, channel: record.made_by.channel };
+  const merged = new Map(readTranslations(path, pack, packSha256, sourceLang).items);
+  for (const [n, item] of items) {
+    const next = { ...(merged.get(n) ?? {}), n, source_id: item.source_id, text_sha256: item.text_sha256 };
+    for (const l of TRANSLATION_LANGS) {
+      if (!filled(item[`excerpt_${l}`])) continue;
+      next[`excerpt_${l}`] = item[`excerpt_${l}`];
+      next[`made_by_${l}`] = item[`made_by_${l}`] ?? madeBy;
+    }
+    merged.set(n, next);
+  }
+  const out = { kind: TRANSLATIONS_KIND, pack_sha256: packSha256, items: [...merged.values()].sort((a, b) => a.n - b.n), made_by: madeBy };
+  writeJsonAtomic(path, out);
+  return out;
+}
+
+/**
+ * What the translator gets for a pack: the excerpts cited by the votes of its newest closed round that still lack
+ * a translation into French or English (never into their own language). `closed` is that round (src/jury.js
+ * readRounds); `done` the checked items already translated (readTranslations). Every vote the round recorded is
+ * read, counted or not: an excerpt cited only by a vote the desk does not count is translated for nothing, never missed.
+ */
+export function translateInput(pack, packSha256, closed, sourceLang, done = new Map()) {
+  if (!closed) throw new Error('no jury round has been closed for this pack: translations are made after the round (node src/jury.js tally)');
+  if (closed.pack_sha256 !== packSha256) throw new Error(`the pack changed after round ${closed.round} was closed: its votes are about another version of it`);
+  const excerpts = Array.isArray(pack.excerpts) ? pack.excerpts : [];
+  const cited = new Set();
+  for (const v of closed.votes ?? []) {
+    let vote;
+    try {
+      vote = JSON.parse(v.text);
+    } catch {
+      continue;
+    }
+    if (vote?.pack_sha256 !== packSha256) continue;
+    for (const e of Array.isArray(vote.evidence) ? vote.evidence : []) {
+      const i = excerpts.findIndex((x) => excerptCited(x, e));
+      if (i >= 0) cited.add(i + 1);
+    }
+  }
+  const items = [];
+  for (const n of sortedNums(cited)) {
+    const x = excerpts[n - 1];
+    const lang = sourceLang(x.source_id);
+    const targets = TRANSLATION_LANGS.filter((l) => l !== lang && !filled(done.get(n)?.[`excerpt_${l}`]));
+    if (targets.length > 0) items.push({ n, source_id: x.source_id, lang, text: x.text, text_sha256: textSha256(x.text), targets });
+  }
+  return {
+    kind: TRANSLATE_INPUT_KIND, claim: pack.claim?.key ?? null, pack_sha256: packSha256, round: closed.round,
+    rules: 'team/run/translate.md, evidence excerpts: faithful, nothing added or dropped, no smoothing; translate each text into its targets only, never into its own language',
+    answer: {
+      kind: TRANSLATIONS_KIND, pack_sha256: packSha256,
+      items: [{ n: 'as given', source_id: 'as given', text_sha256: 'as given', 'excerpt_<target>': 'the translation, one field per target' }],
+      made_by: { model: 'your model id', channel: 'subscription' },
+    },
+    items,
+  };
+}
+
 // ---------------------------------------------------------------- CLI
 
 function readJson(path) {
@@ -858,24 +1063,72 @@ function defaultPackPath(claimId, now = new Date()) {
 const USAGE = [
   'Usage: node src/pack.js start <claim_id> <source_id...> [--out <pack file>]   (writes the start of a pack)',
   '       node src/pack.js units <source_id>                                     (prints the units of a source)',
+  '       node src/pack.js transcribe <source_id>                                (PDF: writes source-<id>-text.json from the text layer with pdftotext)',
+  '       node src/pack.js transcribe-fill <source_id> <answer file>             (fills flagged pages from a model\'s answer)',
+  '       node src/pack.js transcribe-table <source_id> <page,...>              (fills pages flagged as tables with pdftotext -table)',
+  '       KANVERIFY_PDFTOTEXT=<path> names pdftotext when it is not on PATH',
   '       node src/pack.js pack <evidence pack file>                             (checks a pack)',
   '       node src/pack.js candidates <candidates file>                          (rewrites the program-owned fields)',
+  '       node src/pack.js translate-input <pack file>                           (writes <name>.translate-input.json: cited excerpts to translate)',
+  '       node src/pack.js translations <pack file> <returned file>              (checks a translator\'s file, writes <name>.translations.json)',
+  '       --db <file> opens another database (tests); default data/kanverify.db',
 ].join('\n');
 
 async function main(argv) {
-  const { positionals, values } = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' } } });
+  const { positionals, values } = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, db: { type: 'string' } } });
   const [what, ...rest] = positionals;
   const ints = rest.map((x) => (/^\d+$/.test(x) ? Number(x) : NaN));
+  const isPack = (p) => typeof p === 'string' && p.endsWith('.pack.json') && existsSync(p);
   const usable = (what === 'start' && rest.length >= 2 && ints.every(Number.isInteger))
-    || (what === 'units' && rest.length === 1 && Number.isInteger(ints[0]))
-    || (['candidates', 'pack'].includes(what) && rest.length === 1 && existsSync(rest[0]));
+    || (['units', 'transcribe'].includes(what) && rest.length === 1 && Number.isInteger(ints[0]))
+    || (what === 'transcribe-fill' && rest.length === 2 && Number.isInteger(ints[0]) && existsSync(rest[1]))
+    || (what === 'transcribe-table' && rest.length === 2 && Number.isInteger(ints[0]) && /^\d+(,\d+)*$/.test(rest[1]))
+    || (['candidates', 'pack'].includes(what) && rest.length === 1 && existsSync(rest[0]))
+    || (what === 'translate-input' && rest.length === 1 && isPack(rest[0]))
+    || (what === 'translations' && rest.length === 2 && isPack(rest[0]) && existsSync(rest[1]));
   if (!usable) {
     console.error(USAGE);
     process.exitCode = 2;
     return;
   }
-  const db = openDatabase();
+  const db = values.db ? openDatabase(resolve(values.db)) : openDatabase();
   try {
+    if (what === 'translate-input' || what === 'translations') {
+      const packPath = resolve(rest[0]);
+      const bytes = readFileSync(packPath);
+      const pack = JSON.parse(bytes.toString('utf8'));
+      const packSha256 = sha256Of(bytes);
+      const sourceLang = (id) => sourceRow(db, id)?.lang ?? null;
+      const target = translationsFileName(packPath);
+      if (what === 'translations') {
+        let record;
+        try {
+          record = readJson(rest[1]);
+        } catch {
+          console.log(`translations REFUSED: ${rest[1]} is not valid JSON`);
+          process.exitCode = 1;
+          return;
+        }
+        try {
+          const out = writeTranslations(target, record, pack, packSha256, sourceLang);
+          console.log(`translations OK: ${out.items.length} excerpt(s) translated in ${target}`);
+          process.exitCode = 0;
+        } catch (error) {
+          console.log(error.message);
+          process.exitCode = 1;
+        }
+        return;
+      }
+      // Imported here, not at the top: src/jury.js imports this module.
+      const { readRounds } = await import('./jury.js');
+      const closed = readRounds(packPath).reduce((a, r) => (!a || r.round > a.round ? r : a), null);
+      const input = translateInput(pack, packSha256, closed, sourceLang, readTranslations(target, pack, packSha256, sourceLang).items);
+      const out = `${packPath.slice(0, -'.pack.json'.length)}.translate-input.json`;
+      writeJsonAtomic(out, input);
+      console.log(`${input.items.length === 0 ? 'nothing to translate' : `${input.items.length} excerpt(s) to translate`} (round ${input.round}): ${out}`);
+      process.exitCode = 0;
+      return;
+    }
     if (what === 'start') {
       const [claimId, ...sourceIds] = ints;
       const pack = startPack(db, claimId, sourceIds);
@@ -883,6 +1136,33 @@ async function main(argv) {
       mkdirSync(dirname(out), { recursive: true });
       writeFileSync(out, `${JSON.stringify(pack, null, 2)}\n`, { flag: 'wx' }); // never over an existing pack
       console.log(`pack started: ${out}\nsession ${pack.header.session} · ${pack.header.prompt_version} · given sources ${pack.header.given_sources.join(', ')}`);
+      return;
+    }
+    if (what === 'transcribe' || what === 'transcribe-fill' || what === 'transcribe-table') {
+      const row = sourceRow(db, ints[0]);
+      if (!row) { console.error(`source ${ints[0]} is not in the database`); process.exitCode = 1; return; }
+      // Imported here, not at the top: src/transcribe.js imports this module.
+      const { fillTranscription, tableTranscription, transcribeSource } = await import('./transcribe.js');
+      if (what === 'transcribe-table') {
+        const { path, record, filled: done } = await tableTranscription(row, rest[1].split(',').map(Number));
+        const by = record.units.find((u) => u.unit === done[0]).transcribed_by.model;
+        console.log(`transcribe-table OK: page(s) ${done.join(', ')} by ${by} in ${path}; not transcribed: ${record.missing_units.join(', ') || 'none'}`);
+      } else if (what === 'transcribe') {
+        const { path, record } = await transcribeSource(row);
+        console.log(`transcription written: ${path}\n${record.units.length} page(s) from the text layer (${record.model}); `
+          + `${record.flagged.length} flagged, not transcribed until a model fills them${record.flagged.length > 0 ? ':' : ''}`);
+        for (const f of record.flagged) console.log(`  page ${f.unit}: ${f.reason}`);
+      } else {
+        let answer;
+        try {
+          answer = readJson(rest[1]);
+        } catch {
+          throw new Error(`transcribe-fill REFUSED: ${rest[1]} is not valid JSON`);
+        }
+        const { path, record, filled: done } = fillTranscription(row, answer);
+        console.log(`transcribe-fill OK: page(s) ${done.join(', ')} by ${answer.model} in ${path}; not transcribed: ${record.missing_units.join(', ') || 'none'}`);
+      }
+      process.exitCode = 0;
       return;
     }
     if (what === 'units') {

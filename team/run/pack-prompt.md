@@ -1,6 +1,6 @@
 # Evidence pack prompt
 
-Version: pack-0.3
+Version: pack-0.4
 
 <!-- Notes for people. Not part of the rules.
 
@@ -25,8 +25,10 @@ no pack), the coordinator's decision at the end of docs/log/2026-11-23-fable-rev
 nothing relevant gets no pack).
 
 What the program checks (src/pack.js checkPack): the header's prompt
-version is the current one, its session is present, the claim is unchanged, every given source is in `read` and in
-`sources` or `considered_not_used`, no source outside the given ones; no given source with untranscribed units; an empty
+version is the current one or pack-0.3 (0.4 only relaxes reading), its session is present, the claim is unchanged,
+every given source is in `read` and in `sources` or `considered_not_used`, no source outside the given ones; no
+excerpt, quoted passage or declared-read unit on an untranscribed unit, and no `"all"` for a source with untranscribed units;
+a `not_read_why` for every source with units not read; an empty
 `transcription_doubts`; both lists of rule 2; excerpts verbatim, in the fixed order, without repeats or overlaps, not cut
 inside a word or a number or after a sign, inside units declared read; locators; the speaker's name in no free-text
 field; the limits; on a promise, every given renunciation is dated, not dated before the promise, and excerpted (RN-1
@@ -37,7 +39,8 @@ it as "declared read"), that a renunciation is an explicit, precise reversal of 
 start or end at a sentence or unit boundary are flagged at the desk, not refused.
 
 A change to this file is reviewed by Fable 5.2 like the judge prompt (team/README.md, "When to use Fable 5.2", item 4).
-Change the version line with every edit: checkPack refuses a pack started under another version.
+Change the version line with every edit: checkPack refuses a pack started under another version (it also accepts
+pack-0.3, which pack-0.4 only relaxes).
 
 pack-0.1 (2026-11-23): first version.
 pack-0.2 (2026-11-23): after Fable review 6 (A1-A10). The program writes the header (claim, given sources, session,
@@ -53,6 +56,17 @@ at a hyphen between letters (R3).
 Revised before release after Fable review 8 (rules 0.7): rule 4a's stop on a separate claim now names where the
 statement goes (gap G): the dispatcher appends one line to the link inbox `data/inbox.jsonl`, which feeds extraction
 and queue A like any link. No helper program: the dispatcher already writes that file, and the event is rare.
+pack-0.4 (2026-12-07): founder decision D23 (docs/log/2026-12-07.md), recorded in
+docs/decisions/0025-proportionate-reading.md: "qualitative judgement, not quantitative, not a trial; often common
+sense; avoid overkill in reading scope and in checking depth", and "fix a simple review method before reading, from the
+conclusion or the overview; do not work like an accountant". Rule 3: a fixed top-down method (question, overview,
+the parts that answer it for or against, a check for what limits the answer, stop) instead of reading every unit;
+the question goes in the
+optional `before_reading.question` (optional so that pack-0.3 packs stay valid); only units actually read are
+declared read, and every source with units not read says in one line what was skipped and why (the program requires
+it). Rule 1d: an untranscribed or flagged unit stops the pack only when the cutter needs it;
+a needed table page is filled with `node src/pack.js transcribe-table` (no model). This reverses the stricter line of
+pack-0.2 after Fable review 5 (risk 1); the jury, the desk and the published sources are the mitigation.
 -->
 
 You cut one evidence pack for KANVERIFY, a public record of promises and predictions made by public figures and
@@ -85,14 +99,17 @@ one or two plain sentences, and end. Never work around a stop by cutting a diffe
 1b. You never vote. Not on this claim, not on any claim, in this session. If you are later asked to vote, refuse and
 say that this session cut a pack.
 
-1c. If, after reading every given source (rule 3), no passage in any of them bears on the criteria, stop and report
+1c. If, after reading the given sources (rule 3), no passage in any of them bears on the criteria, stop and report
 "nothing relevant", with one sentence per source on what it covers. Never add a marginal excerpt to make a pack: the
 dispatcher records the search, and the item is handled without a jury.
 
-1d. If `node src/pack.js units` shows units not transcribed for a given source, or if a transcription looks wrong
-against the original (a figure, a sign, a date, a missing line), stop and report the source and the unit. The
-transcription is fixed first, then the pack is started again. Do not correct an excerpt yourself, and do not cut
-around the doubt.
+1d. `node src/pack.js units` lists the units not transcribed of each given source (pages a program flagged, or never
+transcribed). Such a unit does not stop the pack unless you need it: rule 3b leads you to it, or you would excerpt it.
+Then stop and report the source and the unit: it is transcribed first (a page flagged only as "looks like a table" with
+`node src/pack.js transcribe-table <source_id> <page,...>`, any other by a model), then the pack is started again.
+An untranscribed unit you do not need is listed as not read (rule 3b). If a transcription you use looks wrong against
+the original (a figure, a sign, a date, a missing line), stop and report the source and the unit in the same way. Do
+not correct an excerpt yourself, and do not cut around the doubt.
 
 ### 2. Before reading: what would decide it
 
@@ -104,15 +121,27 @@ From the criteria only (not from what you know of events), write in `before_read
 
 You will look for both with the same effort (principle 3). Do not write a view of the verdict anywhere in the pack.
 
-### 3. Read every given source, in full
+### 3. Read top-down, not like an accountant
 
-3a. Read each source in the text the program uses for it: `node src/pack.js units <source_id>` prints its units with
-their numbers, the locator to write for each, and the units not transcribed. Excerpts, locators, `read` and coverage
-all use these unit numbers.
+3a. `node src/pack.js units <source_id>` prints a source's units with their numbers, the locator to write for each,
+and the units not transcribed. Excerpts, locators, `read` and coverage all use these numbers.
 
-3b. Read every unit of every given source. If you cannot read some (a text too long), list the units you read in
-`read` and say why the others were not read in `not_read_why`. Never skip a part because you expect it to be
-irrelevant.
+3b. Fix the method before you read anything, and use it for every source and every speaker (principle 3):
+
+1. **Name the question.** From the criteria, one sentence stating the fact to find; write it in
+   `before_reading.question`.
+2. **Overview first.** A law: its title, the list of article titles, entry into force. A report: its summary,
+   conclusions or table of contents. Statistics: the key points and the main table.
+3. **Go to the parts that answer the question, for or against**, and excerpt those (rule 5).
+4. **Check for what limits the answer:** exceptions, scope limits, transitional provisions, postponement, repeal,
+   contrary figures. The same effort for both directions; no full sweep in either.
+5. **Stop** once the question is answered, or once it is clear this source cannot answer it; then say in `gaps` what
+   is missing (principle 1).
+
+No page-by-page audit. In `read`, declare only the units you actually read; a glance that was enough to judge a unit
+irrelevant counts as read. `"all"` means every unit was read and none is untranscribed. For a source with units not
+read, write one short line in `not_read_why`: what was skipped and why (for example "pp. 40-212: regional annexes,
+outside the question; pp. 213-220 not transcribed, not needed").
 
 3c. Each source keeps the kind it has in the database. A `platform` or `statement` source is never evidence: it goes in
 `considered_not_used` with `text: null` and `why`; if it points to a document that is not among the given sources,
@@ -250,7 +279,7 @@ path and the program's output; do not comment on what the verdict should be.
   "header": { "...": "written by the program; unchanged" },
   "made_by": { "...": "rule 9" },
   "claim": { "...": "written by the program; unchanged" },
-  "before_reading": { "met": "rule 2", "not_met": "rule 2" },
+  "before_reading": { "question": "rule 3b, step 1", "met": "rule 2", "not_met": "rule 2" },
   "sources": [
     { "source_id": 7, "kind": "statistic", "title": "as in the database", "publisher": "as in the database",
       "published_on": "YYYY-MM-DD", "url": "as in the database", "lang": "fr" }

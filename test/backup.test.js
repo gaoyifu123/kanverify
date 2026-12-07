@@ -84,6 +84,56 @@ test('backup: an online copy of the database that passes its checks, evidence an
   await assert.rejects(runBackup({ target: s.usb, dataDir: s.dataDir, idOf: twoDrives, now }), /EEXIST/);
 });
 
+// Google Drive for desktop renamed 6 of 38 sha256-named PDFs on the first real run (2026-12-05) by adding ".pdf"
+// (decision 0020). A renamed copy with the right content is the same evidence: it must not be copied again.
+test('backup: evidence renamed on the drive by a sync client (<sha256>.pdf) counts as present and is not copied again', async (t) => {
+  const s = setup(t);
+  const shared = join(s.usb, 'kanverify-backups', 'evidence');
+  mkdirSync(shared, { recursive: true });
+  writeFileSync(join(shared, `${s.evidence[0]}.pdf`), readFileSync(join(s.dataDir, 'evidence', s.evidence[0])));
+  const { manifest } = await runBackup({ target: s.usb, dataDir: s.dataDir, idOf: twoDrives });
+  assert.deepEqual([manifest.evidence.copied, manifest.evidence.already_present], [1, 1]);
+  assert.deepEqual(readdirSync(shared).sort(), [`${s.evidence[0]}.pdf`, s.evidence[1]].sort(), 'no second copy under the bare name');
+});
+
+test('backup: a renamed evidence file (<sha256>.pdf) with other content is left alone and stops the run', async (t) => {
+  const s = setup(t);
+  const shared = join(s.usb, 'kanverify-backups', 'evidence');
+  mkdirSync(shared, { recursive: true });
+  writeFileSync(join(shared, `${s.evidence[0]}.pdf`), 'tampered');
+  await assert.rejects(runBackup({ target: s.usb, dataDir: s.dataDir, idOf: twoDrives }), /has other content; it is left as it is/);
+  assert.equal(readFileSync(join(shared, `${s.evidence[0]}.pdf`), 'utf8'), 'tampered', 'never overwritten');
+
+  // Both the bare and a renamed copy there: every one is checked, so a good bare copy does not hide a bad renamed one.
+  const s2 = setup(t);
+  const shared2 = join(s2.usb, 'kanverify-backups', 'evidence');
+  mkdirSync(shared2, { recursive: true });
+  writeFileSync(join(shared2, s2.evidence[0]), readFileSync(join(s2.dataDir, 'evidence', s2.evidence[0])));
+  writeFileSync(join(shared2, `${s2.evidence[0]}.pdf`), 'tampered');
+  await assert.rejects(runBackup({ target: s2.usb, dataDir: s2.dataDir, idOf: twoDrives }), /evidence\/[0-9a-f]{64}\.pdf has other content/);
+});
+
+test('backup: a partial download (<sha256>.pdf.tmp) or a folder named <sha256>.x is not taken for the evidence', async (t) => {
+  const s = setup(t);
+  const shared = join(s.usb, 'kanverify-backups', 'evidence');
+  mkdirSync(join(shared, `${s.evidence[1]}.x`), { recursive: true });
+  writeFileSync(join(shared, `${s.evidence[0]}.pdf.tmp`), 'half a file');
+  const { manifest } = await runBackup({ target: s.usb, dataDir: s.dataDir, idOf: twoDrives });
+  assert.deepEqual([manifest.evidence.copied, manifest.evidence.already_present], [2, 0]);
+  for (const h of s.evidence) assert.equal(sha(readFileSync(join(shared, h))), h);
+  assert.equal(readFileSync(join(shared, `${s.evidence[0]}.pdf.tmp`), 'utf8'), 'half a file', 'left alone');
+});
+
+// The desk keeps dated snapshots next to actions.jsonl (actions-before-triage-*.jsonl); they were never backed up.
+test('backup: every file in data/desk/ is copied, not only actions.jsonl', async (t) => {
+  const s = setup(t);
+  writeFileSync(join(s.dataDir, 'desk', 'actions-before-triage-20261124.jsonl'), '{"old":1}\n');
+  const { folder, manifest } = await runBackup({ target: s.usb, dataDir: s.dataDir, idOf: twoDrives });
+  const desk = manifest.files.filter((f) => f.path.startsWith('desk/')).map((f) => f.path);
+  assert.deepEqual(desk, ['desk/actions-before-triage-20261124.jsonl', 'desk/actions.jsonl']);
+  assert.equal(readFileSync(join(folder, 'desk', 'actions-before-triage-20261124.jsonl'), 'utf8'), '{"old":1}\n');
+});
+
 test('backup: evidence on the drive with other content is left alone and stops the run; a misnamed original is refused', async (t) => {
   const s = setup(t);
   const shared = join(s.usb, 'kanverify-backups', 'evidence');

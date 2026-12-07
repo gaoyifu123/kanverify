@@ -5,9 +5,10 @@
 // deleted or overwritten. Into <target>/kanverify-backups/:
 //   <date-time>/kanverify.db     SQLite's online backup of data/kanverify.db (consistent while the desk
 //                                runs; never a raw file copy, never VACUUM INTO), then checked
-//   <date-time>/desk/actions.jsonl, <date-time>/candidates/...   copied, each copy's sha256 checked
+//   <date-time>/desk/..., <date-time>/candidates/...   copied, each copy's sha256 checked
 //   evidence/<sha256>            shared by every backup: archived originals are content-addressed, so a
-//                                file already there with the same sha256 is not copied again
+//                                file already there with the same sha256 is not copied again, also when a
+//                                sync client renamed it <sha256>.<ext> (decision 0020)
 //   <date-time>/manifest.json    written last, only when every check passed
 //
 // Why a script and not a service (principle 5): the founder plugs the drive in and runs one command.
@@ -143,15 +144,24 @@ export async function runBackup({ target, dataDir = join(ROOT, 'data'), projectR
   const dbBytes = readFileSync(copyPath);
 
   // (3) Evidence: shared and content-addressed. A file already there is checked, never replaced.
+  // A sync client may rename a file there after it is written (Google Drive added ".pdf" to PDFs, decision 0020):
+  // a regular file <sha256>.<one short extension> is the same evidence if its content matches. The stored name is
+  // not recorded, because the client can rename later; a restore looks for <sha256> or <sha256>.<ext> and checks
+  // the sha256.
   const evidenceDir = join(base, 'evidence');
+  const onDrive = existsSync(evidenceDir) ? readdirSync(evidenceDir) : [];
   const evidence = { copied: 0, already_present: 0, files: [] };
   for (const name of filesUnder(join(dataDir, 'evidence'))) {
     const bytes = readFileSync(join(dataDir, 'evidence', name));
     const sum = sha256(bytes);
     if (!SHA_NAME.test(name) || name !== sum) throw new Error(`data/evidence/${name} is not named by its sha256 (${sum}); look at it before backing up`);
     const to = join(evidenceDir, name);
-    if (existsSync(to)) {
-      if (sha256(readFileSync(to)) !== sum) throw new Error(`the target's evidence/${name} has other content; it is left as it is, look at it`);
+    const renamed = new RegExp(`^${name}\\.[A-Za-z0-9]{1,5}$`);
+    const present = onDrive.filter((n) => (n === name || renamed.test(n)) && statSync(join(evidenceDir, n)).isFile());
+    if (present.length) {
+      for (const n of present) {
+        if (sha256(readFileSync(join(evidenceDir, n))) !== sum) throw new Error(`the target's evidence/${n} has other content; it is left as it is, look at it`);
+      }
       evidence.already_present += 1;
     } else {
       writeNew(to, bytes, sum);
@@ -168,8 +178,7 @@ export async function runBackup({ target, dataDir = join(ROOT, 'data'), projectR
     writeNew(join(folder, rel), bytes, sum);
     files.push({ path: rel.split(sep).join('/'), sha256: sum, bytes: bytes.length });
   };
-  const actions = join(dataDir, 'desk', 'actions.jsonl');
-  if (existsSync(actions)) copyInto(actions, join('desk', 'actions.jsonl'));
+  for (const rel of filesUnder(join(dataDir, 'desk'))) copyInto(join(dataDir, 'desk', rel), join('desk', rel));
   for (const rel of filesUnder(join(dataDir, 'candidates'))) copyInto(join(dataDir, 'candidates', rel), join('candidates', rel));
 
   // (4) The manifest, last: a dated folder without one is an incomplete backup.

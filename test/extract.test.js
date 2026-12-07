@@ -58,6 +58,31 @@ test('htmlToParagraphs: visible text only, entities decoded, source line breaks 
   ].map((s) => s.replace(/ /g, ' ')));
 });
 
+test('htmlToParagraphs decodes every Latin-1 and common typographic named entity (desk spec B2, "n&deg;")', () => {
+  assert.deepEqual(htmlToParagraphs('<p>La loi n&deg; 2020-1525</p>'), ['La loi n° 2020-1525']);
+  const cases = [
+    ['&euro;', '€'], ['&sect;', '§'], ['&ocirc;', 'ô'], ['&times;', '×'], ['&shy;', '\u00AD'], ['&ordm;', 'º'],
+    ['&ordf;', 'ª'], ['&Agrave;', 'À'], ['&Ccedil;', 'Ç'], ['&Egrave;', 'È'], ['&OElig;', 'Œ'], ['&yuml;', 'ÿ'],
+    ['&iexcl;', '¡'], ['&frac12;', '½'], ['&sup2;', '²'], ['&thinsp;', '\u2009'], ['&permil;', '‰'], ['&sbquo;', '‚'],
+    ['&bdquo;', '„'], ['&lsaquo;', '‹'], ['&rsaquo;', '›'], ['&minus;', '−'], ['&prime;', '′'], ['&dagger;', '†'],
+    ['&#176;', '°'], ['&#xB0;', '°'], ['&#xb0;', '°'],
+  ];
+  for (const [entity, char] of cases) {
+    // \s+ collapses to one space, so a thin space comes out as a plain space in a paragraph.
+    const want = /\s/u.test(char) ? 'a b' : `a${char}b`;
+    assert.deepEqual(htmlToParagraphs(`<p>a${entity}b</p>`), [want], entity);
+  }
+  assert.deepEqual(htmlToParagraphs('<p>a&nbsp;b</p>'), ['a b']);
+  // Not an entity (unknown name, wrong case, no semicolon): left exactly as typed, never guessed.
+  assert.deepEqual(htmlToParagraphs('<p>&foo; &Deg; &DEG; R&D; n&deg 1 &#0;</p>'), ['&foo; &Deg; &DEG; R&D; n&deg 1 &#0;']);
+});
+
+test('B2 review: bidi marks are dropped, named or numeric, so none reaches an excerpt; an escaped entity is decoded once only', () => {
+  assert.deepEqual(htmlToParagraphs('<p>a&lrm;b&rlm;c&#8206;d&#x200F;e</p>'), ['abcde']);
+  assert.deepEqual(htmlToParagraphs('<p>La loi n&amp;deg; 2020-1525</p>'), ['La loi n&deg; 2020-1525']);
+  assert.deepEqual(htmlToParagraphs('<p>&amp;amp; &amp;#176; &amp;lt;b&amp;gt;</p>'), ['&amp; &#176; &lt;b&gt;']);
+});
+
 test('pdfPageCount reads the page tree; null when nothing is visible', () => {
   const pdf = Buffer.from('%PDF-1.5\n1 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n'
     + '2 0 obj << /Count 13 /Type /Pages /Kids [] >> endobj\n3 0 obj << /Type /Page >> endobj', 'latin1');

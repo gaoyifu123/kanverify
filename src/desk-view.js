@@ -2,7 +2,14 @@
 // no inline script or style (the page's Content-Security-Policy forbids both); the keyboard
 // shortcuts are in desk-assets/desk-client.js. Interface language: English (founder,
 // 2026-11-22, through the coordinator). Quotes and excerpts are shown in their original
-// language; a translation is shown only when the original is neither French nor English.
+// language. Verdict pages follow design/review-desk-v2.md: our texts (summaries, criteria, what is missing, role)
+// are rendered in both page languages, and L shows the page language's copy (D14). The translation of a French or
+// English quote or excerpt is in the page (C's hash covers it) but collapsed (data-tr) until L shows it, in either page
+// language (CLAUDE.md: no translation for those at the desk; D15: L shows them). A third-language original keeps its
+// page-language translation open. A cited excerpt without its translation says so in its header, whatever the
+// page language. The candidate queue keeps its layout: a quote's translation only for a third-language original.
+
+import { JURY_ROUTES, roundMembers } from './jury.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -31,8 +38,8 @@ export const LABELS = {
 const label = (group, code) => LABELS[group]?.[code] ?? code ?? '—';
 const VERDICT_ORDER = ['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true'];
 
-function verdictChip(v) {
-  return v ? `<span class="verdict" data-v="${esc(v)}">${esc(label('verdict', v))}</span>` : '<span class="muted">no verdict</span>';
+function verdictChip(v, big = false) {
+  return v ? `<span class="verdict${big ? ' big' : ''}" data-v="${esc(v)}">${esc(label('verdict', v))}</span>` : '<span class="muted">no verdict</span>';
 }
 function kbd(k) {
   return `<kbd>${esc(k)}</kbd>`;
@@ -46,6 +53,28 @@ function translations(lang, fr, en) {
   return [['fr', 'French', fr], ['en', 'English', en]]
     .map(([l, name, t]) => `<div class="translation" lang="${esc(l)}"><span class="label" lang="en">${name} translation</span><p>${t ? esc(t) : '<i lang="en">missing</i>'}</p></div>`)
     .join('');
+}
+const LANG_NAME = { fr: 'French', en: 'English' };
+/** The translations a cited excerpt lacks (design/review-desk-v2.md: "English translation missing" in its header). */
+function missingTranslations(lang, row) {
+  return row ? ['fr', 'en'].filter((l) => l !== lang && !row[`excerpt_${l}`]).map((l) => `${LANG_NAME[l]} translation missing`) : [];
+}
+/**
+ * D16, D15: an excerpt's translations as C would publish them (`row`, its verdict_evidence row, or null when the
+ * verdict does not cite it), marked as a machine's, one per page language that is not the source's. `filed` is the
+ * checked item of the translations file: when it has a translation the verdict lacks, the verdict was taken before
+ * the file came, and that note shows in either page language. `x` is the pack excerpt.
+ */
+function excerptTranslations(lang, row, filed, x) {
+  const third = lang !== 'fr' && lang !== 'en';
+  return ['fr', 'en'].filter((l) => l !== lang).map((l) => {
+    const box = (name, t) => `<div class="translation" ${third ? `data-pl-only="${l}"` : 'data-tr'} lang="${l}"><span class="label" lang="en">${name}</span><p>${t ? esc(t) : '<i lang="en">missing</i>'}</p></div>`;
+    const t = row?.[`excerpt_${l}`];
+    if (t) return box(`Translation (machine) · ${LANG_NAME[l]}`, t);
+    if (row && filed?.[`excerpt_${l}`]) return `<p class="muted">The ${LANG_NAME[l]} translation is in the translations file but not in this verdict, which was taken before it: press ${kbd('E')} and save to take it in (the verdict and summary stay as they are).</p>`;
+    if (!third) return '';
+    return box(`${LANG_NAME[l]} translation`, row ? null : x[`text_${l}`]);
+  }).join('');
 }
 function meta(rows) {
   return `<dl class="meta">${rows.map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${dd}</dd></div>`).join('')}</dl>`;
@@ -89,19 +118,25 @@ export function sourcePassage(units, quote, unit, lang) {
   return `<div class="source-text" lang="${esc(lang)}" tabindex="0" aria-label="Archived text">${body}</div>${note}`;
 }
 
-function header({ today: t, counts, current }) {
+function header({ today: t, counts, current, position }) {
   const avg = (v) => (v === null ? '—' : `${v} s`);
+  const tab = (queue, href, name, n) => `<li><a href="${href}"${current === queue ? ' aria-current="page"' : ''}>${name} · ${esc(n)} left</a></li>`;
+  const rows = [
+    ['Auto-accepted', t.autoAccepted], ['Accepted', t.accepted], ['Rejected', t.rejected], ['Confirmed', t.confirmed], ['Sent back', t.sentBack],
+    ['Rejected items', t.rejectedClaims], ['Human time', `${t.minutes} min`], ['Candidates avg', avg(t.candidateAvg)], ['Verdicts avg', avg(t.verdictAvg)],
+  ];
   return `<header class="desk-head"><div class="desk">
 <span class="brand">KANVERIFY review desk</span>
-<nav aria-label="Queues"><ul class="tabs">
-<li><a href="/candidates"${current === 'candidate' ? ' aria-current="page"' : ''}>Candidates · ${counts.candidates} left</a></li>
-<li><a href="/verdicts"${current === 'verdict' ? ' aria-current="page"' : ''}>Verdicts · ${counts.verdicts} left</a></li>
-</ul></nav>
-<p class="today">Today: auto-accepted <b>${t.autoAccepted}</b> · accepted <b>${t.accepted}</b> · rejected <b>${t.rejected}</b> · confirmed <b>${t.confirmed}</b> · rejected items <b>${t.rejectedClaims}</b> · human time <b>${t.minutes} min</b> (candidates avg ${avg(t.candidateAvg)}, verdicts avg ${avg(t.verdictAvg)})</p>
+<nav aria-label="Queues"><ul class="tabs">${tab('verdict', '/verdicts', 'Verdicts', counts.verdicts)}${tab('candidate', '/candidates', 'Candidates', counts.candidates)}</ul></nav>
+<div class="head-end">
+${position ? `<span>Item ${esc(position.n)} of ${esc(position.of)}</span>` : ''}
+<details class="today-pop"><summary>Today</summary><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></details>
+${current === 'verdict' ? `<button type="button" data-key="l" data-lang-toggle class="tertiary"><span data-pl-only="en">Page language: English</span><span data-pl-only="fr">Page language: French</span> ${kbd('L')}</button>` : ''}
+</div>
 </div></header>`;
 }
 
-function page({ title, queue, item, round = null, pending, body, toast, today: t, counts }) {
+function page({ title, queue, item, round = null, shown = null, pending, body, toast, today: t, counts, position = null, votes = 0 }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -113,13 +148,13 @@ function page({ title, queue, item, round = null, pending, body, toast, today: t
 <link rel="stylesheet" href="/assets/desk.css">
 <script src="/assets/desk-client.js" defer></script>
 </head>
-<body data-queue="${esc(queue)}" data-item="${esc(item ?? '')}"${round === null ? '' : ` data-round="${esc(round)}"`}>
-${header({ today: t, counts, current: queue })}
+<body data-queue="${esc(queue)}" data-item="${esc(item ?? '')}"${round === null ? '' : ` data-round="${esc(round)}"`}${shown === null ? '' : ` data-shown="${esc(shown)}"`}>
+${header({ today: t, counts, current: queue, position })}
 <main class="screen desk">
 <div id="toasts">${pendingNotice(pending)}${toast ? `<p class="toast" role="status">${esc(toast)}</p>` : ''}<p class="toast error" role="alert" id="error" hidden></p></div>
 ${body}
 </main>
-${help(queue)}
+${help(queue, votes)}
 </body>
 </html>`;
 }
@@ -133,10 +168,10 @@ function pendingNotice(pending) {
   return `<p class="toast" role="status">Cancelled: item #${esc(pending.claimId)} was not written to the ledger (its page was closed or reloaded during the 5 seconds).</p>`;
 }
 
-function help(queue) {
+function help(queue, votes = 0) {
   const rows = queue === 'candidate'
     ? [['A', 'accept'], ['F', 'apply the proposed fixes and accept'], ['E', 'edit, then accept (Tab between fields, Ctrl+Enter saves, Esc cancels)'], ['R', 'reject (1–4 picks the reason, Enter confirms)'], ['S', 'skip'], ['Z', 'undo the last step (press again to go further back)'], ['O', 'open the archived original'], ['Space', 'scroll the archived text'], ['Q', 'go to the verdict queue'], ['?', 'this list']]
-    : [['C', 'confirm and publish (5 seconds to cancel with Z)'], ['1–3', 'adopt vote n'], ['E', 'edit the summary (and verdict)'], ['B', 'send back (1–4, a sentence, Enter)'], ['K', 'send back: a source has the wrong kind'], ['T', 'tick an official publisher on its first use'], ['O', 'open the original PDF (required when the evidence quotes figures from one)'], ['X', 'reject the item (never-published items only)'], ['S', 'skip'], ['Z', 'undo / cancel a pending confirmation'], ['U', 'show or hide "considered, not used"'], ['P', 'show or hide the source passage'], ['Q', 'go to the candidate queue'], ['?', 'this list']];
+    : [['C', 'confirm and publish (5 seconds to cancel with Z)'], ...(votes > 0 ? [[votes === 1 ? '1' : `1–${votes}`, 'adopt vote n']] : []), ['E', 'edit the summary (and verdict)'], ['B', 'send back (1–4, a sentence, Enter)'], ['K', 'send back: a source has the wrong kind'], ['T', 'tick an official publisher on its first use'], ['O', 'open the original PDF (required when the evidence quotes figures from one)'], ['X', 'reject the item (never-published items only)'], ['S', 'skip'], ['Z', 'undo / cancel a pending confirmation'], ['U', 'show or hide "considered, not used"'], ['P', 'show or hide the source passage'], ['L', 'switch the page language between English and French (summaries, criteria, what is missing), and show or hide the translations of a French or English quote and excerpts'], ['Q', 'go to the candidate queue'], ['?', 'this list']];
   return `<div class="panel dialog" id="help-panel" role="dialog" aria-label="Keyboard shortcuts" hidden><h2>Keyboard shortcuts</h2><dl class="meta">${rows.map(([k, t]) => `<div><dt>${kbd(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl><p class="muted">Keys work when the cursor is not in a text field. Esc closes.</p></div>`;
 }
 
@@ -154,14 +189,15 @@ ${extra}<p class="muted">${kbd('1')}–${kbd('4')} picks a reason · ${kbd('Ente
 function actionsBar(buttons) {
   return `<div class="actions" role="toolbar" aria-label="Actions">${buttons.join('')}</div>`;
 }
-function button({ key, text, act = null, open = null, href = null, undo = false, disabled = false, primary = false, spacer = false, vote = null, title = null }) {
+function button({ key, text = '', act = null, open = null, href = null, undo = false, disabled = false, primary = false, spacer = false, tertiary = false, vote = null, title = null, aria = null, describedby = null, toast = null }) {
   const attrs = [
     `type="button"`, `data-key="${esc(key.toLowerCase())}"`,
     act ? `data-act="${esc(act)}"` : '', open ? `data-open="${esc(open)}"` : '', href ? `data-href="${esc(href)}"` : '', undo ? 'data-undo' : '',
     vote !== null ? `data-vote="${vote}"` : '', disabled ? 'disabled' : '', title ? `title="${esc(title)}"` : '',
-    `class="${[primary && 'primary', spacer && 'spacer'].filter(Boolean).join(' ')}"`,
+    aria ? `aria-label="${esc(aria)}"` : '', describedby ? `aria-describedby="${esc(describedby)}"` : '', toast ? `data-toast="${esc(toast)}"` : '',
+    `class="${[primary && 'primary', spacer && 'spacer', tertiary && 'tertiary'].filter(Boolean).join(' ')}"`,
   ].filter(Boolean).join(' ');
-  return `<button ${attrs}>${kbd(key)} ${esc(text)}</button>`;
+  return `<button ${attrs}>${kbd(key)}${text ? ` ${esc(text)}` : ''}</button>`;
 }
 
 // ---------------------------------------------------------------- queue A
@@ -293,7 +329,7 @@ ${actionsBar([
     button({ key: 'S', text: 'Skip', act: 'skip' }),
     button({ key: 'Z', text: 'Undo', undo: true, spacer: true }),
     button({ key: 'Q', text: 'Verdicts', href: '/verdicts' }),
-    button({ key: '?', text: 'Shortcuts', open: 'help-panel' }),
+    button({ key: '?', text: 'Keys', open: 'help-panel' }),
   ])}
 ${reasonsPanel({
     id: 'reject-panel', action: 'reject', title: `Reject ${v.label}, reason:`, preset: dup ? 1 : null, noteValue: dup ? `duplicate of ${dupIds.join(', ')}` : '',
@@ -322,36 +358,159 @@ export function blockerText(message) {
   return BLOCKER_TEXT.find(([re]) => re.test(message))?.[1] ?? message;
 }
 
-function agreementLine(v) {
-  const counts = [...v.tally.values()].sort((a, b) => b - a);
-  if (v.valid.length < 2) return `<p><span class="agree">${v.valid.length} valid vote${v.valid.length === 1 ? '' : 's'}</span> <span class="muted">At least two different models must give a vote that passes the program's check.</span></p>`;
-  const words = (n, k) => `${['no', 'one', 'two', 'three'][n] ?? n} vote${n === 1 ? '' : 's'} “${label('verdict', k)}”`;
-  const plain = v.unanimous
-    ? `All ${v.valid.length} votes say “${label('verdict', v.valid[0].vote.verdict)}”; that vote is pre-selected.`
-    : `${[...v.tally.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => words(n, k)).join(', ').replace(/^./, (x) => x.toUpperCase())}. No vote is pre-selected on a split: press ${kbd('1')}–${kbd(String(v.p.votes.length))} to adopt one.`;
-  return `<p><span class="agree">${v.unanimous ? `${counts[0]} : 0 agree` : `${counts.join(' : ')} split`}</span> <span class="muted">${plain}</span></p>`;
+// design/review-desk-v2.md: the regions of a verdict page, top to bottom: banners, promise, decision, jury and
+// evidence, Details. Our texts are rendered in both page languages; the CSS shows the one of html[data-pl] (§5).
+
+const PROVIDER_NAME = { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Google', mistral: 'Mistral' };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** "2027-04-03" as "3 April 2027"; anything else as it is. */
+function longDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(iso ?? '');
 }
 
-function voteColumn(x, v, excerptIndex) {
+// A9: an HTML entity left in a text is pointed out, never decoded here (decoding in the view would hide text that
+// will be published as it is). The intake decodes them (B2); texts archived before that still hold some.
+const ENTITY_RE = /&(#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i;
+function entityNote(text, fix) {
+  const m = ENTITY_RE.exec(String(text ?? ''));
+  return m ? `<p class="entity-note" lang="en">This text contains an undecoded HTML entity (“${esc(m[0])}”): ${fix}.</p>` : '';
+}
+const FIX_EDIT = `correct it with ${kbd('E')}`;
+const fixSendBack = (n, what) => `send it back (${kbd('B')}, ${n} ${what})`;
+
+/** Our text in both page languages: each copy carries its lang; a missing copy says so. */
+function plCopies(fr, en, what, fix = FIX_EDIT) {
+  return [['fr', fr], ['en', en]].map(([l, t]) => `<div class="pl" data-pl-only="${l}" lang="${l}">${t
+    ? `<p>${esc(t)}</p>${entityNote(t, fix)}`
+    : `<p class="muted" lang="en">${LANG_NAME[l]} ${esc(what)} missing</p>`}</div>`).join('');
+}
+function plInline(fr, en) {
+  return [['fr', fr], ['en', en]].filter(([, t]) => t).map(([l, t]) => `<span data-pl-only="${l}" lang="${l}">${esc(t)}</span>`).join('');
+}
+/** D15: the quote's translations; collapsed until L for a French or English quote, the page language's for any other. */
+function quoteTranslations(lang, fr, en) {
+  const third = lang !== 'fr' && lang !== 'en';
+  return [['fr', fr], ['en', en]].filter(([l]) => l !== lang)
+    .map(([l, t]) => `<div class="translation" ${third ? `data-pl-only="${l}"` : 'data-tr'} lang="${l}"><span class="label" lang="en">${LANG_NAME[l]} translation</span><p>${t ? esc(t) : '<i lang="en">missing</i>'}</p></div>`)
+    .join('');
+}
+
+/** What the votes say, in the words of §2.4. B1 (the majority pre-selects) is not built: `majority` stays false today. */
+function juryState(v) {
+  const counts = [...v.tally.values()].sort((a, b) => b - a);
+  const ratio = counts.length === 1 ? `${counts[0]} : 0` : counts.join(' : ');
+  const pick = v.valid.length >= 2 && !v.preselect && !v.adopted && !(v.ws.verdict && !v.stale);
+  const majority = !!v.preselect && !v.unanimous;
+  const tie = counts.length > 1 && counts[0] === counts[1];
+  const word = v.unanimous ? 'agree' : majority ? 'majority' : v.valid.length === 2 && counts.length === 2 ? 'disagree' : tie ? 'tie' : 'split';
+  const top = [...v.tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  return { counts, ratio, pick, majority, tie, word, top };
+}
+
+function stopHint(stop, direct) {
+  const s = `${stop} ${blockerText(stop)}`;
+  if (/open the original first \(O\)/.test(s)) return `Press ${kbd('O')} to open it.`;
+  if (/tick it \(T\)/.test(s)) return `Press ${kbd('T')}.`;
+  if (/needs a summary|has no verdict yet|rules applied|vague or hedged|\(E\)/.test(s)) return `Fix it here with ${kbd('E')}.`;
+  if (/French or English version/.test(s)) return `This is fixed in the translation step, not here: ${kbd('S')} to skip, or ${kbd('B')} to send back (${direct ? 3 : 4}, Translation).`;
+  if (/5-second window/.test(s)) return 'Wait for it to finish.';
+  return `This cannot be fixed here: ${kbd('S')} to skip, or ${kbd('B')} to send back.`;
+}
+function stopsBanner(stops, bilingual, direct) {
+  if (!stops.length) return '';
+  const item = (s) => `<li>${esc(blockerText(s))}${/missing its French or English version/.test(s) && bilingual.length ? `:<ul>${bilingual.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''} <span class="hint">${stopHint(s, direct)}</span></li>`;
+  return `<div class="banner" role="alert" id="stops"><p><b>Cannot publish yet:</b></p><ul>${stops.map(item).join('')}</ul></div>`;
+}
+function pickBanner(v, js) {
+  const n = v.p.votes.length;
+  const keys = n === 2 ? `${kbd('1')} or ${kbd('2')}` : `${kbd('1')}–${kbd(String(n))}`;
+  const own = `or write your own with ${kbd('E')}.`;
+  const text = js.word === 'disagree' ? `The two votes disagree: pick one with ${keys}, ${own}`
+    : js.tie ? `The votes are tied ${js.ratio}: pick one with ${keys}, ${own}`
+      : `The votes are split ${js.ratio}. Nothing is pre-selected on a split: pick one with ${keys}, ${own}`;
+  return `<div class="banner" role="alert" id="pick"><p>${text}</p></div>`;
+}
+
+const enteredWords = (v) => (v.entered === 'auto' ? 'auto-accepted' : v.entered === 'candidate' ? 'accepted from the candidate queue' : 'entered outside the desk');
+const statusWords = (v) => (v.published === 0 ? 'first publication' : v.unconfirmed ? '<b>unconfirmed changes</b>' : 'published');
+const statusLine = (v) => `<p class="status"><b>${v.stops.length ? 'Cannot confirm yet: see the top of the page' : 'All checks pass'}</b></p>`;
+const PUBLISH_NOTE = `${kbd('C')} publishes permanently; ${kbd('Z')} undoes within 5 s`;
+function detailsGrid(rows) {
+  return `<dl class="details-grid">${rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join('')}</dl>`;
+}
+
+function promiseCard(d, c, v, { criteria = true, passage = '', fix }) {
+  const role = plInline(c.speaker_role_fr, c.speaker_role_en);
+  const meta = [label('type', c.type), label('domain', c.domain), label('verifiability', c.verifiability)].map(esc).join(' · ');
+  const basis = c.deadline_basis ? label('deadline_basis', c.deadline_basis) : '';
+  const due = c.deadline
+    ? `<li><b>${esc(longDate(c.deadline))}</b> · ${basis ? `${esc(basis[0].toUpperCase() + basis.slice(1))} deadline` : 'Deadline'}</li>`
+    : '<li class="none">No deadline</li>';
+  const left = `${quoteBlock(c.quote_original, c.lang)}${entityNote(c.quote_original, fix)}${quoteTranslations(c.lang, c.quote_fr, c.quote_en)}<p class="muted">${meta}</p>${passage}`;
+  return `<section class="card promise" aria-label="The promise">
+<div class="card-head"><p><b>${esc(d.subject?.name ?? `person #${c.subject_id}`)}</b>${role ? ` · ${role}` : ''}</p><p class="muted">${esc(label('type', c.type))} #${esc(v.claimId)}</p></div>
+${criteria ? `<div class="split split-7-5"><div>${left}</div><div><h2>Criteria</h2>${plCopies(c.criteria_fr, c.criteria_en, 'criteria', fix)}</div></div>` : `<div>${left}</div>`}
+<ol class="rail" aria-label="Dates"><li><b>${esc(longDate(c.said_on))}</b> · <span class="doc-title" lang="${esc(d.origin?.lang)}">${esc(d.origin?.title ?? '')}</span>, ${esc(c.source_locator)}</li>${due}</ol>
+</section>`;
+}
+
+function chosenLine(v, js) {
+  if (v.adopted) return `Vote ${esc(v.adopted)} adopted`;
+  if ((!v.ws.verdict || v.stale) && v.preselect) {
+    if (js.majority) return `Majority ${js.ratio} · vote ${esc(v.preselect)} pre-selected; ${kbd('1')}–${kbd(String(v.p.votes.length))} adopts another`;
+    const ns = v.valid.map((x) => x.n);
+    return `Votes ${ns.slice(0, -1).join(', ')} and ${ns.at(-1)} agree · vote ${esc(v.preselect)} pre-selected`;
+  }
+  if (v.stale) return `Your decision on round ${esc(v.verdictRound ?? '?')} (older votes)`;
+  if (v.ws.verdict) return `Edited at the desk (decided by ${esc(v.ws.verdict.decided_by)})`;
+  return 'No vote chosen';
+}
+
+function voteCard(x, v, js, excerptIndex) {
   const vote = x.vote;
-  const isAdopted = v.adopted === x.n;
   // A verdict from an older round does not count: the newest round's vote is what is pre-selected.
-  const isPre = (!v.ws.verdict || v.stale) && v.preselect === x.n;
+  const mark = v.adopted === x.n ? 'adopted' : (!v.ws.verdict || v.stale) && v.preselect === x.n ? 'pre-selected' : '';
   const cites = (vote.evidence ?? []).map((e) => {
     const i = excerptIndex(e);
     return i ? `<a href="#x${i}">[${i}]</a>` : `<span class="muted">source ${esc(e?.source_id)}</span>`;
   }).join(' ');
-  return `<article class="judge${isAdopted || isPre ? ' adopted' : ''}" aria-label="Juror ${x.n}${isAdopted ? ', adopted' : isPre ? ', pre-selected' : ''}">
-<p><b>${x.n}</b> · <span class="mono">${esc(vote.model ?? '?')}</span> <span class="muted">${esc(label('channel', vote.channel))}</span></p>
+  const rules = Array.isArray(vote.rules_applied) && vote.rules_applied.length ? vote.rules_applied.join(', ') : 'none named';
+  const inMajority = x.valid && vote.verdict === js.top;
+  return `<article class="vote${mark ? ' chosen' : ''}" aria-label="Vote ${x.n}${mark ? `, ${mark}` : ''}">
+<p><b>Vote ${x.n} · ${esc(PROVIDER_NAME[vote.provider] ?? vote.provider ?? '?')}</b> <span class="muted">${esc(vote.model ?? '?')} · ${esc(label('channel', vote.channel))}</span></p>
 ${x.valid ? '' : `<p class="ok-line">This vote failed the program's check: ${esc(x.problems.join('; '))}. It does not count towards agreement.</p>`}
-${x.sessionUnrecorded ? '<p class="muted">This Claude vote does not name its session (made_by.session), so the program cannot check that the judge was not the session that cut the pack. Votes from the isolated command-line judge always name one, so this one was made another way (for example by a subagent, the way used before 2026-11-23). A vote that names a session is not thereby shown to be independent: vote files are not signed.</p>' : ''}
-<p>${verdictChip(vote.verdict)}</p>
-<p class="muted">Cites ${cites || 'nothing'}${isAdopted ? ' · adopted' : isPre ? ' · pre-selected' : ''} · rules ${esc(Array.isArray(vote.rules_applied) && vote.rules_applied.length ? vote.rules_applied.join(', ') : 'none named')}</p>
-${vote.summary_fr ? `<p lang="fr">${esc(vote.summary_fr)}</p>` : ''}
-${vote.summary_en ? `<p class="muted" lang="en">${esc(vote.summary_en)}</p>` : ''}
-${vote.open_question_fr || vote.open_question_en ? `<p>What is missing: <span lang="fr">${esc(vote.open_question_fr ?? '')}</span></p><p class="muted" lang="en">${esc(vote.open_question_en ?? '')}</p>` : ''}
-<details><summary>Reasoning (working notes, not published)</summary><p>${esc(vote.reasoning ?? '')}</p></details>
+<p>${verdictChip(vote.verdict)}${mark ? ` <b class="marker">${mark}</b>` : ''}</p>
+${plCopies(vote.summary_fr, vote.summary_en, 'summary')}
+${vote.open_question_fr || vote.open_question_en ? `<div class="oq"><span class="label">What is missing</span>${plCopies(vote.open_question_fr, vote.open_question_en, 'version')}</div>` : ''}
+<p class="muted">Cited: ${cites || 'nothing'}</p>
+<details><summary>Reasoning (working notes, not published)</summary><p>${esc(vote.reasoning ?? '')}</p><p class="muted">Rules named by this vote: ${esc(rules)}</p></details>
+${x.sessionUnrecorded ? '<details><summary>Session not named</summary><p class="muted">This Claude vote does not name its session (made_by.session), so the program cannot check that the judge was not the session that cut the pack. Votes from the isolated command-line judge always name one, so this one was made another way (for example by a subagent, the way used before 2026-11-23). A vote that names a session is not thereby shown to be independent: vote files are not signed.</p></details>' : ''}
+${js.majority && x.valid ? `<p class="${inMajority ? 'in-majority' : 'muted'}">${inMajority ? 'In the majority' : 'Not in the majority'}</p>` : ''}
 </article>`;
+}
+
+function juryCard(d, v, js, excerptIndex) {
+  // F2: one seat per company of the jury table, in its order. The round's own jury (as it was closed, not today's
+  // settings) decides who sat; the other companies are reserved, so the block fits 2 to 4 votes.
+  const companies = Object.keys(JURY_ROUTES);
+  const members = v.p.closed ? roundMembers(v.p.closed).filter((p) => companies.includes(p)) : null;
+  const active = members?.length ?? 0;
+  const seat = (provider) => {
+    const name = `<b>${esc(PROVIDER_NAME[provider] ?? provider)}</b>`;
+    if (!members.includes(provider)) return `<li class="seat reserved">${name} · Reserved</li>`;
+    const x = v.p.votes.find((y) => y.valid && y.vote?.provider === provider);
+    if (x) return `<li class="seat">${name} · Vote ${x.n} ${verdictChip(x.vote.verdict)}</li>`;
+    return `<li class="seat">${name} · <span class="muted">No vote this round</span></li>`;
+  };
+  const head = v.valid.length < 2 ? `Jury: ${v.valid.length} valid vote${v.valid.length === 1 ? '' : 's'}` : `Jury: ${js.ratio} ${js.word}`;
+  return `<section class="card jury" aria-label="Jury">
+<h2>${head}</h2>
+<p class="muted">Round ${esc(v.round ?? 'none')}${members ? ` · ${active} active, ${companies.length - active} reserved` : ''}</p>
+${v.valid.length < 2 ? '<p class="muted">At least two different models must give a vote that passes the program\'s check.</p>' : ''}
+${members ? `<ul class="seats" aria-label="Jury seats">${companies.map(seat).join('')}</ul>` : ''}
+<div class="votes">${v.p.votes.map((x) => voteCard(x, v, js, excerptIndex)).join('')}</div>
+</section>`;
 }
 
 /** The rule ids of a verdict row (JSON text) or a vote (list). */
@@ -369,26 +528,37 @@ function rulesOf(x) {
 function rulesLine(verdict, standard) {
   const ids = rulesOf(verdict);
   if (!ids.length) return '<p class="muted">Rules applied: none named.</p>';
-  const words = ids.map((id) => `<span class="mono">${esc(id)}</span> ${esc((standard?.rules.get(id)?.en ?? '(not a rule of the current standard)').replace(/\.$/, ''))}`);
+  const words = ids.map((id) => `<b class="rule-id">${esc(id)}</b> ${esc((standard?.rules.get(id)?.en ?? '(not a rule of the current standard)').replace(/\.$/, ''))}`);
   return `<p class="muted">Rules applied (verdict standard ${esc(verdict.rules_version ?? standard?.version ?? '?')}): ${words.join('; ')}. Correct them with ${kbd('E')}.</p>`;
 }
+const rulesDetails = (verdict, html) => `<details class="rules"><summary>Rules applied (${rulesOf(verdict).length})</summary>${html}</details>`;
+
+/** The action bar (§2.1): one row; B, K, X and T sit in "More", and their keys work with the menu closed. */
+function verdictBar({ confirm, adopt = [], edit, more }) {
+  return `<div class="actions" role="toolbar" aria-label="Actions">${confirm}${adopt.length ? `<span class="adopt"><span class="muted">Adopt vote</span>${adopt.join('')}</span>` : ''}${edit}${button({ key: 'S', text: 'Skip', act: 'skip' })}<details class="more"><summary>More ▾</summary><div class="menu">${more.join('')}</div></details><span class="end">${button({ key: 'Z', text: 'Undo', undo: true, tertiary: true })}${button({ key: 'Q', text: 'Candidates', href: '/candidates', tertiary: true })}${button({ key: '?', text: 'Keys', open: 'help-panel', tertiary: true })}</span></div>`;
+}
+const rejectButton = (v) => button({ key: 'X', text: 'Reject item…', open: 'reject-claim-panel', disabled: v.published > 0, title: v.published > 0 ? 'Published items can only be withdrawn' : null });
+const dialogHead = (title) => `<div class="dialog-head"><h2>${title}</h2><span class="muted">${kbd('Esc')} Discard</span></div>`;
+const dialogFoot = (note) => `<div class="dialog-foot"><p class="muted">${note}</p><button type="button" data-close>${kbd('Esc')} Discard</button><button type="submit" class="primary">${kbd('Ctrl+Enter')} Save</button></div>`;
 
 function verdictEditForm(v) {
   const fromVote = v.preselect ? v.p.votes.find((x) => x.n === v.preselect).vote : null;
   const cur = (v.stale ? fromVote : v.ws.verdict ?? fromVote) ?? {};
   const area = (name, labelText, lang) => `<div><label class="label" for="v-${name}">${esc(labelText)}</label><textarea id="v-${name}" name="${name}" rows="3" lang="${esc(lang)}">${esc(cur[name] ?? '')}</textarea></div>`;
   return `<form class="panel edit dialog" id="edit-panel" data-action="edit" role="dialog" aria-label="Edit summary" hidden>
-<h2>Edit the summary of item #${v.claimId}</h2>
+${dialogHead(`Edit summary · item #${esc(v.claimId)}`)}
 <div><label class="label" for="v-verdict">Verdict (changing it records the decision as yours, not the jury's)</label>
 <select id="v-verdict" name="verdict">${VERDICT_ORDER.map((k) => `<option value="${esc(k)}"${k === cur.verdict ? ' selected' : ''}>${esc(label('verdict', k))}</option>`).join('')}</select></div>
+<div class="grid-2">
 ${area('summary_fr', 'Summary FR', 'fr')}
 ${area('summary_en', 'Summary EN', 'en')}
 ${area('open_question_fr', 'What is missing FR (for “To be assessed”)', 'fr')}
 ${area('open_question_en', 'What is missing EN (for “To be assessed”)', 'en')}
-<div><label class="label" for="v-rules_applied">Rules applied (ids, verdict standard ${esc(v.standard?.version ?? '?')}; blank keeps the current ones)</label><input id="v-rules_applied" name="rules_applied" class="mono" value="${esc(rulesOf(cur).join(', '))}"></div>
-<p class="muted">${v.standard ? [...v.standard.rules.values()].map((r) => `<span class="mono">${esc(r.id)}</span> ${esc(r.en)}`).join(' · ') : ''}</p>
+</div>
+<div><label class="label" for="v-rules_applied">Rules applied (ids, verdict standard ${esc(v.standard?.version ?? '?')}; blank keeps the current ones)</label><input id="v-rules_applied" name="rules_applied" value="${esc(rulesOf(cur).join(', '))}" autocomplete="off"></div>
+<p class="muted">${v.standard ? [...v.standard.rules.values()].map((r) => `<b class="rule-id">${esc(r.id)}</b> ${esc(r.en)}`).join(' · ') : ''}</p>
 <p class="form-error" role="alert" hidden></p>
-<p class="muted">${kbd('Ctrl+Enter')} save to the workspace · ${kbd('Esc')} discard. The publication check runs again after saving.</p>
+${dialogFoot('Ctrl+Enter save · Esc discard. The publication check runs again after saving.')}
 </form>`;
 }
 
@@ -409,20 +579,14 @@ export function renderVerdictPage(d) {
     return i >= 0 ? i + 1 : null;
   };
   const src = (id) => d.sources.get(id);
-  const entered = v.entered === 'auto' ? 'auto-accepted' : v.entered === 'candidate' ? 'accepted from the candidate queue' : 'entered outside the desk';
-  const status = v.published === 0 ? 'first publication' : v.unconfirmed ? '<b>unconfirmed changes</b>' : 'published';
   const after = v.after.state;
-  const chosen = v.adopted ? `vote ${v.adopted} adopted` : (!v.ws.verdict || v.stale) && v.preselect ? `vote ${v.preselect} pre-selected` : v.stale ? `your decision on round ${v.verdictRound ?? '?'} (older votes)` : v.ws.verdict ? `edited at the desk (decided by ${v.ws.verdict.decided_by})` : 'no vote chosen';
-  const stops = v.stops.map((s) => {
-    if (!/missing its French or English version/.test(s)) return `<li>${esc(blockerText(s))}</li>`;
-    return `<li>${esc(blockerText(s))}${v.bilingual.length ? `:<ul>${v.bilingual.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}</li>`;
-  }).join('');
-  const check = v.stops.length
-    ? `<div class="ok-line"><p><b>Cannot confirm yet:</b></p><ul>${stops}</ul><p class="muted">At the desk only the summary and the verdict can be fixed (${kbd('E')}, ${kbd('1')}–${kbd('3')}). Anything else: ${kbd('B')} to send back, or ${kbd('S')} to skip.</p></div>`
-    : '<p class="ok-line">Publication check: all checks pass (origin, evidence, summary, both languages).</p>';
+  const js = juryState(v);
+  // The Pick banner says what the split stop says; it is not said twice.
+  const stops = js.pick ? v.stops.filter((s) => !/nothing is pre-selected on a split/.test(s)) : v.stops;
+  const cited = new Set(after.evidence.map(excerptIndex).filter(Boolean));
   const evNumbers = after.evidence.map((e) => {
     const i = excerptIndex(e);
-    return i ? `[${i}]` : `(${esc(e.locator)})`;
+    return i ? `<a href="#x${i}">[${i}]</a>` : `(${esc(e.locator)})`;
   }).join(' ');
   const unticked = new Set((v.officials ?? []).map((o) => o.sourceId));
   const pdfLink = (s) => {
@@ -431,18 +595,34 @@ export function renderVerdictPage(d) {
     const done = (v.figures ?? []).includes(s.id) && !needed;
     return ` · <a class="open-pdf" data-needed="${needed ? 1 : 0}" href="/original/${esc(s.id)}?view=${esc(d.viewNonce ?? '')}" target="_blank" rel="noopener noreferrer">open the original PDF${needed ? ' (required: figures)' : ''}</a>${done ? ' <span class="muted">(opened)</span>' : ''}`;
   };
-  const excerptItems = excerpts.map((x, i) => {
-    const s = src(x.source_id);
-    // Decision 0012 A4: kind and publisher beside every excerpt, so a wrong label is seen where it matters.
-    const head = `<b>${esc(label('kind', s?.kind))}</b> · publisher <b lang="${esc(s?.lang)}">${esc(s?.publisher ?? '?')}</b>${unticked.has(s?.id) ? ' <span class="muted">(first use of this official publisher: tick it with T)</span>' : ''} · <span class="doc-title" lang="${esc(s?.lang)}">${esc(s?.title ?? `source ${x.source_id}`)}</span>, ${esc(s?.published_on ?? 'no date')}, ${esc(x.locator)}${pdfLink(s)}`;
+  const fixPack = fixSendBack(1, 'Evidence pack');
+
+  // D15 item 3 (changes decision 0012 A4): consecutive excerpts of one document form a group, and its heading carries
+  // kind and publisher once, so a wrong label is still seen right above the words it labels. Pack order is kept.
+  const groups = [];
+  excerpts.forEach((x, i) => {
+    const last = groups.at(-1);
+    if (last && last.sourceId === x.source_id) last.items.push([x, i + 1]);
+    else groups.push({ sourceId: x.source_id, items: [[x, i + 1]] });
+  });
+  const excerptItem = (s) => ([x, n]) => {
     // Fable review 6 A5: an excerpt that does not start or end at a sentence or unit boundary may cut off a qualifier.
-    const cut = (v.p.checked.flags ?? []).filter((f) => f.excerpt === i + 1).map((f) => f.flag);
-    return `<li id="x${i + 1}"><span class="n">[${i + 1}]</span> ${head}${quoteBlock(x.text, s?.lang)}${translations(s?.lang, x.text_fr, x.text_en)}${cut.length ? `<p class="muted"><b>Check the cut:</b> this excerpt ${esc(cut.join('; '))}.</p>` : ''}</li>`;
+    const cut = (v.p.checked.flags ?? []).filter((f) => f.excerpt === n).map((f) => f.flag);
+    const row = after.evidence.find((e) => excerptIndex(e) === n) ?? null;
+    const missing = missingTranslations(s?.lang, row);
+    return `<li class="excerpt${cited.has(n) ? ' cited' : ''}" id="x${n}"><p class="x-head"><span class="n">[${n}]</span> ${cited.has(n) ? 'Cited in verdict' : 'Not cited'} · ${esc(x.locator)}${missing.length ? ` · <b class="missing-translation">${esc(missing.join(', '))}</b>` : ''}</p>${quoteBlock(x.text, s?.lang)}${entityNote(x.text, fixPack)}${excerptTranslations(s?.lang, row, v.p.translations?.get(n), x)}${cut.length ? `<p class="muted"><b>Check the cut:</b> this excerpt ${esc(cut.join('; '))}.</p>` : ''}</li>`;
+  };
+  const docs = groups.map((g) => {
+    const s = src(g.sourceId);
+    return `<div class="doc"><p class="doc-head"><span class="muted">${esc(label('kind', s?.kind))}</span> · <b lang="${esc(s?.lang)}">${esc(s?.publisher ?? '?')}</b> · <span class="doc-title" lang="${esc(s?.lang)}">${esc(s?.title ?? `source ${g.sourceId}`)}</span>, ${esc(s?.published_on ? longDate(s.published_on) : 'no date')}${pdfLink(s)}${unticked.has(s?.id) ? ` · <b>first use of this official publisher: tick it with ${kbd('T')}</b>` : ''}</p><ol class="excerpts">${g.items.map(excerptItem(s)).join('')}</ol></div>`;
   }).join('');
   // Decision 0012 item 1, Fable review 6 A9: per cited source, what the pack covers; "read" is the cutter's declaration.
-  const coverage = (v.p.checked.coverage ?? []).filter((c) => c.cited).map((c) => {
-    const s = src(c.source_id);
-    return `<li>source ${esc(c.source_id)} · <span class="doc-title" lang="${esc(s?.lang)}">${esc(s?.title ?? '')}</span>: ${esc(c.excerpted.length)} of ${esc(c.units)} units excerpted · ${esc(c.read_not_excerpted)} declared read, not excerpted · ${esc(c.not_read.length)} not read${c.not_read.length ? ` (${esc(c.not_read.slice(0, 12).join(', '))}${c.not_read.length > 12 ? '…' : ''})` : ''} · ${esc(c.not_transcribed.length)} not transcribed</li>`;
+  const coverage = (v.p.checked.coverage ?? []).filter((x) => x.cited).map((x) => {
+    const s = src(x.source_id);
+    // Decision 0025: reading is proportionate, so the cutter's reason for what was skipped is shown, not only counted.
+    const why = (Array.isArray(pack.read) ? pack.read : []).find((r) => r?.source_id === x.source_id)?.not_read_why;
+    const whyNote = typeof why === 'string' && why.trim() ? ` · <b>Why not read:</b> ${esc(why.trim())}` : '';
+    return `<li>source ${esc(x.source_id)} · <span class="doc-title" lang="${esc(s?.lang)}">${esc(s?.title ?? '')}</span>: ${esc(x.excerpted.length)} of ${esc(x.units)} units excerpted · ${esc(x.read_not_excerpted)} declared read, not excerpted · ${esc(x.not_read.length)} not read${x.not_read.length ? ` (${esc(x.not_read.slice(0, 12).join(', '))}${x.not_read.length > 12 ? '…' : ''})` : ''} · ${esc(x.not_transcribed.length)} not transcribed${whyNote}</li>`;
   }).join('');
   const packSources = (pack.sources ?? []).map((x) => src(x.source_id)).filter(Boolean);
   // Fable review 6 re-check R2: a given source that could be evidence but has no excerpt is listed in the open, with
@@ -456,65 +636,79 @@ export function renderVerdictPage(d) {
       return `<li>source ${esc(u.source_id)} · ${esc(label('kind', s?.kind))} · <span class="doc-title" lang="${esc(s?.lang)}">${esc(s?.title ?? '')}</span>, ${esc(s?.publisher ?? '')}${u.locator ? `, ${esc(u.locator)}` : ''} — why: “${esc(u.why)}”</li>`;
     }).join('')}</ul></div>`
     : '';
-  const body = `${v.recheck ? `<p class="warn"><b>${esc(v.recheck)}.</b> Only the newest votes (round ${esc(v.round)}) are shown; your earlier decision was on round ${esc(v.verdictRound ?? 'unknown')}.</p>` : ''}<div class="screen-title"><h1>Verdict ${d.position.n} / ${d.position.of}</h1>
-<span class="muted">Item #${v.claimId} · ${entered} · votes round ${esc(v.round ?? (v.p.closed ? `none (closed round ${v.p.closed.round} not recorded)` : "none closed"))} · evidence pack <span class="mono">pack ${esc(v.p.packSha256.slice(0, 4))}…${esc(v.p.packSha256.slice(-4))}</span> · ${status}</span></div>
-${d.onlySkipped ? `<p class="muted">The ${d.counts.verdicts} items left were all skipped.</p>` : ''}
-<div class="warn" role="note"><b>Confirm = publish.</b> Once written to the ledger it cannot be changed or deleted, only withdrawn, and the withdrawal is public too. After ${kbd('C')} you have 5 seconds: ${kbd('Z')} cancels and nothing is written.</div>
-${v.changed.length ? `<p class="ok-line">Unconfirmed changes since the last ledger entry: ${v.changed.map(esc).join(', ')}</p>` : ''}
-<div class="panel">
-<p class="muted">${esc(d.subject?.name ?? `person #${c.subject_id}`)}${c.speaker_role_en ? ` · <span lang="en">${esc(c.speaker_role_en)}</span>` : ''} · <span class="doc-title" lang="${esc(d.origin?.lang)}">${esc(d.origin?.title ?? '')}</span>, ${esc(c.said_on)}, ${esc(c.source_locator)}</p>
-${quoteBlock(c.quote_original, c.lang)}
-${translations(c.lang, c.quote_fr, c.quote_en)}
-${meta([
-    ['Type · topic', `${esc(label('type', c.type))} · ${esc(label('domain', c.domain))}`],
-    ['Verifiability · deadline', `${esc(label('verifiability', c.verifiability))} · ${c.deadline ? `${esc(c.deadline)}, ${esc(label('deadline_basis', c.deadline_basis))}` : 'no deadline'}`],
-    ['Criteria FR', textOr(c.criteria_fr, 'fr')],
-    ['Criteria EN', textOr(c.criteria_en, 'en')],
-  ])}
-${v.entered === 'auto' ? `<details id="passage"><summary>Source passage (${kbd('P')}) · auto-accepted item: this is the first time a person sees it</summary>${d.originUnits ? sourcePassage(d.originUnits, c.quote_original, passageUnit(d.originUnits, c.quote_original), d.origin?.lang) : ''}</details>` : ''}
-</div>
-<div class="cols wide-left">
-<div class="panel">
-<h2>Evidence pack: ${excerpts.length} excerpt${excerpts.length === 1 ? '' : 's'}</h2>
+  const docCount = new Set(excerpts.map((x) => x.source_id)).size;
+  const evidence = `<section class="card evidence" aria-label="Evidence">
+<h2>Evidence: ${excerpts.length} excerpt${excerpts.length === 1 ? '' : 's'}</h2>
+<p class="muted">${docCount} document${docCount === 1 ? '' : 's'} · ${cited.size ? `cited ${[...cited].sort((a, b) => a - b).map((n) => `[${n}]`).join(' ')}` : 'none cited'}</p>
 ${v.p.checked.problems.length ? `<p class="ok-line"><b>The evidence pack fails its check:</b> ${esc(v.p.checked.problems.join('; '))}</p>` : ''}
-<ol class="excerpts">${excerptItems}</ol>
-${coverage ? `<p class="muted">Coverage per cited source (units as the program numbers them; "declared read" is the cutter's word, not checked):</p><ul class="muted">${coverage}</ul>` : ''}
-${uncitedEvidence}<details id="unused"><summary>Considered, not used: ${(pack.considered_not_used ?? []).length} (${kbd('U')})</summary>
+${docs}
+${v.p.translationProblems?.length ? `<p class="ok-line"><b>The translations file is not used where it fails its check:</b> ${esc(v.p.translationProblems.join('; '))}</p>` : ''}
+${uncitedEvidence}
+${coverage ? `<details><summary>Coverage per cited source</summary><p class="muted">Units as the program numbers them; "declared read" is the cutter's word, not checked.</p><ul class="muted">${coverage}</ul></details>` : ''}
+<details id="unused"><summary>Considered, not used: ${(pack.considered_not_used ?? []).length} (${kbd('U')})</summary>
 <ul>${(pack.considered_not_used ?? []).map((u) => {
     const s = src(u.source_id);
     return `<li>${esc(label('kind', s?.kind))} · <span lang="${esc(s?.lang)}">${esc(s?.title ?? `source ${u.source_id}`)}</span>, ${esc(u.locator ?? '')}${u.text ? ` — <span lang="${esc(s?.lang)}">“${esc(u.text)}”</span>` : ''} — “${esc(u.why)}”</li>`;
   }).join('')}</ul></details>
 <details><summary>Gaps</summary><p>${esc(pack.gaps ?? 'none')}</p></details>
-<p class="muted">Clipped by <span class="mono">${esc(pack.made_by?.model ?? '?')}</span> (${esc(label('channel', pack.made_by?.channel))}) · pack prompt <span class="mono">${esc(pack.header?.prompt_version ?? 'none')}</span></p>
+</section>`;
+
+  const n = v.p.votes.length;
+  const summary = js.pick
+    ? `<p class="muted">Pick a vote (${kbd('1')}–${kbd(String(n))}) or write your own (${kbd('E')}).</p>`
+    : after.verdict
+      ? `${plCopies(after.verdict.summary_fr, after.verdict.summary_en, 'summary')}<p class="muted"><span data-pl-only="en">Also published: the French summary</span><span data-pl-only="fr">Also published: the English summary</span> (${kbd('L')})</p>${after.verdict.open_question_fr || after.verdict.open_question_en ? `<div class="oq"><span class="label">What is missing</span>${plCopies(after.verdict.open_question_fr, after.verdict.open_question_en, 'version')}</div>` : ''}`
+      : '<p class="muted">Nothing to publish yet.</p>';
+  const decision = `<section class="card decision" aria-labelledby="decision-title">
+<h1 id="decision-title">What C will publish</h1>
+<div class="split split-5-7">
+<div>${statusLine(v)}${js.pick || !after.verdict ? '<p class="no-verdict">No verdict yet</p>' : `<p>${verdictChip(after.verdict.verdict, true)}</p>`}<p class="muted">${js.pick && !v.stale ? '' : chosenLine(v, js)}</p></div>
+<div>${summary}
+<p class="muted foot">${after.verdict && !js.pick ? `Based on excerpts ${evNumbers || 'none'} · ` : ''}${PUBLISH_NOTE}</p>
+${after.verdict && !js.pick ? rulesDetails(after.verdict, rulesLine(after.verdict, d.standard)) : ''}</div>
 </div>
-<div>
-${agreementLine(v)}
-<div class="judges">${v.p.votes.map((x) => voteColumn(x, v, excerptIndex)).join('')}</div>
-</div>
-</div>
-<div class="panel publish">
-<h2>What C will publish</h2>
-<p>${verdictChip(after.verdict?.verdict)} <span class="muted">${esc(chosen)} · evidence ${evNumbers || 'none'}</span></p>
-${after.verdict?.summary_fr ? `<p lang="fr">${esc(after.verdict.summary_fr)}</p>` : ''}
-${after.verdict?.summary_en ? `<p class="muted" lang="en">${esc(after.verdict.summary_en)}</p>` : ''}
-${after.verdict?.open_question_fr || after.verdict?.open_question_en ? `<p>What is missing: <span lang="fr">${esc(after.verdict.open_question_fr ?? '')}</span></p><p class="muted" lang="en">${esc(after.verdict.open_question_en ?? '')}</p>` : ''}
-${after.verdict ? rulesLine(after.verdict, d.standard) : ''}
-${check}
-</div>
-${unlinked}
-${actionsBar([
-    button({ key: 'C', text: 'Confirm and publish', act: 'confirm', disabled: !v.canConfirm, primary: true }),
-    ...v.p.votes.map((x) => button({ key: String(x.n), text: `Adopt vote ${x.n}`, act: 'adopt', vote: x.n, disabled: !x.valid || v.adopted === x.n })),
-    button({ key: 'E', text: 'Edit summary', open: 'edit-panel' }),
-    button({ key: 'B', text: 'Send back…', open: 'send-back-panel' }),
-    button({ key: 'K', text: 'Wrong kind…', open: 'wrong-kind-panel' }),
-    ...(v.officials?.length ? [button({ key: 'T', text: `Tick “${v.officials[0].publisher}” as official`, act: 'tick_publisher' })] : []),
-    button({ key: 'X', text: 'Reject item…', open: 'reject-claim-panel', disabled: v.published > 0, title: v.published > 0 ? 'Published items can only be withdrawn' : null }),
-    button({ key: 'S', text: 'Skip', act: 'skip' }),
-    button({ key: 'Z', text: 'Undo', undo: true, spacer: true }),
-    button({ key: 'Q', text: 'Candidates', href: '/candidates' }),
-    button({ key: '?', text: 'Shortcuts', open: 'help-panel' }),
+</section>`;
+
+  const roundText = v.round ?? (v.p.closed ? `none (closed round ${v.p.closed.round} not recorded)` : 'none closed');
+  const details = `<details class="card details"><summary>Item #${esc(v.claimId)} · ${enteredWords(v)} · jury round ${esc(roundText)}</summary>
+${detailsGrid([
+    ['Item', `#${esc(v.claimId)}`], ['Entered', enteredWords(v)], ['Jury round', esc(roundText)],
+    ['Evidence pack', `<span class="mono">${esc(v.p.packSha256.slice(0, 4))}…${esc(v.p.packSha256.slice(-4))}</span>`],
+    ['Cut by', `${esc(pack.made_by?.model ?? '?')} (${esc(label('channel', pack.made_by?.channel))})`],
+    ['Pack prompt', `<span class="mono">${esc(pack.header?.prompt_version ?? 'none')}</span>`], ['Status', statusWords(v)],
   ])}
+${unlinked}
+</details>`;
+
+  const confirmBlockedBy = v.canConfirm ? null : stops.length ? 'stops' : js.pick ? 'pick' : null;
+  const body = `<div class="v2">
+${v.recheck ? `<p class="warn"><b>${esc(v.recheck)}.</b> Only the newest votes (round ${esc(v.round)}) are shown; your earlier decision was on round ${esc(v.verdictRound ?? 'unknown')}.</p>` : ''}
+${stopsBanner(stops, v.bilingual, false)}
+${js.pick ? pickBanner(v, js) : ''}
+${v.changed.length ? `<p class="ok-line">Unconfirmed changes since the last ledger entry: ${v.changed.map(esc).join(', ')}</p>` : ''}
+${d.onlySkipped ? `<p class="muted">The ${d.counts.verdicts} items left were all skipped.</p>` : ''}
+${promiseCard(d, c, v, {
+    fix: fixSendBack(3, 'The item itself'),
+    passage: v.entered === 'auto' ? `<details id="passage"><summary>Source passage (${kbd('P')}) · auto-accepted item: this is the first time a person sees it</summary>${d.originUnits ? sourcePassage(d.originUnits, c.quote_original, passageUnit(d.originUnits, c.quote_original), d.origin?.lang) : ''}</details>` : '',
+  })}
+${decision}
+<div class="pair${n <= 2 ? ' even' : ''}">${juryCard(d, v, js, excerptIndex)}${evidence}</div>
+${details}
+</div>
+${verdictBar({
+    confirm: button({
+      key: 'C', text: 'Confirm and publish', act: 'confirm', disabled: !v.canConfirm, primary: true, describedby: confirmBlockedBy,
+      toast: `Item #${v.claimId} · ${label('verdict', after.verdict?.verdict)} · ${d.subject?.name ?? `person #${c.subject_id}`}`,
+    }),
+    adopt: v.p.votes.map((x) => button({ key: String(x.n), act: 'adopt', vote: x.n, disabled: !x.valid || v.adopted === x.n, aria: `Adopt vote ${x.n}` })),
+    edit: button({ key: 'E', text: 'Edit summary', open: 'edit-panel' }),
+    more: [
+      button({ key: 'B', text: 'Send back…', open: 'send-back-panel' }),
+      button({ key: 'K', text: 'Wrong kind…', open: 'wrong-kind-panel' }),
+      rejectButton(v),
+      ...(v.officials?.length ? [button({ key: 'T', text: `Tick “${v.officials[0].publisher}” as official`, act: 'tick_publisher' })] : []),
+    ],
+  })}
 <p hidden>${button({ key: 'U', text: 'Considered, not used', open: 'toggle:unused' })}${v.entered === 'auto' ? button({ key: 'P', text: 'Source passage', open: 'toggle:passage' }) : ''}</p>
 <form class="panel reasons kinds dialog" id="wrong-kind-panel" data-action="wrong_kind" role="dialog" aria-label="Wrong kind" hidden>
 <h2>Send item #${v.claimId} back: which source has the wrong kind?</h2>
@@ -534,61 +728,59 @@ ${reasonsPanel({
     extra: `<p class="muted">The item's quote, verdict, evidence and votes are saved in the desk log; ${kbd('Z')} puts it back.</p>`,
   })}
 ${verdictEditForm({ ...v, standard: d.standard })}`;
-  return page({ ...d, title: `Item #${v.claimId}`, queue: 'verdict', item: v.id, round: v.round, body });
+  return page({ ...d, title: `Item #${v.claimId}`, queue: 'verdict', item: v.id, round: v.round, shown: v.shown ?? null, votes: n, body });
 }
 
-/** A vague or hedged item (decision 0012 A5): no pack, no jury; the founder writes the summary and confirms "Unverifiable". */
+/** A vague or hedged item (decision 0012 A5, spec §2.5): no pack, no jury; the founder writes the reason and confirms "Unverifiable". */
 function renderDirectPage(d, unlinked) {
   const v = d.view;
   const c = v.ws.claim;
   const after = v.after.state;
-  const entered = v.entered === 'auto' ? 'auto-accepted' : v.entered === 'candidate' ? 'accepted from the candidate queue' : 'entered outside the desk';
-  const status = v.published === 0 ? 'first publication' : v.unconfirmed ? '<b>unconfirmed changes</b>' : 'published';
-  const check = v.stops.length
-    ? `<div class="ok-line"><p><b>Cannot confirm yet:</b></p><ul>${v.stops.map((s) => `<li>${esc(blockerText(s))}</li>`).join('')}</ul></div>`
-    : '<p class="ok-line">Publication check: all checks pass (origin, summary, both languages).</p>';
   const cur = v.ws.verdict ?? {};
-  const area = (name, labelText, lang) => `<div><label class="label" for="v-${name}">${esc(labelText)}</label><textarea id="v-${name}" name="${name}" rows="3" lang="${lang}">${esc(cur[name] ?? '')}</textarea></div>`;
-  const body = `<div class="screen-title"><h1>Verdict ${d.position.n} / ${d.position.of}</h1>
-<span class="muted">Item #${v.claimId} · ${entered} · ${esc(label('verifiability', c.verifiability))}: no evidence pack, no jury · ${status}</span></div>
+  const vague = label('verifiability', c.verifiability);
+  const area = (name, labelText, lang) => `<div><label class="label" for="v-${name}">${esc(labelText)}</label><textarea id="v-${name}" name="${name}" rows="4" lang="${lang}">${esc(cur[name] ?? '')}</textarea></div>`;
+  const reason = after.verdict?.summary_fr || after.verdict?.summary_en
+    ? plCopies(after.verdict.summary_fr, after.verdict.summary_en, 'reason')
+    : `<p class="muted">No reason written yet. Press ${kbd('E')} to write it in French and English.</p>`;
+  const body = `<div class="v2">
+${stopsBanner(v.stops, v.bilingual, true)}
 ${d.onlySkipped ? `<p class="muted">The ${d.counts.verdicts} items left were all skipped.</p>` : ''}
-<div class="warn" role="note"><b>Confirm = publish.</b> Once written to the ledger it cannot be changed or deleted, only withdrawn, and the withdrawal is public too. After ${kbd('C')} you have 5 seconds: ${kbd('Z')} cancels and nothing is written.</div>
-<div class="panel">
-<p class="muted">${esc(d.subject?.name ?? `person #${c.subject_id}`)}${c.speaker_role_en ? ` · <span lang="en">${esc(c.speaker_role_en)}</span>` : ''} · <span class="doc-title" lang="${esc(d.origin?.lang)}">${esc(d.origin?.title ?? '')}</span>, ${esc(c.said_on)}, ${esc(c.source_locator)}</p>
-${quoteBlock(c.quote_original, c.lang)}
-${translations(c.lang, c.quote_fr, c.quote_en)}
-${meta([
-    ['Type · topic', `${esc(label('type', c.type))} · ${esc(label('domain', c.domain))}`],
-    ['Verifiability · deadline', `${esc(label('verifiability', c.verifiability))} · ${c.deadline ? `${esc(c.deadline)}, ${esc(label('deadline_basis', c.deadline_basis))}` : 'no deadline'}`],
-  ])}
-<details id="passage"${v.entered === 'auto' ? ' open' : ''}><summary>Source passage (${kbd('P')})</summary>${d.originUnits ? sourcePassage(d.originUnits, c.quote_original, passageUnit(d.originUnits, c.quote_original), d.origin?.lang) : ''}</details>
+${promiseCard(d, c, v, {
+    criteria: false,
+    fix: fixSendBack(2, 'The item itself'),
+    passage: `<details id="passage"${v.entered === 'auto' ? ' open' : ''}><summary>Source passage (${kbd('P')})</summary>${d.originUnits ? sourcePassage(d.originUnits, c.quote_original, passageUnit(d.originUnits, c.quote_original), d.origin?.lang) : ''}</details>`,
+  })}
+<section class="card decision" aria-labelledby="decision-title">
+<h1 id="decision-title">What C will publish</h1>
+<div class="split split-5-7">
+<div>${statusLine(v)}<p>${verdictChip('unverifiable', true)}</p><p class="muted">a ${esc(vague.toLowerCase())} item can only be “Unverifiable”; the reason is yours</p></div>
+<div><h2>Why this cannot be checked</h2>${reason}
+<p class="muted foot">No evidence pack, no jury · ${PUBLISH_NOTE}</p>
+${after.verdict ? rulesDetails(after.verdict, rulesLine(after.verdict, d.standard).replace(/ Correct them with .*?\.<\/p>$/, '</p>')) : ''}</div>
 </div>
-<div class="panel publish">
-<h2>What C will publish</h2>
-<p>${verdictChip('unverifiable')} <span class="muted">a ${esc(label('verifiability', c.verifiability).toLowerCase())} item can only be “Unverifiable”; the summary is yours (decided by human)</span></p>
-${after.verdict?.summary_fr ? `<p lang="fr">${esc(after.verdict.summary_fr)}</p>` : ''}
-${after.verdict?.summary_en ? `<p class="muted" lang="en">${esc(after.verdict.summary_en)}</p>` : ''}
-${after.verdict ? rulesLine(after.verdict, d.standard).replace(/ Correct them with .*?\.<\/p>$/, '</p>') : ''}
-${check}
-</div>
+</section>
+<details class="card details"><summary>Item #${esc(v.claimId)} · ${enteredWords(v)} · ${esc(vague)}</summary>
+${detailsGrid([['Item', `#${esc(v.claimId)}`], ['Entered', enteredWords(v)], ['Verifiability', esc(vague)], ['Status', statusWords(v)]])}
 ${unlinked}
-${actionsBar([
-    button({ key: 'C', text: 'Confirm and publish', act: 'confirm', disabled: !v.canConfirm, primary: true }),
-    button({ key: 'E', text: 'Write summary', open: 'edit-panel' }),
-    button({ key: 'B', text: 'Send back…', open: 'send-back-panel' }),
-    button({ key: 'X', text: 'Reject item…', open: 'reject-claim-panel', disabled: v.published > 0, title: v.published > 0 ? 'Published items can only be withdrawn' : null }),
-    button({ key: 'S', text: 'Skip', act: 'skip' }),
-    button({ key: 'Z', text: 'Undo', undo: true, spacer: true }),
-    button({ key: 'Q', text: 'Candidates', href: '/candidates' }),
-    button({ key: '?', text: 'Shortcuts', open: 'help-panel' }),
-  ])}
+</details>
+</div>
+${verdictBar({
+    confirm: button({
+      key: 'C', text: 'Confirm and publish', act: 'confirm', disabled: !v.canConfirm, primary: true, describedby: !v.canConfirm && v.stops.length ? 'stops' : null,
+      toast: `Item #${v.claimId} · ${label('verdict', 'unverifiable')} · ${d.subject?.name ?? `person #${c.subject_id}`}`,
+    }),
+    edit: button({ key: 'E', text: 'Write reason', open: 'edit-panel' }),
+    more: [button({ key: 'B', text: 'Send back…', open: 'send-back-panel' }), rejectButton(v)],
+  })}
 <p hidden>${button({ key: 'P', text: 'Source passage', open: 'toggle:passage' })}</p>
-<form class="panel edit dialog" id="edit-panel" data-action="edit" role="dialog" aria-label="Write summary" hidden>
-<h2>Summary of item #${v.claimId} (verdict: Unverifiable)</h2>
-${area('summary_fr', 'Summary FR: why this cannot be checked', 'fr')}
-${area('summary_en', 'Summary EN: why this cannot be checked', 'en')}
+<form class="panel edit dialog" id="edit-panel" data-action="edit" role="dialog" aria-label="Write the reason" hidden>
+${dialogHead(`Why this cannot be checked · item #${esc(v.claimId)}`)}
+<div class="grid-2">
+${area('summary_fr', 'Why this cannot be checked (FR)', 'fr')}
+${area('summary_en', 'Why this cannot be checked (EN)', 'en')}
+</div>
 <p class="form-error" role="alert" hidden></p>
-<p class="muted">${kbd('Ctrl+Enter')} save to the workspace · ${kbd('Esc')} discard.</p>
+${dialogFoot('Ctrl+Enter save · Esc discard. The verdict is “Unverifiable”.')}
 </form>
 ${reasonsPanel({
     id: 'send-back-panel', action: 'send_back', title: `Send item #${v.claimId} back to:`,
@@ -600,7 +792,7 @@ ${reasonsPanel({
     reasons: ['Not a promise or prediction', 'Extraction error (quote cut wrongly, wrong page, wrongly split or merged)', 'Duplicate of another item (give the id)', 'Other (one sentence required)'],
     noteLabel: 'One more sentence (the id for reason 3; required for reason 4)',
   })}`;
-  return page({ ...d, title: `Item #${v.claimId}`, queue: 'verdict', item: v.id, body });
+  return page({ ...d, title: `Item #${v.claimId}`, queue: 'verdict', item: v.id, shown: v.shown ?? null, body });
 }
 
 function passageUnit(units, quote) {

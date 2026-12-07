@@ -56,6 +56,41 @@
 
 （例子是一条法语原话、证据来源也是法语的情况。）
 
+## Evidence excerpts after the jury (decision D16, 2026-12-07)
+
+Evidence excerpts are translated in a run of their own, after the jury round is closed, and only the excerpts a
+vote cites. The pack itself is never edited: its sha256 ties the votes to it.
+
+1. The coordinator runs `node src/pack.js translate-input <name>.pack.json`. This writes
+   `<name>.translate-input.json`, which lists, for each cited excerpt still untranslated:
+   - `n`, `source_id`, `lang`, `text`, `text_sha256`;
+   - `targets`: `fr`, `en`, or both, never the source's own language.
+2. **A fresh run** (Sonnet, subscription, decision 0018) gets only that file and this section. It returns one JSON
+   file in the shape given in the input's `answer` field:
+   - `kind: "kanverify-translations"` and `pack_sha256`, copied unchanged;
+   - one item per excerpt, with `n`, `source_id` and `text_sha256` copied unchanged, and one `excerpt_<target>`
+     field per target;
+   - `made_by: { model, channel: "subscription" }`.
+3. The rules from "怎么做" above apply.
+   - Translate faithfully: add nothing, drop nothing, no smoothing.
+   - Figures, dates, signs and footnote markers stay as they are.
+   - Proper names follow rule 4: the official name if there is one, otherwise the original.
+   - Never translate into the source's own language.
+4. The coordinator checks the answer in with `node src/pack.js translations <name>.pack.json <returned file>`. The
+   program refuses:
+   - a wrong `pack_sha256`, `kind` or `source_id`;
+   - a `text_sha256` that does not match the excerpt;
+   - empty text;
+   - a translation into the source's own language;
+   - an unknown field;
+   - the same excerpt twice.
+
+   A refused file writes nothing. Do not fix a refused file by hand: run the translator again.
+
+   For each language it stores, the program records which model made it (`made_by_fr`, `made_by_en`). A later run
+   only adds the languages still missing.
+5. At the desk the founder sees each translation under its excerpt before pressing C.
+
 ## 不能做
 
 - 不翻译出原文没有的意思。
