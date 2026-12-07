@@ -3,8 +3,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { ask, unavailable } from '../src/ai/index.js';
 import { createClaudeAdapter } from '../src/ai/claude-cli.js';
@@ -12,7 +14,8 @@ import { childEnv, createCodexAdapter, parseCodexStderr } from '../src/ai/codex-
 import { storeEvidenceBytes } from '../src/archive.js';
 import { checkVerbatim, loadPrompt } from '../src/extract.js';
 import {
-  JUDGE_SCHEMA, closeRound, judgeInputHeader, judgeInputText, loadJury, packJudgeRequest, principlesText, runPackVotes, tallyPack, voteFileName,
+  JUDGE_SCHEMA, closeRound, judgeInputHeader, judgeInputText, loadJury, packJudgeRequest, principlesText, readRounds, runPackVotes, takeManualVote, tallyPack,
+  voteFileName,
 } from '../src/jury.js';
 import {
   MAX_PACK_TOKENS, boundaryProblems, judgeTextRefusals, checkCandidatesFile, checkPack, checkVote, locateSpan, packPromptVersion, sha256Of, sourceUnits, startPack, unitsListing,
@@ -714,8 +717,8 @@ test('review 9 F6: a Claude command-line vote file must still show the run facts
 test('jury settings: the file in the repository loads, and a typo is an error, not a default', () => {
   const real = loadJury();
   assert.deepEqual(real.map((m) => m.provider), ['openai', 'anthropic', 'gemini', 'mistral']);
-  assert.ok(real.every((m) => ['subscription', 'api', 'off'].includes(m.channel)));
-  assert.throws(() => loadJury(jury({ anthropic: { channel: 'API', model: 'x' } })), /anthropic: channel must be one of subscription, api, off/);
+  assert.ok(real.every((m) => ['subscription', 'api', 'manual', 'off'].includes(m.channel)));
+  assert.throws(() => loadJury(jury({ anthropic: { channel: 'API', model: 'x' } })), /anthropic: channel must be one of subscription, api, manual, off/);
   assert.throws(() => loadJury(jury({ anthropic: { channel: 'api', model: ' ' } })), /a model is needed on channel api/);
   assert.throws(() => loadJury(jury({ google: { channel: 'api', model: 'x' } })), /unknown member google/);
   assert.throws(() => loadJury(jury({ openai: { channel: 'api', model: 'x', via: 'codex-cli' } })), /unknown field via/);
@@ -1066,4 +1069,188 @@ test('D22/D23: a pack over a source transcribed by pdftotext passes; a flagged p
     units: [{ unit: 1, text: REPORT_PAGES[0] }],
   }, { textDir: s.textDir, now });
   assert.deepEqual(checkPack(s.db, s.pack, s.opts).problems, []);
+});
+
+// ---------------------------------------------------------------- decision 0026: Mistral votes by hand through Le Chat
+
+const MANUAL_JURY = jury({ mistral: { channel: 'manual', model: 'le-chat' } });
+/** A pack with its judge input made on `made`, as `node src/jury.js judge-input` or `vote` leaves it. */
+function manualSetup(t, made = '2026-11-22') {
+  const s = setup(t);
+  const { packPath, answer } = packFile(s);
+  const packSha256 = sha256Of(readFileSync(packPath));
+  writeFileSync(join(s.packDir, 'c1.judge-input.md'), judgeInputText(s.pack, packSha256, made));
+  return { s, packPath, packSha256, answer };
+}
+const takeFor = (m, text, over = {}) => takeManualVote(m.s.db, m.packPath, text, {
+  member: 'mistral', model: 'Mistral Medium 3.2', checkOptions: m.s.opts, now: () => new Date('2026-12-07T10:00:00Z'), ...over,
+});
+/** Le Chat's habit: a sentence, then the JSON in a fence, then another sentence. */
+const chatReply = (answer) => `Here is my verdict.\n\n\`\`\`json\n${JSON.stringify(JSON.parse(answer), null, 2)}\n\`\`\`\n\nLet me know if you need more.`;
+const manualFile = (m) => voteFileName(m.packPath, 'mistral', 'manual');
+
+test('0026 (a): a hand-entered reply quoting words that are not in an excerpt is refused, and nothing is written', (t) => {
+  const m = manualSetup(t);
+  const outside = JSON.stringify({ ...JSON.parse(m.answer), evidence: [{ source_id: m.s.ids.law, excerpt: 'Article 2. Fin.', locator: '§3', pdf_page: null }] });
+  assert.throws(() => takeFor(m, chatReply(outside)), /not found verbatim/);
+  assert.throws(() => takeFor(m, 'I cannot give a verdict.'), /no JSON answer/);
+  const missing = JSON.parse(m.answer);
+  delete missing.summary_en;
+  assert.throws(() => takeFor(m, JSON.stringify(missing)), /summary_en is missing/);
+  assert.throws(() => takeFor(m, JSON.stringify({ ...JSON.parse(m.answer), confidence: 0.9 })), /unknown field confidence/);
+  assert.deepEqual(readdirSync(m.s.packDir).filter((f) => f.includes('.vote-')), []);
+});
+
+test('0026 (b): a valid hand-entered reply writes <stem>.vote-mistral-manual.json in the shape of every vote, raw reply kept', (t) => {
+  const m = manualSetup(t);
+  const reply = chatReply(m.answer);
+  const r = takeFor(m, reply);
+  assert.equal(r.file, manualFile(m));
+  assert.ok(r.file.endsWith('c1.vote-mistral-manual.json'));
+  const vote = JSON.parse(readFileSync(r.file, 'utf8'));
+  assert.deepEqual(
+    [vote.kind, vote.format, vote.claim, vote.pack_file, vote.pack_sha256, vote.provider, vote.channel, vote.via, vote.model, vote.model_requested],
+    ['kanverify-vote', 1, 'C1', 'c1.pack.json', m.packSha256, 'mistral', 'manual', 'manual', 'Mistral Medium 3.2', 'Mistral Medium 3.2'],
+  );
+  assert.deepEqual([vote.promptVersion, vote.system_sha256, vote.judge_input_made, vote.created_at, vote.usage], [JUDGE_VERSION, SYSTEM_SHA256, '2026-11-22', '2026-12-07T10:00:00.000Z', null]);
+  assert.deepEqual(vote.made_by, { role: 'judge', tool: 'manual', entered_by: 'founder', model_stated: 'Mistral Medium 3.2' });
+  assert.equal(vote.raw.reply_text, reply);
+  assert.equal(vote.verdict, 'partly_came_true');
+  assert.deepEqual(vote.evidence, [{ source_id: m.s.ids.law, excerpt: 'Trente minutes d’activité physique quotidienne', locator: '§2', pdf_page: null }]);
+  // Review F1: two answers in one reply (a draft, then a correction) are refused, fenced or not; nothing is written.
+  rmSync(r.file);
+  const draft = JSON.stringify({ ...JSON.parse(m.answer), verdict: 'came_true' });
+  const fence = (json) => `\`\`\`json\n${json}\n\`\`\``;
+  for (const two of [
+    `Draft:\n${fence(draft)}\nWait... Corrected:\n${fence(m.answer)}`,
+    `Draft: ${draft}\nCorrected: ${m.answer}`,
+    `${fence(m.answer)}\nAlso: ${draft}`,
+  ]) assert.throws(() => takeFor(m, two), /the reply holds more than one answer; ask Le Chat again for one JSON only/);
+  assert.equal(existsSync(manualFile(m)), false);
+  // Braces in the text around a single answer are not a second answer.
+  assert.equal(takeFor(m, `Note {see below}:\n${m.answer}`).vote.verdict, 'partly_came_true');
+  rmSync(manualFile(m));
+  // Plain JSON with no fence is taken too.
+  assert.equal(takeFor(m, m.answer).vote.verdict, 'partly_came_true');
+});
+
+test('0026 (c): take refuses a stale or missing judge input, a missing model, and an existing vote of that member', (t) => {
+  const m = manualSetup(t);
+  assert.throws(() => takeFor(m, m.answer, { model: '  ' }), /--model/);
+  assert.throws(() => takeFor(m, m.answer, { model: undefined }), /--model/);
+  assert.throws(() => takeFor(m, m.answer, { member: 'openai' }), /openai has no manual channel/);
+  // A judge input made for another version of the pack.
+  writeFileSync(join(m.s.packDir, 'c1.judge-input.md'), judgeInputText(m.s.pack, 'a'.repeat(64), '2026-11-22'));
+  assert.throws(() => takeFor(m, m.answer), /judge input c1\.judge-input\.md was made for another pack/);
+  rmSync(join(m.s.packDir, 'c1.judge-input.md'));
+  assert.throws(() => takeFor(m, m.answer), /judge input c1\.judge-input\.md is missing/);
+  assert.deepEqual(readdirSync(m.s.packDir).filter((f) => f.includes('.vote-')), []);
+  // An existing vote of the member, on any channel, is never overwritten silently.
+  writeFileSync(join(m.s.packDir, 'c1.judge-input.md'), judgeInputText(m.s.pack, m.packSha256, '2026-11-22'));
+  const first = takeFor(m, m.answer);
+  const text = readFileSync(first.file, 'utf8');
+  const other = JSON.stringify({ ...JSON.parse(m.answer), verdict: 'came_true' });
+  assert.throws(() => takeFor(m, other), /c1\.vote-mistral-manual\.json already exists/);
+  assert.equal(readFileSync(first.file, 'utf8'), text);
+  writeFileSync(voteFileName(m.packPath, 'mistral', 'api'), '{}');
+  assert.throws(() => takeFor(m, other), /c1\.vote-mistral-api\.json/);
+  rmSync(voteFileName(m.packPath, 'mistral', 'api'));
+  // Review F2: a reply saved before the judge input was last made answered an earlier judge input; times, not days.
+  const inputAt = statSync(join(m.s.packDir, 'c1.judge-input.md')).mtimeMs;
+  assert.throws(() => takeFor(m, other, { replace: true, replySavedAt: inputAt - 1 }), /the judge input was made again after the reply was saved/);
+  assert.equal(readFileSync(first.file, 'utf8'), text);
+  // --replace moves the earlier vote aside, as a re-vote does; only once the new reply has passed.
+  assert.throws(() => takeFor(m, 'not json', { replace: true }), /no JSON answer/);
+  assert.equal(readFileSync(first.file, 'utf8'), text, 'a refused reply moves nothing aside');
+  const again = takeFor(m, m.answer, { replace: true });
+  assert.match(again.superseded, /^c1\.superseded-\d{8}T\d{6}-\d+\.vote-mistral-manual\.json$/);
+});
+
+test('0026 (c, CLI): take without --model is refused before anything is opened', (t) => {
+  const m = manualSetup(t);
+  const reply = join(m.s.dir, 'reply.txt');
+  writeFileSync(reply, m.answer);
+  const cli = fileURLToPath(new URL('../src/jury.js', import.meta.url));
+  const r = spawnSync(process.execPath, [cli, 'take', m.packPath, reply, '--member', 'mistral'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Usage: node src\/jury\.js take <name>\.pack\.json <reply file> --member mistral --model "<model name you saw>"/);
+  assert.equal(existsSync(manualFile(m)), false);
+});
+
+test('0026 (d): runPackVotes never calls a manual member, and says how to vote by hand', async (t) => {
+  const m = manualSetup(t);
+  const codexRun = fakeRun(m.answer);
+  const never = (name, keyVar) => ({ name, keyVar, documentTypes: [], async call() { throw new Error(`${name} must not be called`); } });
+  const outcomes = await runPackVotes(m.s.db, m.packPath, {
+    jury: jury({ anthropic: { channel: 'off', model: null }, mistral: { channel: 'manual', model: 'le-chat' } }), today: '2026-11-22', checkOptions: m.s.opts,
+    askOptions: { adapters: { codex: createCodexAdapter({ run: codexRun }), mistral: never('mistral', 'MISTRAL_API_KEY'), vibe: never('vibe', null) }, env: { MISTRAL_API_KEY: 'k' } },
+  });
+  const mistral = outcomes.find((o) => o.provider === 'mistral');
+  assert.equal(mistral.channel, 'manual');
+  assert.match(mistral.byHand, /^mistral votes by hand: paste c1\.judge-input\.md into Le Chat \(web search off\), save the whole reply to a file, then run: node src\/jury\.js take .*c1\.pack\.json <reply file> --member mistral --model "<model name Le Chat shows>"$/);
+  assert.equal(mistral.file, undefined);
+  assert.equal(existsSync(manualFile(m)), false);
+  assert.equal(codexRun.calls.length, 1);
+  // Once taken, a valid hand vote is not asked for again.
+  takeFor(m, m.answer);
+  const again = await runPackVotes(m.s.db, m.packPath, {
+    jury: jury({ anthropic: { channel: 'off', model: null }, mistral: { channel: 'manual', model: 'le-chat' } }), today: '2026-11-22', checkOptions: m.s.opts,
+    askOptions: { adapters: { codex: createCodexAdapter({ run: codexRun }) }, env: {} },
+  });
+  assert.match(again.find((o) => o.provider === 'mistral').skipped, /already has a valid vote/);
+});
+
+test('0026 (e): tally and closeRound count a hand vote beside Codex and Claude, also on a round already closed with two votes', (t) => {
+  const m = manualSetup(t);
+  const base = voteFor(m.s, m.packSha256, { created_at: new Date().toISOString() });
+  writeFileSync(voteFileName(m.packPath, 'anthropic', 'subscription'), JSON.stringify(base));
+  writeFileSync(voteFileName(m.packPath, 'openai', 'subscription'), JSON.stringify({ ...base, provider: 'openai', via: 'codex-cli', model: 'gpt-6.2-sol', ...CODEX_VOTE_FACTS }));
+  // Batch 1: closed with two votes under the two-member jury.
+  const first = closeRound(m.packPath, { jury: TEST_JURY });
+  assert.equal(first.closed.round, 1);
+  // With Mistral on by hand, the round waits for its vote.
+  assert.match(closeRound(m.packPath, { jury: MANUAL_JURY }).problem, /no vote on this pack yet from mistral \(manual\)/);
+  takeFor(m, m.answer);
+  const result = tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: MANUAL_JURY });
+  assert.deepEqual(result.votes.map((v) => [v.file, v.valid]), [
+    ['c1.vote-anthropic-subscription.json', true], ['c1.vote-mistral-manual.json', true], ['c1.vote-openai-subscription.json', true],
+  ]);
+  assert.deepEqual(result.members.map((m2) => [m2.provider, m2.channel, m2.verdict]), [
+    ['openai', 'subscription', 'partly_came_true'], ['anthropic', 'subscription', 'partly_came_true'], ['mistral', 'manual', 'partly_came_true'],
+  ]);
+  assert.equal(result.agreement, 'agree');
+  // A new round is appended; round 1 stays as it was.
+  const second = closeRound(m.packPath, { jury: MANUAL_JURY });
+  assert.equal(second.problem, undefined);
+  assert.equal(second.closed.round, 2);
+  assert.deepEqual(second.closed.jury.map((j) => [j.provider, j.channel, j.model]), [
+    ['openai', 'subscription', 'gpt-6.2-sol'], ['anthropic', 'subscription', 'claude-opus-5-5'], ['mistral', 'manual', 'Mistral Medium 3.2'],
+  ]);
+  const rounds = readRounds(m.packPath);
+  assert.deepEqual(rounds.map((r) => [r.round, r.votes.length]), [[1, 2], [2, 3]]);
+  assert.equal(closeRound(m.packPath, { jury: MANUAL_JURY }).already, true);
+  // A hand vote whose answer was edited after it was taken no longer matches its kept reply: it does not count.
+  const edited = { ...JSON.parse(readFileSync(manualFile(m), 'utf8')), verdict: 'came_true' };
+  writeFileSync(manualFile(m), JSON.stringify(edited));
+  const after = tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: MANUAL_JURY });
+  assert.match(after.votes.find((v) => v.file === 'c1.vote-mistral-manual.json').problems.join(), /the answer is not the one in the kept reply/);
+  // Review F3: the model the vote names must be the one the founder stated.
+  writeFileSync(manualFile(m), JSON.stringify({ ...edited, verdict: 'partly_came_true', model: 'mistral-large' }));
+  assert.match(tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: MANUAL_JURY }).votes.find((v) => v.file === 'c1.vote-mistral-manual.json').problems.join(),
+    /a manual vote: model is not the model the founder stated/);
+  // A kept reply with two answers does not count either (the same reading as take).
+  const kept = JSON.parse(readFileSync(manualFile(m), 'utf8'));
+  writeFileSync(manualFile(m), JSON.stringify({ ...kept, model: kept.model_requested, raw: { reply_text: `${kept.raw.reply_text}\n{"verdict":"came_true"}` } }));
+  assert.match(tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: MANUAL_JURY }).votes.find((v) => v.file === 'c1.vote-mistral-manual.json').problems.join(),
+    /more than one answer/);
+  // Without a stated model the hand vote is no jury vote.
+  writeFileSync(manualFile(m), JSON.stringify({ ...edited, verdict: 'partly_came_true', made_by: { role: 'judge', tool: 'manual', entered_by: 'founder', model_stated: '' } }));
+  assert.match(tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: MANUAL_JURY }).votes.find((v) => v.file === 'c1.vote-mistral-manual.json').problems.join(),
+    /a manual vote must name the model the founder saw/);
+});
+
+test('0026 (f): the repository settings put Mistral on the manual channel', () => {
+  const mistral = loadJury().find((m) => m.provider === 'mistral');
+  assert.deepEqual([mistral.channel, mistral.model, mistral.route], ['manual', 'le-chat', { ask: null, via: 'manual' }]);
+  assert.throws(() => loadJury(jury({ openai: { channel: 'manual', model: 'x' } })), /openai: no manual adapter yet/);
 });

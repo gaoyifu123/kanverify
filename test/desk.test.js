@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { evidencePath, storeEvidenceBytes } from '../src/archive.js';
 import { autoImport, candidateKey, claimQuoteSha, createDesk, hasFigures, readActions, startDeskServer } from '../src/desk.js';
 import { blockerText, renderCandidatePage } from '../src/desk-view.js';
-import { closeRound as closeRoundWith, judgeInputText, readRounds, roundsFileName, voteContext } from '../src/jury.js';
+import { closeRound as closeRoundWith, judgeInputText, readRounds, roundsFileName, takeManualVote, voteContext } from '../src/jury.js';
 import { publicationBlockers, withdraw } from '../src/ledger.js';
 import { packPromptVersion, sha256Of } from '../src/pack.js';
 import * as packModule from '../src/pack.js';
@@ -1896,4 +1896,24 @@ test('desk v2 review 4, 5: the keys list names the real adopt keys; the "More" m
   const client = readFileSync(new URL('../src/desk-assets/desk-client.js', import.meta.url), 'utf8');
   assert.match(client, /if \(ev\.key === 'Escape' && \$\('details\.more\[open\]'\)\) \{ ev\.preventDefault\(\); closeMenus\(\); return; \}/);
   assert.match(client, /addEventListener\('click', \(ev\) => closeMenus\(ev\.target instanceof Element \? ev\.target\.closest\('details\.more'\) : null\)\);/);
+});
+
+test('0026: a hand vote taken after a round closed with two votes reaches the desk as a new round, labelled as entered by hand', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s);
+  let [item] = s.desk.verdictQueue().items;
+  assert.match(s.desk.verdictPage(item.id), /Round 1 · 2 active, 2 reserved/);
+  const reply = `Voici mon verdict :\n\`\`\`json\n${JSON.stringify({
+    verdict: 'came_true', rules_applied: ['EA-1', 'EV-1'], evidence: [{ source_id: s.law, excerpt: 'X est en vigueur depuis 2025.', locator: '§2', pdf_page: null }],
+    reasoning: 'r', open_question_fr: null, open_question_en: null, summary_fr: 'X est en vigueur (Mistral).', summary_en: 'X is in force (Mistral).',
+  })}\n\`\`\``;
+  takeManualVote(s.db, packPathOf(s), reply, { member: 'mistral', model: 'Mistral Medium 3.2', checkOptions: { evidenceDir: s.evidenceDir, textDir: s.opts.textDir } });
+  const withMistral = { ...TEST_JURY, members: { ...TEST_JURY.members, mistral: { channel: 'manual', model: 'le-chat' } } };
+  assert.equal(closeRound(packPathOf(s), { jury: withMistral }).closed.round, 2);
+  [item] = s.desk.verdictQueue().items;
+  const html = s.desk.verdictPage(item.id);
+  assert.deepEqual(seatsOf(html), ['OpenAI · Vote 3 Came true', 'Anthropic · Vote 1 Came true', 'Google · Reserved', 'Mistral · Vote 2 Came true']);
+  assert.match(html, /Round 2 · 3 active, 1 reserved/);
+  assert.match(html, /Mistral Medium 3\.2 · entered by hand by the founder/);
 });

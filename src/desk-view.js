@@ -33,7 +33,7 @@ export const LABELS = {
     statistic: 'Official statistics', budget: 'Budget document', parliament: 'Parliamentary record', court: 'Court decision',
     audit: 'Public audit report', official: 'Official document', media: 'News report', dataset_study: 'Study with published data',
   },
-  channel: { subscription: 'subscription', api: 'API' },
+  channel: { subscription: 'subscription', api: 'API', manual: 'entered by hand by the founder' },
 };
 const label = (group, code) => LABELS[group]?.[code] ?? code ?? '—';
 const VERDICT_ORDER = ['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true'];

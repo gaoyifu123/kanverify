@@ -55,6 +55,8 @@ const ORIGIN_KINDS = ['platform', 'statement'];
 export const PACK_KIND = 'kanverify-evidence-pack';
 export const VOTE_KIND = 'kanverify-vote';
 export const CHANNELS = Object.freeze(['subscription', 'api']);
+// A vote can also be entered by hand from a web chat (decision 0026); nothing else is made by hand, so only votes accept it.
+export const VOTE_CHANNELS = Object.freeze([...CHANNELS, 'manual']);
 // The judges' view of a pack (claim, sources, excerpts) stays near 5k tokens (decision 0010).
 export const MAX_PACK_TOKENS = 5_000;
 export const MAX_EXCERPTS = 12;
@@ -837,7 +839,7 @@ export function checkVote(vote, pack, checked, { packSha256, promptVersion, syst
   if (vote?.pack_sha256 !== packSha256) problems.push('pack_sha256 does not match the pack (the vote is about another version of it)');
   if (vote?.claim !== pack.claim?.key) problems.push(`claim ${JSON.stringify(vote?.claim ?? null)} is not the pack's claim ${pack.claim?.key}`);
   for (const f of ['provider', 'model']) if (!filled(vote?.[f])) problems.push(`${f} is empty`);
-  if (!CHANNELS.includes(vote?.channel)) problems.push(`channel must be one of ${CHANNELS.join(', ')}`);
+  if (!VOTE_CHANNELS.includes(vote?.channel)) problems.push(`channel must be one of ${VOTE_CHANNELS.join(', ')}`);
   if (vote?.promptVersion !== promptVersion) problems.push(`promptVersion ${JSON.stringify(vote?.promptVersion ?? null)} is not the current judge prompt ${promptVersion}`);
   if (systemSha256 !== undefined && vote?.system_sha256 !== systemSha256) {
     problems.push('system_sha256 does not match the current system text (principles + judge prompt) the judge input was made with');

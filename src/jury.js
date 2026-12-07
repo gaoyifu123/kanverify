@@ -44,7 +44,7 @@ import { openDatabase } from './db.js';
 import { isLegifranceSource, legifranceToUnits } from './legifrance.js';
 import { checkVerbatim, estimateCost, htmlToParagraphs, loadPrompt, pdfPageCount } from './extract.js';
 import {
-  CHANNELS, EVIDENCE_KINDS, INDEPENDENT_KINDS, OFFICIAL_KINDS, VERDICTS, VOTE_KIND, answerOf, checkPack, checkVote, estimateTokens,
+  EVIDENCE_KINDS, INDEPENDENT_KINDS, OFFICIAL_KINDS, VERDICTS, VOTE_CHANNELS, VOTE_KIND, answerOf, checkPack, checkVote, estimateTokens,
   judgeView, sha256Of, voteProblems,
 } from './pack.js';
 import { sameSessionProblem } from './rules.js';
@@ -484,14 +484,20 @@ const CLI_TIMEOUT_MS = 600_000;
  * How each member of the jury can vote: per company and channel, the ask() provider and the `via`
  * the vote records; null where no adapter exists yet. Which channel a member uses is not code but a
  * setting (JURY_CONFIG_PATH; founder, decision 0010 addendum): every judge can run on either channel.
+ * The manual channel (decision 0026) has no ask() provider: the founder pastes the judge input into the
+ * company's web chat and `take` checks the reply he saved, with the same checks as any vote.
  */
 export const JURY_ROUTES = Object.freeze({
-  openai: Object.freeze({ subscription: Object.freeze({ ask: 'codex', via: 'codex-cli' }), api: Object.freeze({ ask: 'openai', via: 'api' }) }),
-  anthropic: Object.freeze({ subscription: Object.freeze({ ask: 'claude', via: 'claude-cli' }), api: Object.freeze({ ask: 'anthropic', via: 'api' }) }),
-  gemini: Object.freeze({ subscription: null, api: Object.freeze({ ask: 'gemini', via: 'api' }) }),
-  mistral: Object.freeze({ subscription: Object.freeze({ ask: 'vibe', via: 'mistral-cli' }), api: Object.freeze({ ask: 'mistral', via: 'api' }) }),
+  openai: Object.freeze({ subscription: Object.freeze({ ask: 'codex', via: 'codex-cli' }), api: Object.freeze({ ask: 'openai', via: 'api' }), manual: null }),
+  anthropic: Object.freeze({ subscription: Object.freeze({ ask: 'claude', via: 'claude-cli' }), api: Object.freeze({ ask: 'anthropic', via: 'api' }), manual: null }),
+  gemini: Object.freeze({ subscription: null, api: Object.freeze({ ask: 'gemini', via: 'api' }), manual: null }),
+  mistral: Object.freeze({
+    subscription: Object.freeze({ ask: 'vibe', via: 'mistral-cli' }), api: Object.freeze({ ask: 'mistral', via: 'api' }), manual: Object.freeze({ ask: null, via: 'manual' }),
+  }),
 });
-const MEMBER_CHANNELS = Object.freeze(['subscription', 'api', 'off']);
+const MEMBER_CHANNELS = Object.freeze(['subscription', 'api', 'manual', 'off']);
+/** The web chat a member's hand vote is made in, for the line that tells the founder what to do. */
+const MANUAL_CHAT = Object.freeze({ mistral: 'Le Chat' });
 
 // Why a JSON file (principle 5): it is versioned with the code, so switching a member's channel is one
 // reviewed line in git, not a flag retyped at every run; JSON.parse needs nothing added.
@@ -513,7 +519,7 @@ export function loadJury(config = JURY_CONFIG_PATH) {
     if (!m) throw bad(`member ${provider} is missing (set its channel to off to leave it out)`);
     for (const k of Object.keys(m)) if (!['channel', 'model'].includes(k)) throw bad(`${provider}: unknown field ${k}`);
     if (!MEMBER_CHANNELS.includes(m.channel)) throw bad(`${provider}: channel must be one of ${MEMBER_CHANNELS.join(', ')}`);
-    if (m.channel !== 'off' && !JURY_ROUTES[provider][m.channel]) throw bad(`${provider}: no ${m.channel} adapter yet; choose ${CHANNELS.filter((ch) => JURY_ROUTES[provider][ch]).join(' or ')} or off`);
+    if (m.channel !== 'off' && !JURY_ROUTES[provider][m.channel]) throw bad(`${provider}: no ${m.channel} adapter yet; choose ${VOTE_CHANNELS.filter((ch) => JURY_ROUTES[provider][ch]).join(' or ')} or off`);
     const model = typeof m.model === 'string' && m.model.trim() ? m.model.trim() : null;
     if (m.channel !== 'off' && !model) throw bad(`${provider}: a model is needed on channel ${m.channel}`);
     return Object.freeze({ provider, channel: m.channel, model, route: m.channel === 'off' ? null : JURY_ROUTES[provider][m.channel] });
@@ -531,7 +537,7 @@ export function juryVoteProblems(vote, file, stem) {
   if (typeof provider !== 'string' || !Object.hasOwn(JURY_ROUTES, provider)) {
     return [`not a vote of a jury member: provider ${JSON.stringify(provider ?? null)} is not one of ${Object.keys(JURY_ROUTES).join(', ')}`];
   }
-  const route = CHANNELS.includes(channel) ? JURY_ROUTES[provider][channel] : null;
+  const route = VOTE_CHANNELS.includes(channel) ? JURY_ROUTES[provider][channel] : null;
   if (!route) return [`not a vote of a jury member: ${provider} has no ${JSON.stringify(channel ?? null)} channel`];
   const problems = [];
   if (via !== route.via) {
@@ -541,6 +547,7 @@ export function juryVoteProblems(vote, file, stem) {
   if (via === 'claude-cli') problems.push(...claudeRunProblems(vote));
   if (via === 'codex-cli') problems.push(...codexRunProblems(vote));
   if (via === 'mistral-cli') problems.push(...mistralRunProblems(vote));
+  if (via === 'manual') problems.push(...manualRunProblems(vote));
   return problems;
 }
 
@@ -590,6 +597,93 @@ function mistralRunProblems(vote) {
   const problems = [];
   if (made.tool !== 'mistral-cli') problems.push('a mistral-cli vote must name made_by.tool mistral-cli');
   for (const p of recordProblems('vibe', { version: made.tool_version, model: vote.model_requested, raw: vote.raw })) problems.push(`a mistral-cli vote: ${p}`);
+  return problems;
+}
+
+/**
+ * A hand-entered vote (decision 0026): no program saw the run, so what is checked is what `take` recorded:
+ * who entered it, the model the founder saw, and the reply he saved, whose answer must be the vote's.
+ */
+function manualRunProblems(vote) {
+  const made = vote.made_by ?? {};
+  const filled = (x) => typeof x === 'string' && x.trim().length > 0;
+  const problems = [];
+  if (made.tool !== 'manual') problems.push('a manual vote must name made_by.tool manual');
+  if (!filled(made.entered_by)) problems.push('a manual vote must name who entered it (made_by.entered_by)');
+  if (!filled(made.model_stated)) problems.push('a manual vote must name the model the founder saw (made_by.model_stated)');
+  else {
+    if (vote.model_requested !== made.model_stated) problems.push('a manual vote: model_requested is not the model the founder stated');
+    if (vote.model !== made.model_stated) problems.push('a manual vote: model is not the model the founder stated');
+  }
+  const kept = typeof vote.raw?.reply_text === 'string' ? replyAnswer(vote.raw.reply_text) : null;
+  if (!kept) problems.push('a manual vote must keep the reply it was taken from (raw.reply_text)');
+  else if (kept.problem) problems.push(`a manual vote: ${kept.problem}`);
+  else if (JSON.stringify(answerOf(kept.answer)) !== JSON.stringify(answerOf(vote))) problems.push('a manual vote: the answer is not the one in the kept reply');
+  return problems;
+}
+
+const MORE_THAN_ONE = 'the reply holds more than one answer; ask Le Chat again for one JSON only';
+
+/**
+ * The JSON answer in a reply copied from a web chat: { answer } when the reply holds exactly one JSON object
+ * (alone, in a ```json fence, or with text around it), { problem } when it holds more than one, null when none.
+ * A chat may give a draft and then correct it in the same reply; no rule here picks one, so two answers are
+ * refused (review F1). Finding the JSON is all this does; whether it is a valid vote is for the vote checks.
+ */
+export function replyAnswer(text) {
+  const t = String(text ?? '');
+  if ((t.match(/```/g) ?? []).length > 2) return { problem: MORE_THAN_ONE };
+  const found = [];
+  for (let i = t.indexOf('{'); i >= 0; i = t.indexOf('{', i + 1)) {
+    const end = objectEnd(t, i);
+    if (end < 0) continue;
+    let value;
+    try {
+      value = JSON.parse(t.slice(i, end + 1));
+    } catch {
+      continue;
+    }
+    found.push(value);
+    i = end;
+  }
+  if (found.length > 1) return { problem: MORE_THAN_ONE };
+  return found.length === 1 ? { answer: found[0] } : null;
+}
+
+/** Index of the "}" closing the "{" at `start`, minding JSON strings; -1 if it is never closed. */
+function objectEnd(t, start) {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < t.length; i++) {
+    const c = t[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/**
+ * The answer against JUDGE_SCHEMA, the shape Codex is held to by its tool: every field there, no other,
+ * each of its type. A hand-entered reply has no tool enforcing it, so the program does.
+ */
+function schemaProblems(value, schema = JUDGE_SCHEMA, at = '') {
+  const types = [].concat(schema.type);
+  const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
+  if (!types.includes(typeOf(value))) return [`${at || 'the answer'} must be ${types.join(' or ')}`];
+  if (schema.enum && !schema.enum.includes(value)) return [`${at} must be one of ${schema.enum.join(', ')}`];
+  const problems = [];
+  if (typeOf(value) === 'object') {
+    for (const k of schema.required ?? []) if (!Object.hasOwn(value, k)) problems.push(`${at ? `${at}.` : ''}${k} is missing`);
+    for (const k of Object.keys(value)) {
+      if (!Object.hasOwn(schema.properties, k)) problems.push(`unknown field ${at ? `${at}.` : ''}${k}`);
+      else problems.push(...schemaProblems(value[k], schema.properties[k], at ? `${at}.${k}` : k));
+    }
+  }
+  if (typeOf(value) === 'array') value.forEach((v, i) => problems.push(...schemaProblems(v, schema.items, `${at}[${i}]`)));
   return problems;
 }
 
@@ -774,7 +868,11 @@ function currentVoteProblems(path, stem, pack, checked, ctx) {
   } catch {
     return ['not valid JSON'];
   }
-  const problems = [...juryVoteProblems(vote, basename(path), stem), ...checkVote(vote, pack, checked, ctx)];
+  return voteRecordProblems(vote, basename(path), stem, pack, checked, ctx);
+}
+function voteRecordProblems(vote, file, stem, pack, checked, ctx) {
+  // checkVote marks each quote's verbatim result on the vote it is given; the record itself stays as written.
+  const problems = [...juryVoteProblems(vote, file, stem), ...checkVote(structuredClone(vote), pack, checked, ctx)];
   const session = sameSessionProblem(pack, vote);
   return session ? [...problems, session] : problems;
 }
@@ -806,12 +904,14 @@ export async function runPackVotes(db, packPath, {
       outcomes.push({ provider, channel, skipped: `already has a valid vote on this pack, prompt and judge input of ${today}`, file: own });
       continue;
     }
+    // Decision 0026: a hand vote is never asked for by the program; the founder is told how to make it.
+    if (channel === 'manual') { outcomes.push({ provider, channel, byHand: byHandLine(packPath, provider) }); continue; }
     // Before anything changes: a missing key or tool means no vote, the earlier one stays where it is.
     const missing = unavailable(route.ask, askOptions);
     if (missing) { outcomes.push({ provider, channel, skipped: missing }); continue; }
     // Right before the call, outside the try: if an old vote cannot be moved aside, stop rather than
     // leave it counting. Both channels: one company has one vote, whichever channel it came through.
-    const superseded = CHANNELS.map((c) => supersedeVote(packPath, provider, c)).filter(Boolean).map((f) => basename(f));
+    const superseded = VOTE_CHANNELS.map((c) => supersedeVote(packPath, provider, c)).filter(Boolean).map((f) => basename(f));
     const aside = superseded.length > 0 ? { superseded: superseded.join(', ') } : {};
     try {
       const vote = await askVote(pack, packPath, packSha256, member, { model, today, askOptions, now });
@@ -827,6 +927,63 @@ export async function runPackVotes(db, packPath, {
     }
   }
   return outcomes;
+}
+
+function byHandLine(packPath, provider) {
+  return `${provider} votes by hand: paste ${basename(packStem(packPath))}.judge-input.md into ${MANUAL_CHAT[provider] ?? 'the chat'} (web search off), `
+    + `save the whole reply to a file, then run: node src/jury.js take ${packPath} <reply file> --member ${provider} --model "<model name ${MANUAL_CHAT[provider] ?? 'the chat'} shows>"`;
+}
+
+/**
+ * Takes in a vote the founder made by hand in a web chat (decision 0026): `replyText` is the chat's whole
+ * reply to the pack's judge input. The reply passes the same checks as any vote (the judge prompt's
+ * answer shape, every quote word for word inside one excerpt, the verdict rules) or nothing is written.
+ * Refused also when the judge input is missing or stale, no model is stated, or the member already has a
+ * vote file on any channel; `replace` moves that one aside instead, once the new reply has passed.
+ * `replySavedAt` (the reply file's modified time, ms) refuses a reply saved before the judge input was last made.
+ * @returns {{ file: string, vote: object, superseded?: string }}
+ */
+export function takeManualVote(db, packPath, replyText, { member, model, replace = false, replySavedAt = null, checkOptions = {}, now = () => new Date() } = {}) {
+  const route = JURY_ROUTES[member]?.manual;
+  if (!route) throw new Error(`${member} has no manual channel; one of: ${Object.keys(JURY_ROUTES).filter((p) => JURY_ROUTES[p].manual).join(', ')}`);
+  const stated = typeof model === 'string' ? model.trim() : '';
+  if (!stated) throw new Error('give the model name you saw in the chat: --model "<name>"');
+  const { pack, packSha256, checked } = readPack(db, packPath, checkOptions);
+  if (checked.problems.length > 0) throw new Error(`the pack fails its checks: ${checked.problems.join('; ')}`);
+  const ctx = voteContext(packPath, packSha256);
+  if (ctx.problem) throw new Error(`refused: ${ctx.problem}`);
+  // `vote` and `judge-input` make the judge input again; a reply saved before that answered an earlier one.
+  const inputAt = statSync(`${packStem(packPath)}.judge-input.md`).mtimeMs;
+  if (replySavedAt !== null && inputAt > replySavedAt) {
+    throw new Error('refused: the judge input was made again after the reply was saved, so the chat may have been shown another text or date; paste the current judge input again');
+  }
+  const existing = VOTE_CHANNELS.filter((c) => existsSync(voteFileName(packPath, member, c)));
+  if (existing.length > 0 && !replace) {
+    throw new Error(`refused: ${existing.map((c) => basename(voteFileName(packPath, member, c))).join(', ')} already exists; nothing is overwritten. Add --replace to move it aside`);
+  }
+  const found = replyAnswer(replyText);
+  if (!found) throw new Error('refused: the reply holds no JSON answer');
+  if (found.problem) throw new Error(`refused: ${found.problem}`);
+  const json = found.answer;
+  const shape = schemaProblems(json);
+  if (shape.length > 0) throw new Error(`refused, the answer is not in the judge prompt's shape: ${shape.join('; ')}`);
+  const file = voteFileName(packPath, member, 'manual');
+  const vote = {
+    kind: VOTE_KIND, format: 1,
+    claim: pack.claim.key, pack_file: basename(packPath), pack_sha256: packSha256,
+    provider: member, channel: 'manual', via: route.via,
+    model: stated, model_requested: stated, model_reported: false,
+    promptVersion: ctx.promptVersion, system_sha256: ctx.systemSha256, judge_input_made: ctx.today, created_at: now().toISOString(),
+    ...answerOf(json),
+    usage: null, cost_usd_estimate: 0,
+    made_by: { role: 'judge', tool: 'manual', entered_by: 'founder', model_stated: stated },
+    raw: { reply_text: String(replyText) },
+  };
+  const problems = voteRecordProblems(vote, basename(file), basename(packStem(packPath)), pack, checked, ctx);
+  if (problems.length > 0) throw new Error(`refused, nothing written: ${problems.join('; ')}`);
+  const superseded = existing.map((c) => supersedeVote(packPath, member, c)).filter(Boolean).map((f) => basename(f));
+  writeJsonAtomic(file, vote);
+  return { file, vote, ...(superseded.length > 0 && { superseded: superseded.join(', ') }) };
 }
 
 /**
@@ -940,8 +1097,8 @@ const FORMAT1_ROUND_MEMBERS = Object.freeze(['openai', 'anthropic', 'gemini']);
 
 function roundJuryOk(jury) {
   return Array.isArray(jury) && jury.length > 0 && new Set(jury.map((m) => m?.provider)).size === jury.length
-    && jury.every((m) => typeof m?.provider === 'string' && Object.hasOwn(JURY_ROUTES, m.provider) && CHANNELS.includes(m.channel)
-      && JURY_ROUTES[m.provider][m.channel] !== null && typeof m.model === 'string' && m.model.length > 0);
+    && jury.every((m) => typeof m?.provider === 'string' && Object.hasOwn(JURY_ROUTES, m.provider) && VOTE_CHANNELS.includes(m.channel)
+      && Boolean(JURY_ROUTES[m.provider][m.channel]) && typeof m.model === 'string' && m.model.length > 0);
 }
 
 /** The companies whose votes a closed round may count: the jury it recorded, or for a format-1 line the jury of that time. */
@@ -1028,7 +1185,7 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
   return { closed: { ...record, id: sha256Of(Buffer.from(line, 'utf8')) }, leftOut };
 }
 
-const CHANNEL_ZH = { subscription: '订阅', api: 'API' };
+const CHANNEL_ZH = { subscription: '订阅', api: 'API', manual: '手工录入' };
 
 /** Markdown review section for one tallied pack. */
 export function renderTally(result, pack) {
@@ -1157,11 +1314,32 @@ async function main(argv) {
       'transcribe-model': { type: 'string', default: 'claude-haiku-5-5' },
       only: { type: 'string' },
       'paid-api': { type: 'boolean', default: false },
+      member: { type: 'string' },
+      model: { type: 'string' },
+      replace: { type: 'boolean', default: false },
     },
   });
   const [stage, file] = positionals;
   const today = localDate();
   const save = (path, run) => { run.cost = runCost(run); run.updated_at = new Date().toISOString(); writeJsonAtomic(path, run); };
+  if (stage === 'take') {
+    // Decision 0026: a vote the founder made by hand in a web chat (team/run/le-chat-vote.md).
+    const reply = positionals[2];
+    if (!file || !existsSync(file) || !reply || !existsSync(reply) || !values.member || !values.model?.trim()) {
+      throw new Error('Usage: node src/jury.js take <name>.pack.json <reply file> --member mistral --model "<model name you saw>" [--replace]');
+    }
+    const db = openDatabase();
+    try {
+      const r = takeManualVote(db, file, readFileSync(reply, 'utf8'), {
+        member: values.member, model: values.model, replace: values.replace, replySavedAt: statSync(reply).mtimeMs,
+      });
+      console.log(`${values.member}/manual: ${r.vote.verdict} -> ${r.file}${r.superseded ? ` (earlier vote moved to ${r.superseded})` : ''}`);
+      console.log(`Next: node src/jury.js tally ${file}`);
+    } finally {
+      db.close();
+    }
+    return;
+  }
   if (['judge-input', 'vote', 'tally'].includes(stage)) {
     if (!file || !existsSync(file)) throw new Error(`Usage: node src/jury.js ${stage} <name>.pack.json`);
     const db = openDatabase();
@@ -1175,7 +1353,7 @@ async function main(argv) {
       } else if (stage === 'vote') {
         // Who votes, on which channel and model: src/jury-members.json (decision 0010).
         const outcomes = await runPackVotes(db, file, { today });
-        for (const o of outcomes) console.log(`${o.provider}/${o.channel}: ${o.file ? `${o.verdict} -> ${o.file}` : o.skipped ? `skipped (${o.skipped})` : `error (${o.error})`}${o.superseded ? ` (earlier vote moved to ${o.superseded})` : ''}`);
+        for (const o of outcomes) console.log(`${o.provider}/${o.channel}: ${o.file ? `${o.verdict} -> ${o.file}` : o.byHand ? o.byHand : o.skipped ? `skipped (${o.skipped})` : `error (${o.error})`}${o.superseded ? ` (earlier vote moved to ${o.superseded})` : ''}`);
       } else {
         const result = tallyPack(db, file);
         process.stdout.write(renderTally(result, JSON.parse(readFileSync(file, 'utf8'))));
