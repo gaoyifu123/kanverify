@@ -136,7 +136,7 @@ ${current === 'verdict' ? `<button type="button" data-key="l" data-lang-toggle c
 </div></header>`;
 }
 
-function page({ title, queue, item, round = null, shown = null, pending, body, toast, today: t, counts, position = null, votes = 0 }) {
+function page({ title, queue, item, round = null, shown = null, batch = null, top = '', body, toast, today: t, counts, position = null, votes = 0 }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -148,30 +148,21 @@ function page({ title, queue, item, round = null, shown = null, pending, body, t
 <link rel="stylesheet" href="/assets/desk.css">
 <script src="/assets/desk-client.js" defer></script>
 </head>
-<body data-queue="${esc(queue)}" data-item="${esc(item ?? '')}"${round === null ? '' : ` data-round="${esc(round)}"`}${shown === null ? '' : ` data-shown="${esc(shown)}"`}>
+<body data-queue="${esc(queue)}" data-item="${esc(item ?? '')}"${round === null ? '' : ` data-round="${esc(round)}"`}${shown === null ? '' : ` data-shown="${esc(shown)}"`}${batch === null ? '' : ` data-batch="${esc(batch)}"`}>
 ${header({ today: t, counts, current: queue, position })}
 <main class="screen desk">
-<div id="toasts">${pendingNotice(pending)}${toast ? `<p class="toast" role="status">${esc(toast)}</p>` : ''}<p class="toast error" role="alert" id="error" hidden></p></div>
-${body}
+<div id="toasts">${toast ? `<p class="toast" role="status">${esc(toast)}</p>` : ''}<p class="toast error" role="alert" id="error" hidden></p></div>
+${top}${body}
 </main>
 ${help(queue, votes)}
 </body>
 </html>`;
 }
 
-/** A page never carries a pending confirmation: only the page that pressed C can complete it. */
-function pendingNotice(pending) {
-  if (!pending) return '';
-  // Only the view that pressed C can load a page during the window (any other load cancels it), and that
-  // view shows its own countdown.
-  if (pending.state === 'active') return '';
-  return `<p class="toast" role="status">Cancelled: item #${esc(pending.claimId)} was not written to the ledger (its page was closed or reloaded during the 5 seconds).</p>`;
-}
-
 function help(queue, votes = 0) {
   const rows = queue === 'candidate'
     ? [['A', 'accept'], ['F', 'apply the proposed fixes and accept'], ['E', 'edit, then accept (Tab between fields, Ctrl+Enter saves, Esc cancels)'], ['R', 'reject (1–4 picks the reason, Enter confirms)'], ['S', 'skip'], ['Z', 'undo the last step (press again to go further back)'], ['O', 'open the archived original'], ['Space', 'scroll the archived text'], ['Q', 'go to the verdict queue'], ['?', 'this list']]
-    : [['C', 'confirm and publish (5 seconds to cancel with Z)'], ...(votes > 0 ? [[votes === 1 ? '1' : `1–${votes}`, 'adopt vote n']] : []), ['E', 'edit the summary (and verdict)'], ['B', 'send back (1–4, a sentence, Enter)'], ['K', 'send back: a source has the wrong kind'], ['T', 'tick an official publisher on its first use'], ['O', 'open the original PDF (required when the evidence quotes figures from one)'], ['X', 'reject the item (never-published items only)'], ['S', 'skip'], ['Z', 'undo / cancel a pending confirmation'], ['U', 'show or hide "considered, not used"'], ['P', 'show or hide the source passage'], ['L', 'switch the page language between English and French (summaries, criteria, what is missing), and show or hide the translations of a French or English quote and excerpts'], ['Q', 'go to the candidate queue'], ['?', 'this list']];
+    : [['C', 'confirm and publish, written at once (decision 0027; a mistake is corrected by a new ledger version)'], ...(votes > 0 ? [[votes === 1 ? '1' : `1–${votes}`, 'adopt vote n']] : []), ['E', 'edit the summary (and verdict)'], ['B', 'send back (1–4, a sentence, Enter)'], ['K', 'send back: a source has the wrong kind'], ['T', 'tick an official publisher on its first use'], ['O', 'open the original PDF (required when the evidence quotes figures from one)'], ['X', 'reject the item (never-published items only)'], ['S', 'skip'], ['Z', 'undo the last step (not a confirmation: that can only be withdrawn)'], ['U', 'show or hide "considered, not used"'], ['P', 'show or hide the source passage'], ['L', 'switch the page language between English and French (summaries, criteria, what is missing), and show or hide the translations of a French or English quote and excerpts'], ['Q', 'go to the candidate queue'], ['?', 'this list']];
   return `<div class="panel dialog" id="help-panel" role="dialog" aria-label="Keyboard shortcuts" hidden><h2>Keyboard shortcuts</h2><dl class="meta">${rows.map(([k, t]) => `<div><dt>${kbd(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl><p class="muted">Keys work when the cursor is not in a text field. Esc closes.</p></div>`;
 }
 
@@ -414,7 +405,6 @@ function stopHint(stop, direct) {
   if (/tick it \(T\)/.test(s)) return `Press ${kbd('T')}.`;
   if (/needs a summary|has no verdict yet|rules applied|vague or hedged|\(E\)/.test(s)) return `Fix it here with ${kbd('E')}.`;
   if (/French or English version/.test(s)) return `This is fixed in the translation step, not here: ${kbd('S')} to skip, or ${kbd('B')} to send back (${direct ? 3 : 4}, Translation).`;
-  if (/5-second window/.test(s)) return 'Wait for it to finish.';
   return `This cannot be fixed here: ${kbd('S')} to skip, or ${kbd('B')} to send back.`;
 }
 function stopsBanner(stops, bilingual, direct) {
@@ -435,7 +425,8 @@ function pickBanner(v, js) {
 const enteredWords = (v) => (v.entered === 'auto' ? 'auto-accepted' : v.entered === 'candidate' ? 'accepted from the candidate queue' : 'entered outside the desk');
 const statusWords = (v) => (v.published === 0 ? 'first publication' : v.unconfirmed ? '<b>unconfirmed changes</b>' : 'published');
 const statusLine = (v) => `<p class="status"><b>${v.stops.length ? 'Cannot confirm yet: see the top of the page' : 'All checks pass'}</b></p>`;
-const PUBLISH_NOTE = `${kbd('C')} publishes permanently; ${kbd('Z')} undoes within 5 s`;
+// Decision 0027: no undo countdown; a mistaken confirmation is corrected by a new ledger version.
+const PUBLISH_NOTE = `${kbd('C')} publishes permanently, at once`;
 function detailsGrid(rows) {
   return `<dl class="details-grid">${rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join('')}</dl>`;
 }
@@ -562,14 +553,42 @@ ${dialogFoot('Ctrl+Enter save · Esc discard. The publication check runs again a
 </form>`;
 }
 
+const QUOTE_CHARS = 200;
+/** A batch key as shown: the pack folder relative to data/candidates, or the vague and hedged items. */
+const batchLabel = (key) => (key === 'direct' ? 'vague or hedged items (no pack)' : String(key).replace(/^pack:/, ''));
+/** Decision 0027: the batch picker, one link per pack folder with its items waiting; the shown batch is marked. */
+function batchNav(batches = [], current = null) {
+  if (!batches.length) return '';
+  return `<nav class="batches" aria-label="Batches"><span class="muted">Batch</span>${batches.map((b) => `<a href="/verdicts?batch=${esc(encodeURIComponent(b.name))}"${b.name === current ? ' aria-current="page"' : ''}>${esc(batchLabel(b.name))} · ${esc(b.waiting)}</a>`).join('')}</nav>`;
+}
+/**
+ * Decision 0027: the unanimous list at the top of the batch. One line per item (speaker, quote in its language, verdict),
+ * ticked by default; one button confirms the ticked ones, each through the same path as C. The line carries the round
+ * and the hash of what C would publish, as C does, so an item that changed since is refused, not published unseen.
+ */
+function unanimousCard(list = []) {
+  if (!list.length) return '';
+  const short = (q) => (q.length > QUOTE_CHARS ? `${q.slice(0, QUOTE_CHARS).trimEnd()}…` : q);
+  const line = (x) => `<li><label><input type="checkbox" name="unanimous" value="${esc(x.id)}" data-round="${esc(x.round)}" data-shown="${esc(x.shown)}" checked> <b>${esc(x.speaker)}</b> · <q lang="${esc(x.lang)}">${esc(short(x.quote))}</q> · ${verdictChip(x.verdict)}${x.waived?.pdfs.length ? ' · <b>original PDF not opened</b>' : ''}${x.waived?.publishers.length ? ' · <b>official publisher not ticked</b>' : ''}</label> <a href="/verdicts?item=${esc(encodeURIComponent(x.id))}">look at it</a></li>`;
+  return `<section class="card unanimous" aria-labelledby="unanimous-title">
+<h2 id="unanimous-title">Unanimous: ${esc(list.length)} item${list.length === 1 ? '' : 's'} where every juror gave the same verdict and every check passes</h2>
+<p class="muted">Untick a line to review that item one by one. Each ticked item is written to the ledger at once, as confirmed by you (decision 0027).</p>
+<ul class="unanimous-list">${list.map(line).join('')}</ul>
+<p class="form-error" role="alert" hidden></p>
+<button type="button" data-bulk class="primary">Confirm <span data-bulk-n>${esc(list.length)}</span></button>
+</section>`;
+}
+
 export function renderVerdictPage(d) {
   const v = d.view;
   const unlinked = d.unlinked.length ? `<details class="muted"><summary>${d.unlinked.length} evidence pack(s) without a workspace item</summary><ul>${d.unlinked.map((u) => `<li><span class="mono">${esc(u.path)}</span>: ${esc(u.why)}</li>`).join('')}</ul></details>` : '';
+  const top = `${batchNav(d.batches, d.batch)}${unanimousCard(d.unanimous)}`;
   if (!v) {
-    const body = `<div class="panel"><p>No verdicts waiting. Today: ${d.today.confirmed} confirmed, ${d.today.sentBack} sent back.</p><p class="muted">${d.counts.candidates} flagged candidates left: press ${kbd('Q')} to switch.</p></div>${unlinked}${actionsBar([button({ key: 'Q', text: 'Candidates', href: '/candidates' }), button({ key: 'Z', text: 'Undo', undo: true, spacer: true })])}`;
-    return page({ ...d, title: 'Verdicts', queue: 'verdict', body });
+    const none = d.unanimous?.length ? 'Nothing else in this batch to review one by one.' : `No verdicts waiting in this batch. Today: ${d.today.confirmed} confirmed, ${d.today.sentBack} sent back.`;
+    const body = `<div class="panel"><p>${none}</p><p class="muted">${d.counts.candidates} flagged candidates left: press ${kbd('Q')} to switch.</p></div>${unlinked}${actionsBar([button({ key: 'Q', text: 'Candidates', href: '/candidates' }), button({ key: 'Z', text: 'Undo', undo: true, spacer: true })])}`;
+    return page({ ...d, title: 'Verdicts', queue: 'verdict', top, body });
   }
-  if (v.direct) return renderDirectPage(d, unlinked);
+  if (v.direct) return renderDirectPage(d, unlinked, top);
   const c = v.ws.claim;
   const pack = v.p.pack;
   const excerpts = pack.excerpts ?? [];
@@ -682,6 +701,10 @@ ${unlinked}
 
   const confirmBlockedBy = v.canConfirm ? null : stops.length ? 'stops' : js.pick ? 'pick' : null;
   const body = `<div class="v2">
+${v.waived ? `<p class="ok-line">The three jurors agree, so opening the original PDF and ticking a first-time official publisher are not required (decision 0027 addendum): ${[
+    ...(v.waived.pdfs.length ? [`source ${v.waived.pdfs.map(esc).join(', source ')} not opened`] : []),
+    ...v.waived.publishers.map((x) => `official publisher “${esc(x)}” not ticked`),
+  ].join('; ')}.</p>` : ''}
 ${v.recheck ? `<p class="warn"><b>${esc(v.recheck)}.</b> Only the newest votes (round ${esc(v.round)}) are shown; your earlier decision was on round ${esc(v.verdictRound ?? 'unknown')}.</p>` : ''}
 ${stopsBanner(stops, v.bilingual, false)}
 ${js.pick ? pickBanner(v, js) : ''}
@@ -728,11 +751,11 @@ ${reasonsPanel({
     extra: `<p class="muted">The item's quote, verdict, evidence and votes are saved in the desk log; ${kbd('Z')} puts it back.</p>`,
   })}
 ${verdictEditForm({ ...v, standard: d.standard })}`;
-  return page({ ...d, title: `Item #${v.claimId}`, queue: 'verdict', item: v.id, round: v.round, shown: v.shown ?? null, votes: n, body });
+  return page({ ...d, title: `Item #${v.claimId}`, queue: 'verdict', item: v.id, round: v.round, shown: v.shown ?? null, votes: n, top, body });
 }
 
 /** A vague or hedged item (decision 0012 A5, spec §2.5): no pack, no jury; the founder writes the reason and confirms "Unverifiable". */
-function renderDirectPage(d, unlinked) {
+function renderDirectPage(d, unlinked, top) {
   const v = d.view;
   const c = v.ws.claim;
   const after = v.after.state;
@@ -792,7 +815,7 @@ ${reasonsPanel({
     reasons: ['Not a promise or prediction', 'Extraction error (quote cut wrongly, wrong page, wrongly split or merged)', 'Duplicate of another item (give the id)', 'Other (one sentence required)'],
     noteLabel: 'One more sentence (the id for reason 3; required for reason 4)',
   })}`;
-  return page({ ...d, title: `Item #${v.claimId}`, queue: 'verdict', item: v.id, shown: v.shown ?? null, body });
+  return page({ ...d, title: `Item #${v.claimId}`, queue: 'verdict', item: v.id, shown: v.shown ?? null, top, body });
 }
 
 function passageUnit(units, quote) {

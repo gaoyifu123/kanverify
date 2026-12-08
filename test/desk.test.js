@@ -1,4 +1,4 @@
-// The review desk (src/desk.js): auto-import, queue A, queue B, undo, the confirmation window,
+// The review desk (src/desk.js): auto-import, queue A, queue B, undo, confirmation (at once, decision 0027),
 // and the local server's refusals. Scratch databases and temporary folders only.
 
 import { test } from 'node:test';
@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { evidencePath, storeEvidenceBytes } from '../src/archive.js';
 import { autoImport, candidateKey, claimQuoteSha, createDesk, hasFigures, readActions, startDeskServer } from '../src/desk.js';
+/** The newest ledger entry's id: what a confirmation just wrote. */
+const lastPublicationId = (s) => s.db.prepare('SELECT max(id) AS id FROM publications').get().id;
 import { blockerText, renderCandidatePage } from '../src/desk-view.js';
 import { closeRound as closeRoundWith, judgeInputText, readRounds, roundsFileName, takeManualVote, voteContext } from '../src/jury.js';
 import { publicationBlockers, withdraw } from '../src/ledger.js';
@@ -38,7 +40,9 @@ const CANDIDATES = [
   { ...base, quote_original: 'Nous inventerons W.', quote_en: 'We will invent W.', unit: 3, locator: '§3' },
 ];
 
-function setup(t, { subjectInFile = true, pdfLaw = false, lawKind = 'law' } = {}) {
+// Decision 0027 lists an item as unanimous when three named jurors agree; the test packs' third juror is Gemini.
+const TEST_JURORS = ['openai', 'anthropic', 'gemini'];
+function setup(t, { subjectInFile = true, pdfLaw = false, lawKind = 'law', jurors = TEST_JURORS } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kv-desk-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const evidenceDir = join(dir, 'evidence');
@@ -86,7 +90,7 @@ function setup(t, { subjectInFile = true, pdfLaw = false, lawKind = 'law' } = {}
   const now = () => new Date(clock);
   const advance = (ms) => { clock += ms; };
   const opts = { evidenceDir, textDir, logPath, reviewPath, now };
-  const desk = createDesk({ db, packDirs: [packDir], ...opts });
+  const desk = createDesk({ db, packDirs: [packDir], unanimousJurors: jurors, batchRoot: dir, ...opts });
   const key = (i) => candidateKey(candName, CANDIDATES[i - 1].quote_original);
   return { db, dir, desk, opts, origin, law, candPath, candName, reviewPath, logPath, packDir, advance, now, store, key, evidenceDir };
 }
@@ -244,7 +248,7 @@ test('queue A: a candidates file without a speaker disables its candidates', (t)
   assert.throws(() => s.desk.candidateAction({ item: s.key(2), action: 'accept' }), /subject_id is missing/);
 });
 
-test('queue B: confirm waits for the window, records review_seconds, and Z within it writes nothing', (t) => {
+test('queue B: confirm writes at once (decision 0027) and records review_seconds', (t) => {
   const s = setup(t);
   importOne(s);
   writePack(s);
@@ -258,25 +262,8 @@ test('queue B: confirm waits for the window, records review_seconds, and Z withi
   assert.match(html, /All checks pass/);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdicts').get().n, 0, 'rendering writes nothing');
 
-  // Cancel within the window: nothing written.
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 81 });
-  assert.equal(s.desk.verdictQueue().items.length, 0, 'the pending item leaves the queue');
-  s.desk.undo();
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdicts').get().n, 0);
-
-  // Confirm again; committing before 5 s is refused.
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 81 });
-  const id = s.desk.pending.id;
-  const during = s.desk.verdictPage();
-  assert.ok(!during.includes(id), 'no page carries the pending id: only the page that pressed C can commit');
-  assert.doesNotMatch(during, /will be written|in its 5-second window|Cancelled/, 'the committing view shows its own countdown; the page adds no stale toast');
-  s.advance(4_000);
-  assert.throws(() => s.desk.commit(id), /window is not over/);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
-  s.advance(1_500);
-  const r = s.desk.commit(id);
-  const pub = s.db.prepare('SELECT * FROM publications WHERE id = ?').get(r.publicationId);
+  const pub = s.db.prepare('SELECT * FROM publications WHERE id = ?').get(lastPublicationId(s));
   assert.equal(pub.review_seconds, 81);
   assert.equal(pub.confirmed_by, 'founder');
   const snap = JSON.parse(pub.snapshot);
@@ -287,26 +274,17 @@ test('queue B: confirm waits for the window, records review_seconds, and Z withi
   assert.equal(s.desk.verdictQueue().items.length, 0, 'nothing left to confirm');
 });
 
-test('queue B: a confirmation that waited too long, or whose claim changed, writes nothing', (t) => {
+test('queue B: a claim changed after the page was shown is not confirmed; nothing is written', (t) => {
   const s = setup(t);
   importOne(s);
   writePack(s);
   const [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 5 });
-  const id1 = s.desk.pending.id;
-  // The page was closed: nobody commits within 2 s after the window; a later commit is refused.
-  s.advance(7_500);
-  assert.match(s.desk.verdictPage(), /Cancelled: item #\d+ was not written/, 'a page loaded after the window says it was cancelled');
-  assert.match(s.desk.candidatePage(), /Cancelled: item #\d+ was not written/, 'and saying so changes nothing');
-  assert.equal(s.desk.verdictQueue().items.length, 1, 'the item is back in the queue');
-  assert.throws(() => s.desk.commit(id1), /abandoned/);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 5 });
-  s.db.prepare("UPDATE claims SET criteria_en = 'X is in force, really.'").run();
-  s.advance(6_000);
-  assert.throws(() => s.desk.commit(s.desk.pending.id), /changed during the window/);
+  const shown = shownOf(s, item.id);
+  s.db.prepare("UPDATE subjects SET name = 'Corrected Name'").run();
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown, seconds: 5 }), /page is out of date/);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdicts').get().n, 0, 'the pre-selected vote was not written either');
+  assert.equal(s.desk.verdictQueue().items.length, 1, 'still in the queue');
 });
 
 test('queue B: on a split nothing is pre-selected; adopt and edit set decided_by; undo restores', (t) => {
@@ -365,8 +343,6 @@ test('queue B: reject the claim saves everything first, undo restores it; publis
   // Published once (even if withdrawn since): refused.
   [item] = s.desk.verdictQueue().items;
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 1 });
-  s.advance(5_000);
-  s.desk.commit(s.desk.pending.id);
   withdraw(s.db, back.id, 'founder', { noteFr: 'Retiré.', noteEn: 'Withdrawn.' });
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.published, 2, 'published, then withdrawn');
@@ -456,7 +432,7 @@ test('server: 127.0.0.1 only; writes need the exact Host, Origin and token; no C
   assert.equal(logged(), n + 1);
 });
 
-test('server: a refused confirmation through HTTP leaves the ledger empty until the window is over', async (t) => {
+test('server: C through HTTP writes at once; a stale page is refused and writes nothing', async (t) => {
   const s = setup(t);
   importOne(s);
   writePack(s);
@@ -465,11 +441,14 @@ test('server: a refused confirmation through HTTP leaves the ledger empty until 
   const port = server.address().port;
   const headers = { Host: `127.0.0.1:${port}`, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' };
   const item = s.desk.verdictQueue().items[0].id;
+  const stale = await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, shown: 'f'.repeat(64), action: 'confirm', seconds: 12 }) });
+  assert.equal(stale.status, 409);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
   const r = await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, shown: s.desk.verdictView(item).shown, action: 'confirm', seconds: 12 }) });
   assert.equal(r.status, 200);
-  const early = await call(port, { method: 'POST', path: '/api/commit', headers, body: JSON.stringify({ id: s.desk.pending.id }) });
-  assert.equal(early.status, 409);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
+  assert.match(JSON.parse(r.body).toast, /written to the ledger, entry #\d+ \(12 s\)/);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 1);
+  assert.match((await call(port, { path: '/verdicts', headers: { Host: `127.0.0.1:${port}` } })).body, /written to the ledger, entry #\d+/, 'the toast stays for the next page');
 });
 
 test('server: an archived web page is served sandboxed, so it cannot reach the desk', async (t) => {
@@ -484,33 +463,6 @@ test('server: an archived web page is served sandboxed, so it cannot reach the d
 });
 
 // ---------------------------------------------------------------- after the first security review
-
-test('review 1: a confirmation whose page went away is never written, even by a page that loads later', async (t) => {
-  const s = setup(t);
-  importOne(s);
-  writePack(s);
-  const { server, origin, token } = await startDeskServer(s.desk, { port: 0, evidenceDir: s.opts.evidenceDir });
-  t.after(() => server.close());
-  const port = server.address().port;
-  const headers = { Host: `127.0.0.1:${port}`, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' };
-  const item = s.desk.verdictQueue().items[0].id;
-  const r = JSON.parse((await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, shown: s.desk.verdictView(item).shown, action: 'confirm', seconds: 3 }) })).body);
-  assert.ok(r.pending?.id, 'only the response to C carries the pending id');
-  // The page is closed. A new page loads after the window: it learns nothing it could commit with.
-  s.advance(8_000);
-  const page = await call(port, { path: '/verdicts', headers: { Host: `127.0.0.1:${port}` } });
-  assert.ok(!page.body.includes(r.pending.id));
-  assert.match(page.body, /Cancelled: item #\d+ was not written/);
-  const late = await call(port, { method: 'POST', path: '/api/commit', headers, body: JSON.stringify({ id: r.pending.id }) });
-  assert.equal(late.status, 409);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
-  // Within the window plus 2 s, the page that pressed C can commit.
-  const r2 = JSON.parse((await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, shown: s.desk.verdictView(item).shown, action: 'confirm', seconds: 3 }) })).body);
-  s.advance(6_500);
-  const ok = await call(port, { method: 'POST', path: '/api/commit', headers, body: JSON.stringify({ id: r2.pending.id }) });
-  assert.equal(ok.status, 200);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 1);
-});
 
 test('review 2: the token travels in the URL fragment; / is served directly, without a redirect', async (t) => {
   const s = setup(t);
@@ -711,39 +663,6 @@ test('review 8: reading a page changes nothing; the toast stays until the next w
 
 // ---------------------------------------------------------------- after the browser test
 
-test('browser test: a page load from anywhere but the committing view cancels the window at once', async (t) => {
-  const s = setup(t);
-  importOne(s);
-  writePack(s);
-  const { server, origin, token } = await startDeskServer(s.desk, { port: 0, evidenceDir: s.opts.evidenceDir });
-  t.after(() => server.close());
-  const port = server.address().port;
-  const host = `127.0.0.1:${port}`;
-  const headers = { Host: host, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' };
-  const item = s.desk.verdictQueue().items[0].id;
-  const confirmC = async () => JSON.parse((await call(port, { method: 'POST', path: '/api/action', headers, body: JSON.stringify({ queue: 'verdict', item, round: 1, shown: s.desk.verdictView(item).shown, action: 'confirm', seconds: 2 }) })).body).pending.id;
-
-  // The committing view fetches the next page with its view id: the window stays open, no stale toast.
-  let id = await confirmC();
-  const own = await call(port, { path: '/verdicts', headers: { Host: host, 'X-Desk-View': id } });
-  assert.doesNotMatch(own.body, /will be written|Cancelled/);
-  // Another site's request (an image, say) does not end it.
-  await call(port, { path: '/verdicts', headers: { Host: host, 'Sec-Fetch-Site': 'cross-site' } });
-  s.advance(5_200);
-  assert.equal((await call(port, { method: 'POST', path: '/api/commit', headers, body: JSON.stringify({ id }) })).status, 200);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 1);
-
-  // A reload during the window: "Cancelled" at once, and the old view can no longer commit.
-  s.db.prepare("UPDATE verdicts SET summary_en = 'X is in force (vote 1), corrected.'").run();
-  id = await confirmC();
-  const reload = await call(port, { path: '/verdicts', headers: { Host: host } });
-  assert.match(reload.body, /Cancelled: item #\d+ was not written/);
-  assert.doesNotMatch(reload.body, /will be written/);
-  s.advance(5_200);
-  assert.equal((await call(port, { method: 'POST', path: '/api/commit', headers, body: JSON.stringify({ id }) })).status, 409);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 1);
-});
-
 test('browser test: a toast belongs to its queue', (t) => {
   const s = setup(t);
   s.desk.setToast('Rejected s1-2. Z to undo', 'candidate');
@@ -805,15 +724,14 @@ test('decision 9: after a second jury round the newest votes are shown, pre-sele
   assert.throws(() => s.desk.verdictAction({ item: item.id, round: 1, action: 'adopt', vote: 2 }), /new votes arrived/);
   assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'confirm', shown: shownOf(s, item.id) }), /new votes arrived/);
   s.desk.verdictAction({ item: item.id, round: 2, action: 'confirm', shown: shownOf(s, item.id), seconds: 4 });
-  s.advance(5_200);
-  const { publicationId } = s.desk.commit(s.desk.pending.id);
+  const publicationId = lastPublicationId(s);
   const snap = JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot);
   assert.equal(snap.verdict.verdict, 'not_came_true');
   assert.deepEqual(snap.jury.filter((j) => j.round === 2).map((j) => j.verdict), ['not_came_true', 'not_came_true', 'not_came_true']);
   assert.deepEqual(roundsOf(s.db), [[1, 2], [2, 3]]);
 });
 
-test('decision 9: new votes during the 5-second window stop the commit, even without a pre-selected vote', (t) => {
+test('decision 9: new votes after the page was shown stop C, even without a pre-selected vote', (t) => {
   const s = setup(t);
   importOne(s);
   writePack(s, ['came_true', 'came_true']);
@@ -821,10 +739,9 @@ test('decision 9: new votes during the 5-second window stop the commit, even wit
   s.desk.verdictAction({ item: item.id, round: 1, action: 'adopt', vote: 1 });
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.preselect, null, 'adopted, so nothing is pre-selected');
-  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
+  const shown = shownOf(s, item.id);
   writePack(s, ['not_came_true', 'not_came_true']);
-  s.advance(5_200);
-  assert.throws(() => s.desk.commit(s.desk.pending.id), /new votes arrived during the window/);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown, seconds: 3 }), /new votes arrived/);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
 });
 
@@ -836,8 +753,6 @@ test('decision 9: a published item comes back when a new round arrives, labelled
   writePack(s, ['pending', 'pending'], { claim });
   let [item] = s.desk.verdictQueue().items;
   s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
-  s.advance(5_200);
-  s.desk.commit(s.desk.pending.id);
   assert.equal(s.desk.verdictQueue().items.length, 0, 'published, nothing new: not in the queue');
   writePack(s, ['came_true', 'came_true'], { claim });
   [item] = s.desk.verdictQueue().items;
@@ -846,8 +761,6 @@ test('decision 9: a published item comes back when a new round arrives, labelled
   assert.match(s.desk.verdictPage(item.id), /Re-check of a published item/);
   assert.equal(item.canConfirm, true);
   s.desk.verdictAction({ item: item.id, round: 2, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
-  s.advance(5_200);
-  s.desk.commit(s.desk.pending.id);
   const verdicts = s.db.prepare('SELECT snapshot FROM publications ORDER BY id').all().map((r) => JSON.parse(r.snapshot).verdict.verdict);
   assert.deepEqual(verdicts, ['pending', 'came_true'], 'a new ledger entry, as usual');
 });
@@ -948,9 +861,7 @@ test('Fable review 7: the desk does not hand its own date to confirm(); the ledg
   writePack(s, ['pending', 'pending'], { claim });
   const [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, true, 'on the desk clock the deadline day is not over');
-  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
-  s.advance(5_200);
-  assert.throws(() => s.desk.commit(s.desk.pending.id), /deadline 2026-11-22 passed, but verdict is pending/);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 }), /deadline 2026-11-22 passed, but verdict is pending/);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
 });
 
@@ -1058,8 +969,7 @@ test('0012 A5: a vague claim goes to queue B without pack or jury; the founder w
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, true);
   s.desk.verdictAction({ item: item.id, action: 'confirm', shown: shownOf(s, item.id), seconds: 6 });
-  s.advance(5_200);
-  const { publicationId } = s.desk.commit(s.desk.pending.id);
+  const publicationId = lastPublicationId(s);
   assert.equal(JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot).verdict.verdict, 'unverifiable');
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM jury_votes').get().n, 0);
   assert.equal(s.desk.verdictQueue().items.length, 0, 'done');
@@ -1089,8 +999,7 @@ test('re-check A: votes arriving one by one make no round until the jury step cl
   assert.deepEqual(roundsOf(s.db), [[1, 3]]);
   s.desk.verdictAction({ item: item.id, round: 1, action: 'adopt', vote: 1 });
   s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
-  s.advance(5_200);
-  const { publicationId } = s.desk.commit(s.desk.pending.id);
+  const publicationId = lastPublicationId(s);
   const snap = JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot);
   assert.deepEqual(snap.jury.map((j) => [j.round, j.provider]), [[1, 'anthropic'], [1, 'gemini'], [1, 'openai']], 'three rows for three votes');
   assert.equal(snap.verdict.based_on_round, 1, 'the snapshot names the round its verdict rests on (format 11)');
@@ -1165,13 +1074,12 @@ test('re-check B: a stray vote file neither adds a round nor removes the item; a
   assert.ok(item, 'still in queue B');
   assert.match(item.stops.join(), /only 0 vote\(s\) pass/);
   writeFileSync(input, inputText);
-  // A file of the closed round changes during the 5-second window: nothing is written.
+  // A file of the closed round changes after the page was shown: C is refused, nothing is written.
   [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
+  const shown = shownOf(s, item.id);
   const openai = join(s.packDir, 'c1.vote-openai-subscription.json');
   writeFileSync(openai, JSON.stringify({ ...JSON.parse(readFileSync(openai, 'utf8')), reasoning: 'rewritten' }));
-  s.advance(5_200);
-  assert.throws(() => s.desk.commit(s.desk.pending.id), /files of the jury round changed during the window/);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown, seconds: 2 }), /cannot confirm: .*vote file c1\.vote-openai-subscription\.json changed after round 1 was closed/);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM publications').get().n, 0);
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, false);
@@ -1210,8 +1118,7 @@ test('re-check D: a corrected person row is seen without a restart, and C goes t
   s.desk.verdictPage(item.id);
   s.db.prepare("UPDATE subjects SET name = 'Corrected Name'").run();
   s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
-  s.advance(5_200);
-  const { publicationId } = s.desk.commit(s.desk.pending.id);
+  const publicationId = lastPublicationId(s);
   assert.equal(JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot).subject.name, 'Corrected Name');
 });
 
@@ -1348,8 +1255,7 @@ test('format 12: the desk records the rules a vote names, shows them, and lets t
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, true, item.stops.join(' | '));
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id) });
-  s.advance(5_200);
-  const { publicationId } = s.desk.commit(s.desk.pending.id);
+  const publicationId = lastPublicationId(s);
   const snap = JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot);
   assert.deepEqual([snap.verdict.rules_version, snap.verdict.rules_applied], ['0.8', ['OC-1', 'EV-1']]);
 });
@@ -1405,8 +1311,6 @@ test('review 8, finding 1: an early “came true” comes back after the deadlin
   writePack(s, ['came_true', 'came_true'], { claim: { deadline } });
   let [item] = s.desk.verdictQueue().items;
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id) });
-  s.advance(5_200);
-  s.desk.commit(s.desk.pending.id);
   assert.equal(s.desk.verdictQueue().items.length, 0, 'done while the deadline has not passed');
   // The desk's clock passes the deadline: the item is back, marked, and C is off.
   s.advance(Date.parse(`${deadline}T12:00:00`) + 2 * 86400_000 - s.now().getTime());
@@ -1480,8 +1384,7 @@ test('D16 check 2: with a valid translation file C is allowed and verdict_eviden
   assert.equal(item.canConfirm, true, item.stops.join(' | '));
   assert.match(s.desk.verdictPage(item.id), /Translation \(machine\) · English<\/span><p>X has been in force since 2025\.<\/p>/, 'the founder can read it before C');
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
-  s.advance(5_500);
-  const r = s.desk.commit(s.desk.pending.id);
+  const r = { publicationId: lastPublicationId(s) };
   const rows = s.db.prepare('SELECT * FROM verdict_evidence').all();
   assert.equal(rows.length, 1);
   assert.equal(rows[0].excerpt, EXCERPT);
@@ -1563,16 +1466,15 @@ test('D16: a verdict taken before the translations came says so; E takes them in
   assert.match(s.desk.verdictPage(item.id), /The translations file is not used where it fails its check:<\/b> pack_sha256 is not the pack/);
 });
 
-test('D16: a translation that changes during the 5-second window stops the commit; nothing is written', (t) => {
+test('D16: a translation that changes after the page was shown stops C; nothing is written', (t) => {
   const s = setup(t);
   importOne(s);
   writePack(s, ['came_true', 'came_true'], { textEn: false });
   putTranslationsByHand(s, translationsFile(s));
   const [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
+  const shown = shownOf(s, item.id);
   putTranslationsByHand(s, translationsFile(s, { excerpt_en: 'X has been in force since 2025, a different wording.' }));
-  s.advance(5_500);
-  assert.throws(() => s.desk.commit(s.desk.pending.id), /changed during the window/);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown, seconds: 3 }), /page is out of date/);
   assert.equal(publicationCount(s), 0);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdict_evidence').get().n, 0);
 });
@@ -1591,13 +1493,11 @@ test('D16 review 1: C carries what the page showed; a translation rewritten afte
   putTranslationsByHand(s, translationsFile(s, { excerpt_en: 'NEVER SHOWN VERSION' }));
   assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 3, shown }), /page is out of date/);
   assert.throws(() => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 3 }), /page is out of date/, 'no proof of what was shown, no confirmation');
-  assert.equal(s.desk.pending, null, 'nothing pending');
+  assert.equal(publicationCount(s), 0, 'nothing written');
   // Reloaded, the page shows the new translation, and C publishes exactly that.
   const again = s.desk.verdictPage(item.id);
   assert.match(again, /NEVER SHOWN VERSION/);
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', seconds: 3, shown: shownIn(again) });
-  s.advance(5_500);
-  s.desk.commit(s.desk.pending.id);
   assert.equal(s.db.prepare('SELECT excerpt_en FROM verdict_evidence').get().excerpt_en, 'NEVER SHOWN VERSION');
   // The browser sends it with every action, as it sends the round.
   const client = readFileSync(new URL('../src/desk-assets/desk-client.js', import.meta.url), 'utf8');
@@ -1658,7 +1558,7 @@ test('desk v2 §8 checks 5, 6, 9, 10, 21: C is disabled exactly when it cannot c
   assert.doesNotMatch(html, /Confirm = publish/, 'the heavy box is gone');
   const decision = section(html, '<section class="card decision"');
   assert.match(decision, /<h1 id="decision-title">What C will publish<\/h1>/);
-  assert.match(decision, /<kbd>C<\/kbd> publishes permanently; <kbd>Z<\/kbd> undoes within 5 s/);
+  assert.match(decision, /<kbd>C<\/kbd> publishes permanently, at once/);
   assert.match(decision, /Cannot confirm yet: see the top of the page/);
   // "Based on excerpts" names the cited excerpts, and each one exists; cited and uncited excerpts say which they are.
   const based = /Based on excerpts (.*?) · /.exec(decision)?.[1] ?? '';
@@ -1806,8 +1706,9 @@ test('desk v2 §2.1, §5: one action row with B, K, X in "More"; L in the header
   assert.ok(client.indexOf("hasAttribute('data-lang-toggle')") < client.indexOf("b.dataset.act === 'adopt'"), 'the L branch comes before the actions');
   assert.match(client, /closest\('details\.more'\)\?\.removeAttribute\('open'\)/);
   assert.match(client, /header\.desk-head button\[data-key\]'\)\) wire\(b\)/, 'the header\'s L button works after a refresh');
-  assert.match(client, /createElement\('progress'\)/);
-  assert.match(client, /dataset\.toast/);
+  // Decision 0027: no countdown; the unanimous list's button posts the ticked lines with their round and hash.
+  assert.match(client, /post\('\/api\/confirm-unanimous', \{ items, unticked, seconds \}\)/);
+  assert.match(client, /round: Number\(b\.dataset\.round\), shown: b\.dataset\.shown/);
 });
 
 test('desk v2 A8: a vague item has no criteria column, says "No deadline", and asks for the reason', (t) => {
@@ -1916,4 +1817,367 @@ test('0026: a hand vote taken after a round closed with two votes reaches the de
   assert.deepEqual(seatsOf(html), ['OpenAI · Vote 3 Came true', 'Anthropic · Vote 1 Came true', 'Google · Reserved', 'Mistral · Vote 2 Came true']);
   assert.match(html, /Round 2 · 3 active, 1 reserved/);
   assert.match(html, /Mistral Medium 3\.2 · entered by hand by the founder/);
+});
+
+// ---------------------------------------------------------------- decision 0027: one batch at a time, unanimous items in one click, no countdown
+
+const pubRows = (s) => s.db.prepare('SELECT * FROM publications ORDER BY id').all();
+/** The unanimous list as the page shows it: [{ item, round, shown }] per ticked line. */
+const unanimousLines = (html) => [...html.matchAll(/<input type="checkbox" name="unanimous" value="([^"]+)" data-round="(\d+)" data-shown="([0-9a-f]{64})" checked>/g)]
+  .map((m) => ({ item: m[1], round: Number(m[2]), shown: m[3] }));
+
+test('0027: three jurors with the same verdict and every check passed are listed as unanimous, ticked; 2:1, a missing vote, a failed check are not', (t) => {
+  // Three of three agree, every check passes: listed, ticked, with speaker, quote and verdict.
+  let s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true']);
+  let [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, true, item.stops.join(' | '));
+  assert.equal(item.oneClick, true);
+  let html = s.desk.verdictPage();
+  const list = section(html, '<section class="card unanimous"');
+  assert.deepEqual(unanimousLines(list).map((x) => x.item), [item.id]);
+  assert.match(list, /Test Subject/);
+  assert.match(list, /<q lang="fr">Nous ferons X avant 2027\.<\/q>/);
+  assert.match(list, /data-v="came_true"/);
+  assert.match(list, /<button type="button" data-bulk class="primary">Confirm <span data-bulk-n>1<\/span><\/button>/);
+  assert.doesNotMatch(html, /class="card decision"/, 'nothing is left one by one: no item page under the list');
+
+  // 2 : 1: not listed; the item is reviewed one by one.
+  s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'not_came_true']);
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.oneClick, false);
+  html = s.desk.verdictPage();
+  assert.equal(section(html, '<section class="card unanimous"'), '');
+  assert.match(html, /class="card decision"/);
+
+  // A juror of the settings did not vote (two of three, both agree): not listed.
+  s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true']);
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, true, 'C works one by one');
+  assert.equal(item.oneClick, false);
+  assert.equal(section(s.desk.verdictPage(), '<section class="card unanimous"'), '');
+
+  // Three agree but a check the confirm path runs stops it (a missing English translation of the excerpt): not listed.
+  s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true'], { textEn: false });
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, false);
+  assert.match(item.stops.join(), /missing its French or English version/);
+  assert.equal(item.oneClick, false);
+  assert.equal(section(s.desk.verdictPage(), '<section class="card unanimous"'), '');
+});
+
+test('0027: an untick is logged, so after a restart the item is still reviewed one by one; Z takes it back', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true']);
+  let [item] = s.desk.verdictQueue().items;
+  assert.equal(item.oneClick, true);
+  const r = s.desk.confirmUnanimous([], null, [item.id]);
+  assert.match(r.toast, /1 item moved to the one-by-one queue; nothing was written/);
+  assert.equal(pubRows(s).length, 0);
+  assert.equal(readActions(s.logPath).at(-1).action, 'hold_one_by_one');
+  const restarted = createDesk({ db: s.db, packDirs: [s.packDir], unanimousJurors: TEST_JURORS, ...s.opts });
+  [item] = restarted.verdictQueue().items;
+  assert.equal(item.oneClick, false);
+  const html = restarted.verdictPage();
+  assert.equal(section(html, '<section class="card unanimous"'), '');
+  assert.match(html, new RegExp(`data-item="${item.id}"`), 'shown one by one');
+  s.desk.undo();
+  assert.equal(s.desk.verdictQueue().items[0].oneClick, true, 'undone: back in the list');
+});
+
+test('0027: the three jurors are the companies the decision names, whatever the settings switch on; a missing one keeps the item one by one', (t) => {
+  // The default desk: OpenAI, Anthropic and Mistral. Three votes with Gemini instead of Mistral: not listed.
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true']);
+  const desk = createDesk({ db: s.db, packDirs: [s.packDir], ...s.opts });
+  let [item] = desk.verdictQueue().items;
+  assert.equal(item.unanimous, true);
+  assert.equal(item.oneClick, false, 'Mistral has no vote');
+  // A round with Mistral's hand vote (decision 0026) and the two others, all agreeing: listed.
+  const t2 = setup(t);
+  importOne(t2);
+  writePack(t2);
+  const reply = `\`\`\`json\n${JSON.stringify({
+    verdict: 'came_true', rules_applied: ['EA-1', 'EV-1'], evidence: [{ source_id: t2.law, excerpt: 'X est en vigueur depuis 2025.', locator: '§2', pdf_page: null }],
+    reasoning: 'r', open_question_fr: null, open_question_en: null, summary_fr: 'X est en vigueur (Mistral).', summary_en: 'X is in force (Mistral).',
+  })}\n\`\`\``;
+  takeManualVote(t2.db, packPathOf(t2), reply, { member: 'mistral', model: 'Mistral Medium 3.2', checkOptions: { evidenceDir: t2.evidenceDir, textDir: t2.opts.textDir } });
+  closeRound(packPathOf(t2), { jury: { ...TEST_JURY, members: { ...TEST_JURY.members, mistral: { channel: 'manual', model: 'le-chat' } } } });
+  const desk2 = createDesk({ db: t2.db, packDirs: [t2.packDir], ...t2.opts });
+  [item] = desk2.verdictQueue().items;
+  assert.equal(item.oneClick, true, item.stops.join(' | '));
+});
+
+test('0027 review 2: a published item with a new unanimous round is not listed; it is corrected one by one', (t) => {
+  const s = setup(t);
+  importOne(s);
+  s.db.prepare("UPDATE claims SET deadline = '2027-12-31'").run();
+  const claim = { deadline: '2027-12-31' };
+  writePack(s, ['pending', 'pending'], { claim });
+  let [item] = s.desk.verdictQueue().items;
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
+  writePack(s, ['came_true', 'came_true', 'came_true'], { claim });
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, true);
+  assert.equal(item.unanimous, true);
+  assert.equal(item.oneClick, false);
+  assert.equal(section(s.desk.verdictPage(), '<section class="card unanimous"'), '');
+});
+
+test('0027 addendum: three jurors agreeing waive the PDF-open and publisher-tick acts; a split keeps both', (t) => {
+  // Unanimous, evidence quotes figures from an unopened PDF, publisher official and never ticked: listed and confirmable.
+  let s = setup(t, { pdfLaw: true, lawKind: 'official' });
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true']);
+  let [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, true, item.stops.join(' | '));
+  assert.equal(item.oneClick, true);
+  assert.deepEqual(item.waived, { pdfs: [s.law], publishers: ['JO'] });
+  const html = s.desk.verdictPage();
+  assert.match(section(html, '<section class="card unanimous"'), /original PDF not opened/);
+  // The item page names what was not done: the PDF and the unticked publisher.
+  assert.match(s.desk.verdictPage(item.id), /not required \(decision 0027 addendum\): source \d+ not opened; official publisher “JO” not ticked\./);
+  const r = s.desk.confirmUnanimous(unanimousLines(html), 3);
+  assert.equal(r.written.length, 1, JSON.stringify(r.refused));
+  // The confirm log line records what was waived, bulk or one by one.
+  assert.deepEqual(readActions(s.logPath).find((e) => e.action === 'confirm').waived, { pdfs: [s.law], publishers: ['JO'] });
+  {
+    const one = setup(t, { pdfLaw: true, lawKind: 'official' });
+    importOne(one);
+    writePack(one, ['came_true', 'came_true', 'came_true']);
+    const [x] = one.desk.verdictQueue().items;
+    one.desk.verdictAction({ item: x.id, round: 1, action: 'confirm', shown: shownOf(one, x.id), seconds: 2 });
+    assert.deepEqual(readActions(one.logPath).find((e) => e.action === 'confirm').waived, { pdfs: [one.law], publishers: ['JO'] });
+  }
+  // 2 : 1 with the same unopened PDF and unticked publisher: both stops stay.
+  s = setup(t, { pdfLaw: true, lawKind: 'official' });
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'not_came_true']);
+  [item] = s.desk.verdictQueue().items;
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'adopt', vote: 1 });
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, false);
+  assert.match(item.stops.join(), /open the original first \(O\)/);
+  assert.match(item.stops.join(), /tick it \(T\)/);
+  assert.equal(item.waived, null);
+  // A published item whose new round is three-to-nothing: both acts stay, and it is not listed.
+  s = setup(t, { pdfLaw: true, lawKind: 'official' });
+  importOne(s);
+  s.db.prepare("UPDATE claims SET deadline = '2027-12-31'").run();
+  writePack(s, ['pending', 'pending'], { claim: { deadline: '2027-12-31' } });
+  [item] = s.desk.verdictQueue().items;
+  s.desk.verdictAction({ item: item.id, action: 'tick_publisher' });
+  const nonce = new RegExp(`/original/${s.law}\\?view=([0-9a-f]{32})`).exec(s.desk.verdictPage(item.id))[1];
+  s.desk.markOpened(nonce, s.law);
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
+  assert.equal(pubRows(s).length, 1);
+  // A new round under another official publisher is not needed: a new round alone resets the PDF-open act.
+  writePack(s, ['came_true', 'came_true', 'came_true'], { claim: { deadline: '2027-12-31' } });
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.unanimous, true);
+  assert.equal(item.agreed, false);
+  assert.equal(item.waived, null);
+  assert.match(item.stops.join(), /open the original first \(O\)/);
+  assert.equal(item.oneClick, false);
+  // Unanimous but only two of the three jurors: no waiver either.
+  s = setup(t, { pdfLaw: true });
+  importOne(s);
+  writePack(s, ['came_true', 'came_true']);
+  [item] = s.desk.verdictQueue().items;
+  assert.match(item.stops.join(), /open the original first \(O\)/);
+});
+
+test('0027: a bulk confirmation writes the same ledger entry and log line as a confirmation one by one', (t) => {
+  const one = setup(t);
+  importOne(one);
+  writePack(one, ['came_true', 'came_true', 'came_true']);
+  const [a] = one.desk.verdictQueue().items;
+  one.desk.verdictAction({ item: a.id, round: roundOf(one, a.id), action: 'confirm', shown: shownOf(one, a.id), seconds: 10 });
+
+  const bulk = setup(t);
+  importOne(bulk);
+  writePack(bulk, ['came_true', 'came_true', 'came_true']);
+  const lines = unanimousLines(bulk.desk.verdictPage());
+  assert.equal(lines.length, 1);
+  const r = bulk.desk.confirmUnanimous(lines, 10);
+  assert.deepEqual([r.written.length, r.refused.length], [1, 0]);
+  assert.match(r.toast, /Confirmed 1 of 1 unanimous item/);
+
+  const strip = (p) => ({ ...p, id: null, confirmed_at: null });
+  assert.deepEqual(pubRows(bulk).map(strip), pubRows(one).map(strip), 'same snapshot, confirmed by the founder, same review seconds');
+  assert.equal(pubRows(bulk)[0].confirmed_by, 'founder');
+  // round_id hashes the time the round was closed, which differs between the two setups; it is the closed round's id in both.
+  const confirmLine = (s) => {
+    const { id: _i, at: _a, round_id: roundId, ...rest } = readActions(s.logPath).find((e) => e.action === 'confirm');
+    assert.equal(roundId, readRounds(packPathOf(s)).at(-1).id);
+    return rest;
+  };
+  assert.deepEqual(confirmLine(bulk), confirmLine(one));
+  assert.equal(bulk.desk.verdictQueue().items.length, 0, 'done');
+});
+
+test('0027: an item a check refuses at the bulk confirmation is not written and stays in the queue, with the reason', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true']);
+  const lines = unanimousLines(s.desk.verdictPage());
+  // Something changed after the list was shown: what C would publish is no longer what the founder saw.
+  s.db.prepare("UPDATE subjects SET name = 'Corrected Name'").run();
+  const r = s.desk.confirmUnanimous(lines, 4);
+  assert.deepEqual([r.written.length, r.refused.length], [0, 1]);
+  assert.match(r.refused[0].why, /out of date/);
+  assert.match(r.toast, /Confirmed 0 of 1.*1 refused and still in the queue: item #\d+: .*out of date/s);
+  assert.equal(pubRows(s).length, 0);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdicts').get().n, 0, 'the vote was not adopted either');
+  assert.equal(s.desk.verdictQueue().items.length, 1, 'still queued');
+  // The page's seconds are shared only over the lines that are written: a stale line takes none.
+  const fresh = unanimousLines(s.desk.verdictPage());
+  const r3 = s.desk.confirmUnanimous([{ ...fresh[0], shown: lines[0].shown }, fresh[0]], 10);
+  assert.deepEqual([r3.written.length, r3.refused.length], [1, 1]);
+  assert.equal(pubRows(s)[0].review_seconds, 10);
+  // An item that is not unanimous is refused by the bulk path, even if a request names it.
+  const t2 = setup(t);
+  importOne(t2);
+  writePack(t2, ['came_true', 'came_true']);
+  const [item] = t2.desk.verdictQueue().items;
+  const r2 = t2.desk.confirmUnanimous([{ item: item.id, round: roundOf(t2, item.id), shown: shownOf(t2, item.id) }], 1);
+  assert.equal(r2.written.length, 0);
+  assert.match(r2.refused[0].why, /not unanimous/);
+  assert.equal(pubRows(t2).length, 0);
+});
+
+test('0027: no countdown: C writes at once, there is no commit path, and no page or key list mentions a 5-second undo', async (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s);
+  const [item] = s.desk.verdictQueue().items;
+  const html = s.desk.verdictPage(item.id);
+  assert.doesNotMatch(html, /undoes within 5 s|5 seconds|5-second|Cancel/);
+  assert.match(html, /<kbd>C<\/kbd> publishes permanently, at once/);
+  const text = s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 7 });
+  assert.equal(pubRows(s).length, 1, 'written at once');
+  assert.equal(pubRows(s)[0].review_seconds, 7);
+  assert.match(text, /written to the ledger, entry #\d+/);
+  assert.equal(s.desk.commit, undefined);
+  assert.equal(s.desk.pending, undefined);
+  const client = readFileSync(new URL('../src/desk-assets/desk-client.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/desk-assets/desk.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(client, /countdown|\/api\/commit|X-Desk-View/i);
+  assert.doesNotMatch(css, /countdown/);
+  const { server, origin, token } = await startDeskServer(s.desk, { port: 0, evidenceDir: s.opts.evidenceDir });
+  t.after(() => server.close());
+  const port = server.address().port;
+  const headers = { Host: `127.0.0.1:${port}`, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' };
+  assert.equal((await call(port, { method: 'POST', path: '/api/commit', headers, body: '{"id":"x"}' })).status, 404);
+});
+
+test('0027: the bulk confirmation through HTTP needs the token like every write and reports what was written', async (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true']);
+  const { server, origin, token } = await startDeskServer(s.desk, { port: 0, evidenceDir: s.opts.evidenceDir });
+  t.after(() => server.close());
+  const port = server.address().port;
+  const host = `127.0.0.1:${port}`;
+  const lines = unanimousLines((await call(port, { path: '/verdicts', headers: { Host: host } })).body);
+  const body = JSON.stringify({ items: lines, seconds: 6 });
+  // Review blocker 1: a click within a second of the page being served (a double click) is refused, nothing written.
+  const soon = await call(port, { method: 'POST', path: '/api/confirm-unanimous', headers: { Host: host, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' }, body });
+  assert.equal(soon.status, 409);
+  assert.match(JSON.parse(soon.body).error, /less than a second/);
+  assert.equal(pubRows(s).length, 0);
+  s.advance(1_100);
+  const noToken = await call(port, { method: 'POST', path: '/api/confirm-unanimous', headers: { Host: host, Origin: origin, 'Content-Type': 'application/json' }, body });
+  assert.equal(noToken.status, 403);
+  assert.equal(pubRows(s).length, 0);
+  const ok = await call(port, { method: 'POST', path: '/api/confirm-unanimous', headers: { Host: host, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' }, body });
+  assert.equal(ok.status, 200);
+  const r = JSON.parse(ok.body);
+  assert.equal(r.ok, true);
+  assert.match(r.toast, /Confirmed 1 of 1/);
+  assert.equal(pubRows(s).length, 1);
+  assert.equal(pubRows(s)[0].review_seconds, 6);
+});
+
+test('0027: the desk shows one batch (pack folder) at a time; the default is the first with items waiting; keys cannot collide', (t) => {
+  const s = setup(t);
+  importOne(s);
+  // Two folders with the same name under different parents, and one named like the vague-or-hedged batch.
+  const dirA = join(s.dir, 'a', 'packs');
+  const dirB = join(s.dir, 'b', 'packs');
+  const dirV = join(s.dir, 'vague-or-hedged');
+  for (const d of [dirA, dirB, dirV]) mkdirSync(d, { recursive: true });
+  writePack({ ...s, packDir: dirB });
+  const desk = createDesk({ db: s.db, packDirs: [dirA, dirB, dirV], unanimousJurors: TEST_JURORS, batchRoot: s.dir, ...s.opts });
+  const [item] = desk.verdictQueue().items;
+  assert.equal(item.batch, 'pack:b/packs');
+  let html = desk.verdictPage();
+  assert.match(html, /<nav class="batches" aria-label="Batches">/);
+  assert.match(html, /<a href="\/verdicts\?batch=pack%3Ab%2Fpacks" aria-current="page">b\/packs · 1<\/a>/, 'the first batch with items waiting');
+  assert.match(html, /<a href="\/verdicts\?batch=pack%3Aa%2Fpacks">a\/packs · 0<\/a>/);
+  assert.match(html, /<a href="\/verdicts\?batch=pack%3Avague-or-hedged">vague-or-hedged · 0<\/a>/);
+  assert.match(html, /data-batch="pack:b\/packs"/);
+  assert.match(html, new RegExp(`data-item="${item.id}"`));
+  // Batch a/packs chosen: nothing of b/packs is shown, and the choice is kept for the next page.
+  html = desk.verdictPage(null, { batch: 'pack:a/packs' });
+  assert.match(html, /No verdicts waiting in this batch/);
+  assert.doesNotMatch(html, new RegExp(`data-item="${item.id}"`));
+  assert.match(desk.verdictPage(), /No verdicts waiting in this batch/);
+});
+
+test('0027: the default batch is the first with something to confirm, else the first with items waiting', (t) => {
+  const s = setup(t);
+  importOne(s);
+  const dirA = join(s.dir, 'a');
+  const dirB = join(s.dir, 'b');
+  for (const d of [dirA, dirB]) mkdirSync(d, { recursive: true });
+  // Batch a: the pack's round is not closed (waiting, nothing to confirm). Batch b: the same item, a closed round.
+  writePack({ ...s, packDir: dirA }, ['came_true', 'came_true'], { close: false });
+  let desk = createDesk({ db: s.db, packDirs: [dirA, dirB], unanimousJurors: TEST_JURORS, batchRoot: s.dir, ...s.opts });
+  assert.match(desk.verdictPage(), /data-batch="pack:a"/, 'nothing confirmable anywhere: the first with items waiting');
+  rmSync(join(dirA, 'c1.pack.json'));
+  // Batch a now holds a pack for a second item, accepted from the candidate queue, still without a closed round.
+  s.desk.candidateAction({ item: s.key(2), action: 'accept' });
+  writePack({ ...s, packDir: dirA }, ['came_true', 'came_true'], { close: false, claim: { quote_original: CANDIDATES[1].quote_original, quote_en: CANDIDATES[1].quote_en } });
+  writePack({ ...s, packDir: dirB });
+  desk = createDesk({ db: s.db, packDirs: [dirA, dirB], unanimousJurors: TEST_JURORS, batchRoot: s.dir, ...s.opts });
+  const items = desk.verdictQueue().items;
+  assert.ok(items.some((x) => x.batch === 'pack:a' && !x.canConfirm) && items.some((x) => x.batch === 'pack:b' && x.canConfirm), JSON.stringify(items.map((x) => [x.batch, x.canConfirm])));
+  assert.match(desk.verdictPage(), /data-batch="pack:b"/);
+});
+
+test('0027 review blocker 1: a held or doubled C cannot confirm the next item unseen', async (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s);
+  const { server, origin, token } = await startDeskServer(s.desk, { port: 0, evidenceDir: s.opts.evidenceDir });
+  t.after(() => server.close());
+  const port = server.address().port;
+  const host = `127.0.0.1:${port}`;
+  const headers = { Host: host, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' };
+  const item = s.desk.verdictQueue().items[0].id;
+  await call(port, { path: '/verdicts', headers: { Host: host } });
+  const body = JSON.stringify({ queue: 'verdict', item, round: 1, shown: s.desk.verdictView(item).shown, action: 'confirm', seconds: 3 });
+  const soon = await call(port, { method: 'POST', path: '/api/action', headers, body });
+  assert.equal(soon.status, 409);
+  assert.match(JSON.parse(soon.body).error, /less than a second/);
+  assert.equal(pubRows(s).length, 0);
+  s.advance(1_100);
+  assert.equal((await call(port, { method: 'POST', path: '/api/action', headers, body })).status, 200);
+  assert.equal(pubRows(s).length, 1);
+  // The browser ignores key repeat and waits a second after each page swap before C or the bulk button act.
+  const client = readFileSync(new URL('../src/desk-assets/desk-client.js', import.meta.url), 'utf8');
+  assert.match(client, /if \(ev\.repeat\) return;/);
+  assert.match(client, /function tooSoon\(\)/);
+  assert.match(client, /data\.action === 'confirm' && tooSoon\(\)/);
+  assert.match(client, /if \(tooSoon\(\)\) return;/);
 });

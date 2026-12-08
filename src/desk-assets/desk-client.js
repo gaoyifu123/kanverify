@@ -1,14 +1,11 @@
-// Review desk, browser side: keyboard shortcuts, the per-item timer, the 5-second confirmation
-// countdown, and the writes (always with the desk token in a header; the server refuses anything else).
+// Review desk, browser side: keyboard shortcuts, the per-item timer, the unanimous list's one-click
+// confirmation, and the writes (always with the desk token in a header; the server refuses anything else).
 //
 // The token arrives once in the address printed in the terminal, after '#': a fragment is never sent
 // to the server and never appears in a Referer. It is moved into this tab's sessionStorage and the
 // address is cleaned at once.
 //
-// After C the server holds a pending confirmation and tells only this page its id. The next item is
-// fetched and swapped into this same page, so the countdown keeps running here; after 5 seconds this
-// page asks the server to write it. If the page is closed or reloaded meanwhile, nobody asks and the
-// server writes nothing (design §5.3).
+// Decision 0027: C writes to the ledger at once and the next item follows; nothing waits to be cancelled.
 (() => {
   'use strict';
   const KEY = 'kanverify-desk-token';
@@ -41,7 +38,12 @@
   let lastActivity = Date.now();
   let openPanel = null;
   let busy = false;
-  let pendingConfirm = null; // { id, claimId, timer, tick, due }
+  // Review blocker 1 of 0027: C and the bulk button do nothing for a second after a page swap, so a held or doubled
+  // key or a double click cannot confirm the next item before it is seen. The server refuses it too.
+  let pageAt = Date.now();
+  function tooSoon() {
+    return Date.now() - pageAt < 1000;
+  }
 
   const $ = (sel) => document.querySelector(sel);
   function toast(text, { error = false } = {}) {
@@ -93,11 +95,9 @@
     }
   }
 
-  /** Shows another page of the desk without leaving this one, so a pending confirmation keeps its page. */
+  /** Fetches another page of the desk, to be swapped into this one. */
   async function fetchPage(url) {
-    // The server cancels a pending confirmation on any page load that is not from the view that pressed C.
-    const headers = pendingConfirm ? { 'X-Desk-View': pendingConfirm.id } : {};
-    const res = await fetch(url, { credentials: 'omit', headers });
+    const res = await fetch(url, { credentials: 'omit' });
     return new DOMParser().parseFromString(await res.text(), 'text/html');
   }
   async function go(url, { push = true, keepTimer = false } = {}) {
@@ -115,7 +115,7 @@
     }
   }
   /**
-   * After a confirmation ends: fresh header ("Today"), toasts and blockers for the item on screen.
+   * After the original PDF was opened: fresh header ("Today"), toasts and blockers for the item on screen.
    * The whole page is redrawn unless a panel is open or a field has focus; then only header and toasts.
    */
   async function refresh() {
@@ -136,11 +136,10 @@
   addEventListener('popstate', () => go(location.pathname + location.search, { push: false }));
 
   async function act(data, form = null) {
+    if (data.action === 'confirm' && tooSoon()) return;
     // The round the page shows goes with every action: the server refuses adopt, edit and confirm on newer votes.
     // So does the hash of what C would publish as this page shows it: the server refuses C on anything else (D16 review).
     const round = document.body.dataset.round === undefined ? undefined : Number(document.body.dataset.round);
-    // The countdown names the item as this page shows it; read before the next item replaces the page.
-    const line = data.action === 'confirm' ? $('button[data-act="confirm"]')?.dataset.toast : undefined;
     const r = await post('/api/action', { queue: document.body.dataset.queue, item: document.body.dataset.item, seconds, round, shown: document.body.dataset.shown, ...data });
     if (!r) return;
     if (r.error) {
@@ -148,86 +147,44 @@
       if (slot) { slot.textContent = r.error; slot.hidden = false; } else toast(r.error, { error: true });
       return;
     }
-    if (r.pending) startCountdown(r.pending, line);
     await go(r.next);
   }
 
   async function undo() {
-    if (pendingConfirm) stopCountdown();
     const r = await post('/api/undo', {});
     if (!r) return;
     if (r.error) toast(r.error, { error: true });
     else await go(r.next);
   }
 
-  function stopCountdown() {
-    clearTimeout(pendingConfirm.timer);
-    clearInterval(pendingConfirm.tick);
-    pendingConfirm.el?.remove();
-    pendingConfirm = null;
-  }
-  /** The undo panel (design/review-desk-v2.md §2.7): seconds left, the item, a cancel button and a bar. */
-  function countdownPanel(line, ms) {
-    const el = document.createElement('div');
-    el.className = 'countdown';
-    el.setAttribute('role', 'status');
-    el.setAttribute('aria-live', 'assertive');
-    const big = document.createElement('p');
-    big.className = 'big';
-    const what = document.createElement('p');
-    what.textContent = line;
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.setAttribute('data-undo', '');
-    const cap = document.createElement('kbd');
-    cap.textContent = 'Z';
-    cancel.append(cap, ' Cancel');
-    cancel.addEventListener('click', () => undo());
-    const bar = document.createElement('progress');
-    bar.max = ms;
-    el.append(big, what, cancel, bar);
-    return el;
-  }
-  function startCountdown({ id, ms, claimId }, line) {
-    const due = Date.now() + ms;
-    pendingConfirm = { id, claimId, due };
-    const render = () => {
-      if (!pendingConfirm) return;
-      let el = pendingConfirm.el;
-      if (!el || !el.isConnected) {
-        el = countdownPanel(line || `Item #${claimId}`, ms);
-        ($('#toasts') ?? document.body).prepend(el);
-        pendingConfirm.el = el;
-      }
-      const leftMs = Math.max(0, due - Date.now());
-      const text = `Publishing in ${Math.ceil(leftMs / 1000)} s · press Z to cancel`;
-      const big = el.querySelector('.big');
-      // Rewritten only when the second changes, so a screen reader is not flooded.
-      if (big.textContent !== text) big.textContent = text;
-      el.querySelector('progress').value = leftMs;
+  /**
+   * Decision 0027: the unanimous list. Ticked lines are confirmed one after another by the server, each through the
+   * same path as C, with the round and the hash of what C would publish that this page shows; unticked lines go to
+   * the one-by-one queue. No key: a click on the button only, so no key press publishes a whole list.
+   */
+  function wireBulk() {
+    const bulk = $('button[data-bulk]');
+    if (!bulk) return;
+    const boxes = () => [...document.querySelectorAll('input[type=checkbox][name="unanimous"]')];
+    const count = () => {
+      const n = bulk.querySelector('[data-bulk-n]');
+      if (n) n.textContent = String(boxes().filter((b) => b.checked).length);
     };
-    pendingConfirm.render = render;
-    pendingConfirm.tick = setInterval(render, 250);
-    pendingConfirm.timer = setTimeout(async () => {
-      const mine = pendingConfirm;
-      if (!mine || mine.id !== id) return;
-      clearInterval(mine.tick);
-      mine.el?.remove();
-      pendingConfirm = null;
-      // Wait for any other request of this page to finish, then ask once.
-      while (busy) await new Promise((r) => setTimeout(r, 50));
-      const r = await post('/api/commit', { id });
+    for (const b of boxes()) b.addEventListener('change', count);
+    bulk.addEventListener('click', async () => {
+      if (tooSoon()) return;
+      const all = boxes();
+      const items = all.filter((b) => b.checked).map((b) => ({ item: b.value, round: Number(b.dataset.round), shown: b.dataset.shown }));
+      const unticked = all.filter((b) => !b.checked).map((b) => b.value);
+      const r = await post('/api/confirm-unanimous', { items, unticked, seconds });
       if (!r) return;
       if (r.error) {
-        if (r.next) await go(r.next);
-        toast(r.error, { error: true });
+        const slot = bulk.closest('section')?.querySelector('.form-error');
+        if (slot) { slot.textContent = r.error; slot.hidden = false; } else toast(r.error, { error: true });
         return;
       }
-      // Redraw first (it drops every older toast and any stale blocker), then say what happened.
-      await refresh();
-      // The verdict page already shows the server's toast; elsewhere (the founder switched queue) say it here.
-      if (!$('#toasts')?.textContent.includes(r.toast)) toast(r.toast);
-    }, ms + 200);
+      await go(r.next);
+    });
   }
 
   // ---- panels
@@ -280,6 +237,7 @@
   /** Wires up the page that is showing: buttons, forms, the timer, the marked quote. */
   function init({ keepTimer = false } = {}) {
     if (!keepTimer) seconds = 0;
+    pageAt = Date.now();
     openPanel = null;
     collapseOnNewItem();
     for (const form of document.querySelectorAll('form.dialog')) {
@@ -290,7 +248,7 @@
     for (const a of document.querySelectorAll('.tabs a')) {
       a.addEventListener('click', (ev) => { ev.preventDefault(); go(a.getAttribute('href')); });
     }
-    if (pendingConfirm) { pendingConfirm.el = null; pendingConfirm.render(); }
+    wireBulk();
     const mark = document.querySelector('.source-text mark');
     if (mark) {
       const box = mark.closest('.source-text');
@@ -299,13 +257,14 @@
   }
 
   // ---- keys (not while typing in a field)
-  const typing = (t) => t instanceof HTMLElement && (t.isContentEditable || (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) && t.type !== 'radio'));
+  const typing = (t) => t instanceof HTMLElement && (t.isContentEditable || (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) && t.type !== 'radio' && t.type !== 'checkbox'));
   // The "More" menu closes on Esc and on a click outside it (a click inside it is handled by its buttons).
   const closeMenus = (keep = null) => {
     for (const m of document.querySelectorAll('details.more[open]')) if (m !== keep) m.removeAttribute('open');
   };
   addEventListener('click', (ev) => closeMenus(ev.target instanceof Element ? ev.target.closest('details.more') : null));
   addEventListener('keydown', (ev) => {
+    if (ev.repeat) return;
     if (ev.key === 'Escape' && $('details.more[open]')) { ev.preventDefault(); closeMenus(); return; }
     if (openPanel) {
       if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }

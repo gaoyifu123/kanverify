@@ -1,7 +1,9 @@
 // The local review desk (design/review-desk.md, including "总协调的决定"). Two queues:
 //   A  flagged candidates: accept into the workspace claims table, or reject, skip, undo;
 //   B  verdicts: read an evidence pack and its vote files, adopt a vote or edit the summary,
-//      then confirm into the ledger after a 5-second undo window; or send back, reject the claim.
+//      then confirm into the ledger (written at once, decision 0027); or send back, reject the claim.
+//      The verdict queue shows one batch (pack folder) at a time; at its top, the items all jurors agree on
+//      and that pass every check are listed to be confirmed in one click, each through the same confirm path.
 // Plus `auto-import`: unflagged candidates that pass the verbatim check go straight into claims.
 //
 // Everything the database has no place for (reject, skip, send back, removed claims, auto
@@ -17,7 +19,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DEFAULT_EVIDENCE_DIR, evidencePath } from './archive.js';
@@ -45,10 +47,15 @@ const ASSETS = {
   '/assets/desk-client.js': [resolve(here, 'desk-assets/desk-client.js'), 'text/javascript; charset=utf-8'],
 };
 export const DEFAULT_PORT = 4818;
-export const CONFIRM_WINDOW_MS = 5_000;
-// A pending confirmation is written only if the page that started it asks within this long after
-// the 5-second window. A page closed or reloaded never asks, so nothing is written (design §5.3).
-export const COMMIT_GRACE_MS = 2_000;
+// Batch keys: 'pack:<folder relative to data/candidates>' for a pack folder, 'direct' for the vague and hedged items,
+// which have no pack (decision 0012 A5). The prefix keeps the two kinds apart, the relative path keeps folders apart.
+export const DIRECT_BATCH = 'direct';
+// Decision 0027: the three jurors whose agreement lists an item as unanimous (Codex, Claude, Mistral), whatever the
+// settings switch on today. Not read from the settings file, so a malformed one cannot break /verdicts.
+export const UNANIMOUS_JURORS = Object.freeze(['openai', 'anthropic', 'mistral']);
+// Review blocker 1 of 0027: C or the bulk button within this long after a verdict page was served is refused, so a
+// held or doubled key cannot confirm the next item before it is seen.
+export const MIN_PAGE_MS = 1_000;
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_SECONDS = 24 * 3600;
 
@@ -153,7 +160,7 @@ export function appendAction(path, fields, now = new Date()) {
 
 // Lines that record what happened around an item, not a decision on it: they never count as its last action
 // (Fable re-check F: an old PDF link must not bring a sent-back item back).
-const NOT_DECISIONS = new Set(['opened_original', 'round_ingested', 'tick_publisher']);
+const NOT_DECISIONS = new Set(['opened_original', 'round_ingested', 'tick_publisher', 'hold_one_by_one']);
 
 /** The log with undone entries taken out: last effective decision per queue and item. */
 export function actionState(entries) {
@@ -390,17 +397,22 @@ function snapshotDiff(a, b) {
  */
 export function createDesk({
   db, logPath = DEFAULT_LOG_PATH, reviewPath = null, packDirs = [], evidenceDir = DEFAULT_EVIDENCE_DIR, textDir = DEFAULT_TEXT_DIR,
-  now = () => new Date(), confirmWindowMs = CONFIRM_WINDOW_MS,
+  now = () => new Date(),
+  // Decision 0027: the companies that must all have voted the same (tests use their own); see UNANIMOUS_JURORS.
+  unanimousJurors = UNANIMOUS_JURORS,
+  // Batch names are pack folders relative to this folder.
+  batchRoot = DEFAULT_CANDIDATES_DIR,
   // Who the log names for decisions made through this desk object: the founder at the desk, or
   // 'coordinator' when a batch the founder approved is applied by scripts/apply-triage.mjs.
   actor = 'founder',
 }) {
   const opts = { evidenceDir, textDir };
   const undoStack = [];
-  let pending = null;
-  let abandoned = null;
   let toast = null;
-  const pendingActive = () => (pending && now().getTime() - pending.startedAt <= confirmWindowMs + COMMIT_GRACE_MS ? pending : null);
+  // The batch the founder last picked (?batch= or an item of it); null until then: see verdictPage for the default.
+  let chosenBatch = null;
+  // When a verdict page was last served (review blocker 1 of 0027); null until one was.
+  let pageServedAt = null;
   const unitsCache = new Map();
   const fileCache = new Map();
 
@@ -1018,13 +1030,18 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const stops = [...core.stops];
     const figures = pdfsWithFigures(core.after.state);
     const toOpen = figures.filter((id) => !opened.has(`${claimId}|${core.round}|${id}`));
-    if (toOpen.length > 0) stops.push(`the evidence quotes figures from a PDF: open the original first (O) — source ${toOpen.join(', source ')}; the transcription is checked by one model only`);
     const officials = untickedOfficials(core.after.state, actions.ticked);
-    for (const o of officials) stops.push(`first use of the official publisher “${o.publisher}”: check that it is an official body and tick it (T)`);
-    if (pendingActive() && pending.claimId !== claimId) stops.push('another confirmation is in its 5-second window; wait for it');
+    // Decision 0027 addendum: when the three jurors agree on a never-published item, these two acts do not apply.
+    const agreed = juryAgrees(core);
+    if (!agreed) {
+      if (toOpen.length > 0) stops.push(`the evidence quotes figures from a PDF: open the original first (O) — source ${toOpen.join(', source ')}; the transcription is checked by one model only`);
+      for (const o of officials) stops.push(`first use of the official publisher “${o.publisher}”: check that it is an official body and tick it (T)`);
+    }
+    const waived = agreed && (toOpen.length > 0 || officials.length > 0) ? { pdfs: toOpen, publishers: officials.map((o) => o.publisher) } : null;
     const origin = actions.originOf.get(claimId) ?? null;
     return {
-      ...core, roundId: entry.roundId ?? null, stops, canConfirm: stops.length === 0, figures, toOpen, officials,
+      ...core, roundId: entry.roundId ?? null, stops, canConfirm: stops.length === 0, figures, toOpen: agreed ? [] : toOpen, officials: agreed ? [] : officials,
+      agreed, waived,
       // What C would publish, as this page shows it: the page sends it back with C, and C is refused on any other.
       shown: sha256Of(Buffer.from(core.after.snapshot ?? '', 'utf8')),
       entered: origin === 'auto_accept' ? 'auto' : origin ? 'candidate' : null,
@@ -1048,12 +1065,34 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const actions = actionState(entries);
     actions.originOf = new Map();
     actions.ticked = new Set();
+    // Decision 0027: items unticked in the unanimous list are reviewed one by one, also after a restart.
+    actions.held = new Set();
     for (const e of actions.effective) {
+      if (e.action === 'hold_one_by_one') actions.held.add(e.item);
       if (ACCEPTED.has(e.action) && e.claim_id !== null && e.claim_id !== undefined) actions.originOf.set(e.claim_id, e.action);
       if (e.action === 'tick_publisher' && typeof e.publisher_key === 'string') actions.ticked.add(e.publisher_key);
     }
     return actions;
   }
+
+  /**
+   * Decision 0027: the three jurors (unanimousJurors) each gave a valid vote in the newest round, all votes agree, C
+   * would publish that verdict from a vote (pre-selected or adopted, not edited), and the item was never published
+   * (a correction of a published verdict is reviewed one by one: 0027 review point 2).
+   */
+  function juryAgrees(core) {
+    if (core.direct || core.published > 0 || !core.unanimous) return false;
+    if ((core.preselect ?? core.adopted) === null) return false;
+    if (!unanimousJurors.every((provider) => core.valid.some((x) => x.vote.provider === provider))) return false;
+    return core.after.state.verdict?.verdict === core.valid[0].vote.verdict;
+  }
+  /** Listed in the unanimous list: the jury agrees, C is allowed (every other check passes), and it was not unticked. */
+  const isOneClick = (view, held) => view.agreed && view.canConfirm && !held.has(view.id);
+  function batchKey(dir) {
+    const rel = relative(resolve(batchRoot), resolve(dir));
+    return `pack:${rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel.split(/[\\/]/).join('/') : resolve(dir)}`;
+  }
+  const batchOf = (entry) => (entry.direct ? DIRECT_BATCH : batchKey(dirname(entry.p.path)));
 
   function verdictQueue() {
     const entries = readActions(logPath);
@@ -1062,7 +1101,6 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const actions = deskActions(entries);
     const items = [];
     for (const entry of byClaim.values()) {
-      if (pendingActive()?.claimId === entry.claim.id) continue;
       const la = actions.last.get(`verdict|c${entry.claim.id}`);
       // Sent back: away until something it was sent back for changes: the claim, its verdict or evidence
       // (Fable re-check C: a translation fixed in the workspace brings it back), or for a judged item the pack,
@@ -1080,7 +1118,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
       }
       // Done: the verdict is from the newest round and the ledger already says exactly this.
       if (!view.stale && !view.early && view.current && view.after.snapshot === view.current) continue;
-      items.push({ ...view, skippedAt: la?.action === 'skip' ? la.at : null });
+      items.push({ ...view, batch: batchOf(entry), oneClick: isOneClick(view, actions.held), skippedAt: la?.action === 'skip' ? la.at : null });
     }
     items.sort((a, b) => (a.skippedAt ? 1 : 0) - (b.skippedAt ? 1 : 0) || (a.skippedAt ?? '').localeCompare(b.skippedAt ?? '')
       || a.group - b.group || a.claimId - b.claimId);
@@ -1196,15 +1234,27 @@ ${p.pack.claim?.quote_original}`) ?? [];
       return `Skipped item #${claimId}; it moves to the end. Z to undo`;
     }
     if (action === 'confirm') {
+      // Decision 0027: written at once, no undo window. The view was just computed from the files and the database,
+      // and the page's round was checked above, so a newer round or a changed round file is caught here.
       if (!view.canConfirm) throw new DeskError(`cannot confirm: ${view.stops.join('; ')}`);
       // D16 review: a file outside the database (a translation, a vote) can change between the page view and C.
       if (shownSnapshot !== view.shown) throw new DeskError('the page is out of date: what C would publish has changed since this page was shown; reload the page and look again');
-      if (pendingActive()) throw new DeskError('another confirmation is in its 5-second window; wait for it');
-      pending = {
-        id: randomUUID(), claimId, item, round: view.round, direct: view.direct, adoptVote: view.preselect, snapshot: view.after.snapshot, seconds,
-        startedAt: now().getTime(), packSha256: p?.packSha256 ?? null, roundId: view.roundId ?? null, quoteSha256: claimQuoteSha(view.ws.claim),
-      };
-      return `Item #${claimId} will be written to the ledger in ${Math.round(confirmWindowMs / 1000)} s. Z to cancel (nothing will be written)`;
+      const publicationId = inTransaction(db, () => {
+        if (view.preselect) applyVote(p, claimId, view.preselect, view.round);
+        const snap = db.prepare('SELECT snapshot FROM publishable WHERE claim_id = ?').get(claimId)?.snapshot ?? null;
+        if (snap !== view.after.snapshot) throw new DeskError('what would be published is not what the page showed; nothing was written');
+        // No date passed: confirm() applies the deadline rule on this machine's date (only tests pass one).
+        const pubId = confirm(db, claimId, 'founder', { reviewSeconds: seconds });
+        log({
+          queue: 'verdict', item, action: 'confirm', claim_id: claimId, quote_sha256: claimQuoteSha(view.ws.claim), round: view.round,
+          adopted_vote: view.preselect, publication_id: pubId, pack_sha256: p?.packSha256 ?? null, round_id: view.roundId ?? null,
+          // Decision 0027 addendum: the PDFs not opened and publishers not ticked because the three jurors agreed.
+          waived: view.waived ?? null,
+        });
+        return pubId;
+      });
+      undoStack.push({ action: 'confirm', claim_id: claimId, publication_id: publicationId });
+      return `Item #${claimId} written to the ledger, entry #${publicationId}${seconds !== null ? ` (${seconds} s)` : ''}. From now on it can only be withdrawn, and the withdrawal is public.`;
     }
     throw new DeskError(`unknown verdict action ${action}`);
   }
@@ -1222,47 +1272,62 @@ ${p.pack.claim?.quote_original}`) ?? [];
     });
   }
 
-  /** Writes the pending confirmation, if its window is over, the newest round is still the one shown, and nothing changed. */
-  function commit(id) {
-    if (!pending || pending.id !== id) throw new DeskError('there is no such pending confirmation; nothing was written');
-    const p0 = pending;
-    const elapsed = now().getTime() - p0.startedAt;
-    if (elapsed < confirmWindowMs) throw new DeskError(`the ${Math.round(confirmWindowMs / 1000)}-second window is not over; nothing was written`);
-    pending = null;
-    if (elapsed > confirmWindowMs + COMMIT_GRACE_MS) throw new DeskError(`item #${p0.claimId}: the confirmation was abandoned (the page was closed, reloaded or asleep); nothing was written`);
-    // Always, not only for a pre-selected vote: newer votes since the page was shown stop the commit.
-    const entry = scan().byClaim.get(p0.claimId);
-    if (!entry || (!p0.direct && (entry.round !== p0.round || entry.roundId !== p0.roundId || entry.p.packSha256 !== p0.packSha256))) {
-      throw new DeskError(`item #${p0.claimId}: new votes arrived during the window (round ${entry?.round ?? '?'}, the page showed round ${p0.round}); nothing was written`);
+  /**
+   * Decision 0027: confirms the ticked items of the unanimous list, one after another, each through verdictAction's
+   * confirm, the path C takes (same checks, same ledger entry, confirmed by the founder). An item that is no longer
+   * unanimous, or that a check refuses, is not written and stays in the queue; the result says why.
+   * `lines` are [{ item, round, shown }] as the page showed them; `seconds` is the page's time, shared out evenly.
+   * `unticked` are the item ids left unticked: they leave the list and are reviewed one by one.
+   */
+  function confirmUnanimous(lines, seconds, unticked = []) {
+    if (!Array.isArray(lines) || !Array.isArray(unticked)) throw new DeskError('items must be a list');
+    if (lines.length === 0 && unticked.length === 0) throw new DeskError('nothing was ticked or unticked');
+    const listed = new Map(verdictQueue().items.filter((x) => x.oneClick).map((x) => [x.id, x]));
+    // An untick is logged (review point 4), so the item stays one by one after a restart; Z takes it back.
+    for (const id of new Set(unticked.map(String))) {
+      const x = listed.get(id);
+      if (!x) continue;
+      undoStack.push(log({ queue: 'verdict', item: id, action: 'hold_one_by_one', claim_id: x.claimId, round: x.round }));
     }
-    if (!p0.direct && entry.p.roundProblems.length > 0) {
-      throw new DeskError(`item #${p0.claimId}: the files of the jury round changed during the window (${entry.p.roundProblems.join('; ')}); nothing was written`);
+    // The page's seconds are shared over the lines that will be written (review point 5): those still listed and
+    // showing what C would publish now. A line refused later by the ledger itself keeps no seconds back.
+    const total = cleanSeconds(seconds);
+    const writable = lines.filter((l) => listed.get(String(l?.item ?? ''))?.shown === l?.shown && listed.get(String(l.item)).round === (l.round ?? null)).length;
+    const share = total === null || writable === 0 ? null : Math.round(total / writable);
+    const written = [];
+    const refused = [];
+    for (const line of lines) {
+      const item = String(line?.item ?? '');
+      try {
+        if (!listed.has(item)) throw new DeskError('not unanimous any more, or not every juror voted, or a check stops it; review it one by one');
+        verdictAction({ item, action: 'confirm', round: line?.round ?? null, shown: typeof line?.shown === 'string' ? line.shown : null, seconds: share });
+        written.push(item);
+      } catch (error) {
+        refused.push({ item, why: error.message });
+      }
     }
-    const publicationId = inTransaction(db, () => {
-      if (p0.adoptVote) applyVote(entry.p, p0.claimId, p0.adoptVote, p0.round);
-      const snap = db.prepare('SELECT snapshot FROM publishable WHERE claim_id = ?').get(p0.claimId)?.snapshot ?? null;
-      if (snap !== p0.snapshot) throw new DeskError('the item changed during the window, so what would be published is not what you saw; nothing was written');
-      // No date passed: confirm() applies the deadline rule on this machine's date (only tests pass one).
-      const pubId = confirm(db, p0.claimId, 'founder', { reviewSeconds: p0.seconds });
-      log({
-        queue: 'verdict', item: p0.item, action: 'confirm', claim_id: p0.claimId, quote_sha256: p0.quoteSha256, round: p0.round,
-        adopted_vote: p0.adoptVote, publication_id: pubId, pack_sha256: p0.packSha256, round_id: p0.roundId,
-      });
-      return pubId;
-    });
-    undoStack.push({ action: 'confirm', claim_id: p0.claimId, publication_id: publicationId });
-    return { publicationId, claimId: p0.claimId, seconds: p0.seconds };
+    const name = (item) => `item #${item.replace(/^c/, '')}`;
+    const moved = unticked.length ? `${unticked.length} item${unticked.length === 1 ? '' : 's'} moved to the one-by-one queue` : '';
+    if (lines.length === 0) return { written, refused, toast: `${moved}; nothing was written.` };
+    const toastText = `Confirmed ${written.length} of ${lines.length} unanimous item${lines.length === 1 ? '' : 's'}; each is a ledger entry confirmed by you.`
+      + (moved ? ` ${moved}.` : '')
+      + (refused.length ? ` ${refused.length} refused and still in the queue: ${refused.map((r) => `${name(r.item)}: ${r.why}`).join('; ')}` : '');
+    return { written, refused, toast: toastText };
+  }
+
+  /** Review blocker 1: called when a verdict page is served; tooSoon() refuses C or the bulk button within MIN_PAGE_MS. */
+  function pageServed() {
+    pageServedAt = now().getTime();
+  }
+  function checkNotTooSoon() {
+    if (pageServedAt !== null && now().getTime() - pageServedAt < MIN_PAGE_MS) {
+      throw new DeskError('the page changed less than a second ago (a held or doubled key?); look at it, then confirm again');
+    }
   }
 
   // ------------------------------------------------ undo
 
   function undo() {
-    if (pending) {
-      const { claimId, item } = pending;
-      pending = null;
-      abandoned = null;
-      return { toast: `Cancelled: item #${claimId} was not written to the ledger.`, queue: 'verdict', item };
-    }
     const top = undoStack.at(-1);
     if (!top) throw new DeskError('nothing to undo since the desk was started');
     if (top.action === 'confirm') throw new DeskError(`Written to the ledger (item #${top.claim_id}, entry #${top.publication_id}); it can only be withdrawn in the workspace`);
@@ -1330,33 +1395,9 @@ ${p.pack.claim?.quote_original}`) ?? [];
 
   // ------------------------------------------------ pages
 
-  /** What a page says about a confirmation in its window. The page never gets the pending id: only the page that pressed C can commit. */
-  function pendingInfo() {
-    if (pendingActive()) return { claimId: pending.claimId, state: 'active' };
-    if (pending) return { claimId: pending.claimId, state: 'abandoned' };
-    if (abandoned) return { claimId: abandoned.claimId, state: 'abandoned' };
-    return null;
-  }
-  /**
-   * A full page load that does not come from the view that pressed C ends that confirmation's window
-   * at once: the view was reloaded or left, and design §5.3 says nothing is written then. The safe
-   * direction, so it may happen on a GET; it writes nothing anywhere.
-   */
-  function pageLoaded(viewId) {
-    if (pendingActive() && viewId !== pending.id) {
-      abandoned = { claimId: pending.claimId };
-      pending = null;
-    }
-  }
-
-  /** Called before every write: clears the last toast and drops a confirmation whose page never came back. */
+  /** Called before every write: clears the last toast. */
   function beginWrite() {
     toast = null;
-    abandoned = null;
-    if (pending && !pendingActive()) {
-      abandoned = { claimId: pending.claimId };
-      pending = null;
-    }
   }
 
   function candidatePage(wanted) {
@@ -1366,18 +1407,46 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const view = chosen ? candidateView(chosen) : null;
     const sameSource = view ? q.items.filter((x) => x.file.source.id === view.source.id) : [];
     return renderCandidatePage({
-      today: today(), counts: { candidates: q.items.length, verdicts: vq.items.length }, toast: toast?.queue === 'candidate' ? toast.text : null, pending: pendingInfo(),
+      today: today(), counts: { candidates: q.items.length, verdicts: vq.items.length }, toast: toast?.queue === 'candidate' ? toast.text : null,
       view, files: q.files, reviewMissing: !!q.reviewMissing, byId: q.byId ?? new Map(),
       position: view ? { n: sameSource.indexOf(chosen) + 1, of: sameSource.length } : null,
       onlySkipped: q.items.length > 0 && q.items.every((x) => x.skippedAt),
     });
   }
 
-  /** @param {{ nonce?: boolean }} [o] false for a page another site loaded: it cannot read the page, so it gets no link nonce (Fable re-check F) */
-  function verdictPage(wanted, { nonce = true } = {}) {
+  /** The batches (pack folders, in the desk's order, then the vague and hedged items) with their counts. */
+  function batchesOf(items) {
+    const names = [...new Set(packDirs.map((d) => batchKey(d)))];
+    if (items.some((x) => x.batch === DIRECT_BATCH)) names.push(DIRECT_BATCH);
+    for (const x of items) if (!names.includes(x.batch)) names.push(x.batch);
+    return names.map((name) => {
+      const inBatch = items.filter((x) => x.batch === name);
+      return { name, waiting: inBatch.length, unanimous: inBatch.filter((x) => x.oneClick).length, confirmable: inBatch.filter((x) => x.canConfirm).length };
+    });
+  }
+
+  /**
+   * @param {{ nonce?: boolean, batch?: string|null }} [o] nonce false for a page another site loaded: it cannot read the page,
+   * so it gets no link nonce (Fable re-check F); batch: the batch picked (?batch=), kept for the next pages.
+   */
+  function verdictPage(wanted, { nonce = true, batch = null } = {}) {
     const vq = verdictQueue();
     const q = candidateQueue();
-    const chosen = vq.items.find((x) => x.id === wanted) ?? vq.items[0] ?? null;
+    const batches = batchesOf(vq.items);
+    const known = (name) => (name && batches.some((b) => b.name === name) ? name : null);
+    const wantedItem = vq.items.find((x) => x.id === wanted) ?? null;
+    if (wantedItem) chosenBatch = wantedItem.batch;
+    else if (known(batch)) chosenBatch = batch;
+    // The default: the first batch with something C or the unanimous list can confirm, else the first with items waiting.
+    const current = known(chosenBatch) ?? batches.find((b) => b.confirmable > 0)?.name ?? batches.find((b) => b.waiting > 0)?.name ?? batches[0]?.name ?? null;
+    const inBatch = vq.items.filter((x) => x.batch === current);
+    const oneByOne = inBatch.filter((x) => !x.oneClick);
+    const chosen = wantedItem ?? oneByOne[0] ?? null;
+    const subjectName = (claim) => db.prepare('SELECT name FROM subjects WHERE id = ?').get(claim.subject_id)?.name ?? `person #${claim.subject_id}`;
+    const unanimous = inBatch.filter((x) => x.oneClick).map((x) => ({
+      id: x.id, claimId: x.claimId, round: x.round, shown: x.shown, speaker: subjectName(x.ws.claim), quote: x.ws.claim.quote_original,
+      lang: x.ws.claim.lang, verdict: x.after.state.verdict.verdict, waived: x.waived,
+    }));
     const subject = chosen ? db.prepare('SELECT * FROM subjects WHERE id = ?').get(chosen.ws.claim.subject_id) : null;
     const origin = chosen ? sourceRow(chosen.ws.claim.source_id) : null;
     const sources = new Map();
@@ -1385,23 +1454,23 @@ ${p.pack.claim?.quote_original}`) ?? [];
       const row = sourceRow(s.source_id);
       if (row) sources.set(row.id, row);
     }
+    const at = chosen ? oneByOne.indexOf(chosen) : -1;
     return renderVerdictPage({
-      today: today(), counts: { candidates: q.items.length, verdicts: vq.items.length }, toast: toast?.queue === 'verdict' ? toast.text : null, pending: pendingInfo(),
+      today: today(), counts: { candidates: q.items.length, verdicts: vq.items.length }, toast: toast?.queue === 'verdict' ? toast.text : null,
       view: chosen, subject, origin, sources, originUnits: chosen && (chosen.entered === 'auto' || chosen.direct) && origin ? unitsOf(origin) : null,
       viewNonce: chosen && nonce ? newViewNonce(chosen.claimId, chosen.round) : null, standard: loadStandard(),
-      position: chosen ? { n: vq.items.indexOf(chosen) + 1, of: vq.items.length } : null, unlinked: vq.unlinked,
-      onlySkipped: vq.items.length > 0 && vq.items.every((x) => x.skippedAt),
+      position: at >= 0 ? { n: at + 1, of: oneByOne.length } : null, unlinked: vq.unlinked,
+      onlySkipped: oneByOne.length > 0 && oneByOne.every((x) => x.skippedAt),
+      batches, batch: current, unanimous,
     });
   }
 
   return {
     candidateQueue, candidateView: (id) => findCandidate(id), verdictQueue, verdictView: (id) => findVerdict(id),
-    candidateAction, verdictAction, commit, undo, today, candidatePage, verdictPage,
+    candidateAction, verdictAction, confirmUnanimous, pageServed, checkNotTooSoon, undo, today, candidatePage, verdictPage,
     setToast: (text, queue) => { toast = text ? { text, queue } : null; },
-    pageLoaded,
     beginWrite,
     markOpened,
-    get pending() { return pending; },
     sourceRow,
   };
 }
@@ -1536,13 +1605,12 @@ export function deskHandler(desk, { token, origin, evidenceDir = DEFAULT_EVIDENC
 
 function handleGet(desk, url, res, evidenceDir, req) {
   const path = url.pathname;
-  // Only pages the desk's own tabs load count; another site's image or link request does not end a window.
-  if (['/', '/candidates', '/verdicts'].includes(path) && req.headers['sec-fetch-site'] !== 'cross-site') {
-    desk.pageLoaded(typeof req.headers['x-desk-view'] === 'string' ? req.headers['x-desk-view'] : null);
-  }
   if (path === '/' || path === '/candidates') return send(res, 200, 'text/html; charset=utf-8', desk.candidatePage(url.searchParams.get('item')));
   if (path === '/verdicts') {
-    return send(res, 200, 'text/html; charset=utf-8', desk.verdictPage(url.searchParams.get('item'), { nonce: req.headers['sec-fetch-site'] !== 'cross-site' }));
+    // Another site's page load does not pick the batch either (it cannot read the page, but it could move the founder's view).
+    const own = req.headers['sec-fetch-site'] !== 'cross-site';
+    desk.pageServed();
+    return send(res, 200, 'text/html; charset=utf-8', desk.verdictPage(url.searchParams.get('item'), { nonce: own, batch: own ? url.searchParams.get('batch') : null }));
   }
   if (Object.hasOwn(ASSETS, path)) {
     const [file, type] = ASSETS[path];
@@ -1580,31 +1648,27 @@ function handlePost(desk, path, body, res) {
     const queue = body.queue === 'verdict' ? 'verdict' : body.queue === 'candidate' ? 'candidate' : null;
     if (!queue) throw new DeskError('unknown queue');
     const args = { item: String(body.item ?? ''), action: String(body.action ?? ''), seconds: body.seconds ?? null, reason: body.reason, note: typeof body.note === 'string' ? body.note : null, fields: body.fields && typeof body.fields === 'object' ? body.fields : null, vote: body.vote, round: body.round, source: body.source, shown: typeof body.shown === 'string' ? body.shown : null };
+    if (queue === 'verdict' && args.action === 'confirm') desk.checkNotTooSoon();
     const text = queue === 'candidate' ? desk.candidateAction(args) : desk.verdictAction(args);
-    // After C the page that pressed it shows its own countdown; a stored toast would go stale.
-    desk.setToast(args.action === 'confirm' ? null : text, queue);
+    desk.setToast(text, queue);
     // Adopting or editing stays on the same item; everything else moves on.
     const stay = ['adopt', 'edit'].includes(args.action);
-    // Only the page that pressed C learns the pending id; it commits after the window, or nothing is written.
-    const pend = args.action === 'confirm' && desk.pending ? { id: desk.pending.id, ms: CONFIRM_WINDOW_MS, claimId: desk.pending.claimId } : null;
-    return sendJson(res, 200, { ok: true, toast: text, next: pageOf(queue, stay ? args.item : null), pending: pend });
+    return sendJson(res, 200, { ok: true, toast: text, next: pageOf(queue, stay ? args.item : null) });
+  }
+  if (path === '/api/confirm-unanimous') {
+    // Decision 0027: the ticked lines of the unanimous list, each confirmed through the same path as C.
+    if (!Array.isArray(body.items)) throw new DeskError('items must be a list');
+    desk.checkNotTooSoon();
+    const lines = body.items.map((x) => ({ item: String(x?.item ?? ''), round: x?.round ?? null, shown: typeof x?.shown === 'string' ? x.shown : null }));
+    const unticked = Array.isArray(body.unticked) ? body.unticked.map((x) => String(x)) : [];
+    const r = desk.confirmUnanimous(lines, body.seconds ?? null, unticked);
+    desk.setToast(r.toast, 'verdict');
+    return sendJson(res, 200, { ok: true, toast: r.toast, written: r.written, refused: r.refused, next: '/verdicts' });
   }
   if (path === '/api/undo') {
     const r = desk.undo();
     desk.setToast(r.toast, r.queue);
     return sendJson(res, 200, { ok: true, toast: r.toast, next: pageOf(r.queue, r.item) });
-  }
-  if (path === '/api/commit') {
-    try {
-      const r = desk.commit(String(body.id ?? ''));
-      const text = `Item #${r.claimId} written to the ledger, entry #${r.publicationId}${r.seconds !== null ? ` (${r.seconds} s)` : ''}. From now on it can only be withdrawn, and the withdrawal is public.`;
-      desk.setToast(text, 'verdict');
-      return sendJson(res, 200, { ok: true, toast: text, next: '/verdicts' });
-    } catch (error) {
-      const text = `Not written to the ledger: ${error.message}`;
-      desk.setToast(text, 'verdict');
-      return sendJson(res, 409, { ok: false, error: text, next: '/verdicts' });
-    }
   }
   return sendJson(res, 404, { ok: false, error: 'Not found.' });
 }

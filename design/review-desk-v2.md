@@ -29,7 +29,7 @@ These steps touch `desk-view.js`, `desk.css` and `desk-client.js`, plus **one li
 | A4 | Verdict page regions in the new order: banners, promise, decision, jury and evidence, Details (§2.2) | `desk-view.js` `renderVerdictPage()` |
 | A5 | Page language and the **L** key (§5) | `desk-view.js`, `desk.css`, `desk-client.js` |
 | A6 | Jury seats, including reserved members (§2.2, F2) | `desk-view.js`, plus the one line in `desk.js` `verdictPage()`: `jury: loadJury()` |
-| A7 | Undo toast with a countdown bar (§2.7) | `desk-client.js` `startCountdown()`, `desk.css` |
+| A7 | ~~Undo toast with a countdown bar (§2.7)~~ Removed by decision 0027: C writes at once | — |
 | A8 | Vague item page and edit dialog (§2.5, §2.6) | `desk-view.js` `renderDirectPage()`, `verdictEditForm()` |
 | A9 | Visible note on text that holds an undecoded HTML entity (§7, stopgap) | `desk-view.js` |
 | A10 | Update the markup assertions in `test/desk.test.js` that A4 breaks. Do not remove logic tests | `test/` |
@@ -81,7 +81,7 @@ items, Human time, Candidates avg and Verdicts avg, with values from `d.today` (
 - The keys B, K, X and T work with the menu closed. The client finds `button[data-key]` anywhere in the DOM.
 - Width check at 1280 with 4 votes: C ≈ 230, adopt group ≈ 280, E ≈ 150, S ≈ 80, More ≈ 90, right group ≈ 300, plus gaps,
   ≈ 1180 px. It fits in one row.
-- **The quiet line "C publishes permanently; Z undoes within 5 s" moves out of the bar into the decision card footer.**
+- **The quiet line "C publishes permanently, at once" (decision 0027; was "…; Z undoes within 5 s") moves out of the bar into the decision card footer.**
   Stitch had it as a second line in the bar. A one-row bar keeps more of a 900 px screen for reading.
 
 ### 2.2 D1: verdict ready to confirm (votes agree, no stops)
@@ -92,7 +92,7 @@ Regions, top to bottom:
 | --- | --- | --- | --- | --- |
 | 1 | Banners (only when needed, §2.3) | full width | full width | the heavy "Confirm = publish" box sat here on every item: **removed**; its words go to the decision card footer and the toast |
 | 2 | **Promise card.** Header row: speaker line, left; "Promise #341", right. Body: 7 / 5 columns. Left: quote (24 px serif), meta line, Source passage (P). Right: criteria, in the page language. Footer: two-node rail (said → deadline) | left 737, right 527 | left ≈ 693, right ≈ 492 | the same panel, but the meta was a `<dl>` and both criteria were shown |
-| 3 | **Decision card** ("What C will publish", `<h1>`): 5 / 7 columns. Left: status line, verdict (large swatch + 24 px label), "chosen" line. Right: summary (page language), "Also published: the French summary (**L**)", what is missing (when present), footer "Based on excerpts [1] [2] [3]" · "C publishes permanently; Z undoes within 5 s", collapsed "Rules applied (n)" | left 527, right 737 | left ≈ 492, right ≈ 693 | was the last panel, below evidence and votes: **moves up to second place** |
+| 3 | **Decision card** ("What C will publish", `<h1>`): 5 / 7 columns. Left: status line, verdict (large swatch + 24 px label), "chosen" line. Right: summary (page language), "Also published: the French summary (**L**)", what is missing (when present), footer "Based on excerpts [1] [2] [3]" · "C publishes permanently, at once" (decision 0027), collapsed "Rules applied (n)" | left 527, right 737 | left ≈ 492, right ≈ 693 | was the last panel, below evidence and votes: **moves up to second place** |
 | 4 | **Jury and evidence**: two cards side by side, equal height. **2 votes: 6 / 6.** **3–4 votes: 7 / 5.** Vote cards are always stacked one per row, never 2 × 2 (2 × 2 gives ≈ 340 px cards, ≈ 38 characters a line) | 2 votes: 636 each; 3–4 votes: 742 / 530 | 2 votes: ≈ 596 each; 3–4: ≈ 700 / 500 | evidence on the left (5), votes on the right (7) in 3 narrow columns: **swapped, votes stacked** |
 | 5 | **Details** (`<details>`, collapsed): summary line "Item #341 · auto-accepted · jury round 1"; inside, a 3-column `<dl>` (§3 D-rows) and the "Evidence packs without a workspace item" list | full width | full width | was the `screen-title` line under the h1 and the "Clipped by" line in the evidence panel |
 | 6 | Action bar | — | — | 11 equal buttons, two rows |
@@ -119,7 +119,7 @@ Line lengths: at 6 / 6 the vote and evidence text runs ≈ 588 px, about 65 char
 | `/tick it \(T\)/` | "Press T." |
 | `/needs a summary\|has no verdict yet\|rules applied\|vague or hedged/` (and their `blockerText` forms) | "Fix it here with E." |
 | `/French or English version/` | "This is fixed in the translation step, not here: S to skip, or B to send back (4, Translation)." |
-| `/5-second window/` | "Wait for it to finish." |
+| ~~`/5-second window/`~~ | Removed by decision 0027 (no confirmation window) |
 | anything else | "This cannot be fixed here: S to skip, or B to send back." |
 
 ### 2.4 D3 / D3a / D3b: votes disagree, tie, majority
@@ -164,7 +164,7 @@ The view picks one of three states from data that exists today:
 | --- | --- |
 | Banner | stops, as in D2. The first stop is "write the summary…" until a reason exists |
 | Promise card | as D1, but there is **no criteria column** (today's behaviour, F5 "no change"). The quote takes all 12 columns, up to 70ch. The meta line reads "Promise · Institutions · Vague". The rail has one node and the words "No deadline". Source passage is **open** when `entered === 'auto'` (as today) |
-| Decision card | left: Unverifiable swatch and label; "a vague item can only be “Unverifiable”; the reason is yours". Right: "Why this cannot be checked", in the page language, read-only. When empty: "No reason written yet. Press E to write it in French and English." in ink-2. Footer: "No evidence pack, no jury" · "C publishes permanently; Z undoes within 5 s" |
+| Decision card | left: Unverifiable swatch and label; "a vague item can only be “Unverifiable”; the reason is yours". Right: "Why this cannot be checked", in the page language, read-only. When empty: "No reason written yet. Press E to write it in French and English." in ink-2. Footer: "No evidence pack, no jury" · "C publishes permanently, at once" (decision 0027) |
 | Jury and evidence | absent |
 | Details | Item #, entered, verifiability, status |
 | Action bar | C · **E** Write reason · S · More (B, X) · Z · Q · ? |
@@ -192,21 +192,15 @@ Cut: the verdict swatch next to the select. It needs a change listener, and the 
 
 The vague-item dialog has the same frame, with only two text areas: "Why this cannot be checked (FR / EN)".
 
-### 2.7 D6: undo toast (after C)
+### 2.7 D6: undo toast (after C): removed by decision 0027
 
-- A fixed panel centred on the screen, `max-width: 36rem`. Fill `--ink`, text `--bg`, 8 px radius. It is the strongest
-  element on screen.
-- `role="status"` and `aria-live="assertive"`.
-- Contents:
-  - line 1, 24 px, 600: "Publishing in 4 s · press Z to cancel";
-  - line 2: "Item #341 · Came true · Jeanne Moreau";
-  - a button "**Z** Cancel" (`data-undo`);
-  - a `<progress max="5000">` countdown bar, full width, 6 px high, bar colour `--bg` on an `--ink-2` track. Use
-    `<progress>` and update `.value` from JS: no inline style is needed, so the CSP is unchanged.
-- Line 2 comes from a `data-toast` attribute that the view puts on the C button. The client reads it when C is pressed,
-  before it swaps the page. No server change.
-- After the commit, the server's toast ("Written to the ledger, entry #…") shows in the normal `#toasts` slot. So does
-  the "Cancelled" notice.
+Decision 0027 (founder, 2026-12-08) removes the undo countdown. C writes to the ledger at once and the next item
+follows; the server's toast ("Item #… written to the ledger, entry #…") shows in the normal `#toasts` slot. A mistaken
+confirmation is corrected the existing way: a new ledger version, shown in the item's history and on Corrections.
+Decision 0027 also adds, above the item, a batch picker (one pack folder at a time) and the "Unanimous" list: one line
+per item where every juror gave the same verdict and every check passes, ticked by default, and one button "Confirm N"
+that confirms the ticked ones through the same path as C. Unticked items go to the one-by-one queue.
+
 - Error toasts: as today (`role="alert"`, 2 px ink border).
 
 ---
@@ -270,7 +264,7 @@ The vague-item dialog has the same frame, with only two text areas: "Why this ca
 | C6 | (new) "Also published: the French summary (L)" | static, names the other language | F1 objection, §5 |
 | C7 | What is missing | `after.verdict.open_question_fr` / `_en`, in the page language | shown when present (To be assessed) |
 | C8 | "Based on excerpts [1] [2] [3]" | `after.evidence` via `excerptIndex()` (today's `evNumbers`); each is a link to `#xN` | "(locator)" when no index (as today) |
-| C9 | "Press C to confirm and publish" | static: **replaced** by "C publishes permanently; Z undoes within 5 s" | |
+| C9 | "Press C to confirm and publish" | static: **replaced** by "C publishes permanently, at once" (decision 0027) | |
 | C10 | (not in Stitch; keep, collapsed) Rules applied | `rulesLine(after.verdict, d.standard)` inside `<details>` "Rules applied (n)" | decision 0014 |
 | C11 | D3a "Jury majority · 3 : 1", "Press 1–4 to adopt another" | `v.tally`, `v.p.votes.length` | dormant until B1 |
 | C12 | D3a "All 4 checks passed", "Ready to confirm with C" | invented by Stitch: **drop** | |
@@ -332,9 +326,9 @@ The vague-item dialog has the same frame, with only two text areas: "Why this ca
 
 | # | Stitch element | Source |
 | --- | --- | --- |
-| T1 | "Publishing in 5 s" | `pending.ms`, counted down in the client |
+| T1 | ~~"Publishing in 5 s"~~ | removed by decision 0027 |
 | T2 | "Item #341 · Came true · Jeanne Moreau" | `data-toast` on the C button: `v.claimId`, `label('verdict', after.verdict.verdict)`, `d.subject.name` |
-| T3 | Countdown bar colour (Stitch: came-true blue) | **change** to `--bg` on `--ink-2`: a verdict hue must not carry another meaning |
+| T3 | ~~Countdown bar colour~~ | removed by decision 0027 |
 
 ---
 
@@ -426,7 +420,7 @@ directly, and digits and Enter inside reason panels. **L is not used by any butt
 
 | Key | Verdict queue | Candidate queue | Change |
 | --- | --- | --- | --- |
-| C | confirm and publish (5 s to cancel) | — | — |
+| C | confirm and publish, written at once (decision 0027) | — | — |
 | 1–9 | adopt vote n (only n ≤ number of votes); in a reasons panel, pick reason n | in the reject panel, reason n | — |
 | E | edit summary / write reason | edit, then accept | — |
 | S | skip | skip | — |
@@ -438,7 +432,7 @@ directly, and digits and Enter inside reason panels. **L is not used by any butt
 | U | show/hide "Considered, not used" | — | — |
 | P | show/hide source passage | — | — |
 | **L** | **toggle the page language English ⇄ French** | — (no button on that page) | **new** |
-| Z | undo / cancel the pending confirmation | undo | — |
+| Z | undo the last step (not a confirmation; decision 0027) | undo | — |
 | Q | go to candidates | go to verdicts | — |
 | ? | keyboard shortcuts | keyboard shortcuts | label "Keys" on the button |
 | A, F, R | — | accept, apply fixes, reject | — |
@@ -539,10 +533,10 @@ and a direct item.
 | 15 | With `jury-members.json` at 2 on and 2 off, the seat strip shows 4 seats, 2 of them "Reserved"; no `<svg>` or `<img>` in desk pages | unit test |
 | 16 | The colours in `desk.css` are only `var(--…)` tokens; no hex literals | grep |
 | 17 | The action bar is one row at 1440 and at 1280 with 2 votes; at the end of the scroll, the last line of Details is visible above the bar | screenshot |
-| 18 | Undo toast: appears on C; seconds and `<progress>` count down; Z cancels and nothing is written; after 5 s the normal toast shows the ledger entry | manual, plus the existing desk tests |
+| 18 | Decision 0027: C writes at once; no countdown, no `/api/commit`; the toast shows the ledger entry | unit test |
 | 19 | The edit dialog has the six verdicts in `VERDICT_ORDER`, both summaries, both "what is missing" fields and the rules field; Ctrl+Enter saves, Esc discards | unit test plus manual |
 | 20 | An excerpt holding `&deg;` shows the A9 note (until B2) | unit test |
-| 21 | The heavy "Confirm = publish" box is gone, and the sentence "C publishes permanently; Z undoes within 5 s" is in the decision card | unit test |
+| 21 | The heavy "Confirm = publish" box is gone, and the sentence "C publishes permanently, at once" (decision 0027) is in the decision card | unit test |
 | 22 | `npm test` passes; changed test assertions are markup only | diff of `test/` |
 
 ---
@@ -601,8 +595,7 @@ and a direct item.
    The "Given as possible evidence, not excerpted" block stays open on purpose.
 7. **The seat strip repeats the vote cards.** It is kept for F2 (reserved slots). If it adds nothing after a week of
    use, cut it to a single line ("2 voting, 2 reserved: Google, Mistral").
-8. **The centred toast covers the next item's decision card for 5 s.** That is accepted, so that the toast is the
-   strongest element; it never takes focus.
+8. ~~**The centred toast covers the next item's decision card for 5 s.**~~ Moot: decision 0027 removed the countdown.
 9. **B2 will make some existing packs fail the verbatim check** once their units are re-decoded. Plan the re-cut
    before merging, or the verdict queue will fill with blocked items.
 10. **Not verified:**
