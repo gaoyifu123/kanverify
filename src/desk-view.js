@@ -162,7 +162,7 @@ ${help(queue, votes)}
 function help(queue, votes = 0) {
   const rows = queue === 'candidate'
     ? [['A', 'accept'], ['F', 'apply the proposed fixes and accept'], ['E', 'edit, then accept (Tab between fields, Ctrl+Enter saves, Esc cancels)'], ['R', 'reject (1–4 picks the reason, Enter confirms)'], ['S', 'skip'], ['Z', 'undo the last step (press again to go further back)'], ['O', 'open the archived original'], ['Space', 'scroll the archived text'], ['Q', 'go to the verdict queue'], ['?', 'this list']]
-    : [['C', 'confirm and publish, written at once (decision 0027; a mistake is corrected by a new ledger version)'], ...(votes > 0 ? [[votes === 1 ? '1' : `1–${votes}`, 'adopt vote n']] : []), ['E', 'edit the summary (and verdict)'], ['B', 'send back (1–4, a sentence, Enter)'], ['K', 'send back: a source has the wrong kind'], ['T', 'tick an official publisher on its first use'], ['O', 'open the original PDF (required when the evidence quotes figures from one)'], ['X', 'reject the item (never-published items only)'], ['S', 'skip'], ['Z', 'undo the last step (not a confirmation: that can only be withdrawn)'], ['U', 'show or hide "considered, not used"'], ['P', 'show or hide the source passage'], ['L', 'switch the page language between English and French (summaries, criteria, what is missing), and show or hide the translations of a French or English quote and excerpts'], ['Q', 'go to the candidate queue'], ['?', 'this list']];
+    : [['C', 'confirm and publish, written at once (decision 0027; a mistake is corrected by a new ledger version)'], ...(votes > 0 ? [[votes === 1 ? '1' : `1–${votes}`, 'adopt vote n']] : []), ['E', 'edit the summary (and verdict)'], ['B', 'send back (1–4, a sentence, Enter)'], ['K', 'send back: a source has the wrong kind'], ['T', 'tick an official publisher on its first use'], ['O', 'open the original PDF'], ['X', 'reject the item (never-published items only)'], ['S', 'skip'], ['Z', 'undo the last step (not a confirmation: that can only be withdrawn)'], ['U', 'show or hide "considered, not used"'], ['P', 'show or hide the source passage'], ['L', 'switch the page language between English and French (summaries, criteria, what is missing), and show or hide the translations of a French or English quote and excerpts'], ['Q', 'go to the candidate queue'], ['?', 'this list']];
   return `<div class="panel dialog" id="help-panel" role="dialog" aria-label="Keyboard shortcuts" hidden><h2>Keyboard shortcuts</h2><dl class="meta">${rows.map(([k, t]) => `<div><dt>${kbd(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl><p class="muted">Keys work when the cursor is not in a text field. Esc closes.</p></div>`;
 }
 
@@ -401,7 +401,6 @@ function juryState(v) {
 
 function stopHint(stop, direct) {
   const s = `${stop} ${blockerText(stop)}`;
-  if (/open the original first \(O\)/.test(s)) return `Press ${kbd('O')} to open it.`;
   if (/tick it \(T\)/.test(s)) return `Press ${kbd('T')}.`;
   if (/needs a summary|has no verdict yet|rules applied|vague or hedged|\(E\)/.test(s)) return `Fix it here with ${kbd('E')}.`;
   if (/French or English version/.test(s)) return `This is fixed in the translation step, not here: ${kbd('S')} to skip, or ${kbd('B')} to send back (${direct ? 3 : 4}, Translation).`;
@@ -612,7 +611,7 @@ export function renderVerdictPage(d) {
     if (s?.media_type !== 'application/pdf') return '';
     const needed = (v.toOpen ?? []).includes(s.id);
     const done = (v.figures ?? []).includes(s.id) && !needed;
-    return ` · <a class="open-pdf" data-needed="${needed ? 1 : 0}" href="/original/${esc(s.id)}?view=${esc(d.viewNonce ?? '')}" target="_blank" rel="noopener noreferrer">open the original PDF${needed ? ' (required: figures)' : ''}</a>${done ? ' <span class="muted">(opened)</span>' : ''}`;
+    return ` · <a class="open-pdf" data-needed="${needed ? 1 : 0}" href="/original/${esc(s.id)}?view=${esc(d.viewNonce ?? '')}" target="_blank" rel="noopener noreferrer">open the original PDF${needed ? ' (quotes figures)' : ''}</a>${done ? ' <span class="muted">(opened)</span>' : ''}`;
   };
   const fixPack = fixSendBack(1, 'Evidence pack');
 
@@ -701,10 +700,8 @@ ${unlinked}
 
   const confirmBlockedBy = v.canConfirm ? null : stops.length ? 'stops' : js.pick ? 'pick' : null;
   const body = `<div class="v2">
-${v.waived ? `<p class="ok-line">The three jurors agree, so opening the original PDF and ticking a first-time official publisher are not required (decision 0027 addendum): ${[
-    ...(v.waived.pdfs.length ? [`source ${v.waived.pdfs.map(esc).join(', source ')} not opened`] : []),
-    ...v.waived.publishers.map((x) => `official publisher “${esc(x)}” not ticked`),
-  ].join('; ')}.</p>` : ''}
+${v.waived?.pdfs.length ? `<p class="ok-line">Original PDF not opened (not required, decision 0027 addendum 2): source ${v.waived.pdfs.map(esc).join(', source ')}.</p>` : ''}
+${v.waived?.publishers.length ? `<p class="ok-line">The three jurors agree, so ticking a first-time official publisher is not required (decision 0027 addendum): ${v.waived.publishers.map((x) => `official publisher “${esc(x)}” not ticked`).join('; ')}.</p>` : ''}
 ${v.recheck ? `<p class="warn"><b>${esc(v.recheck)}.</b> Only the newest votes (round ${esc(v.round)}) are shown; your earlier decision was on round ${esc(v.verdictRound ?? 'unknown')}.</p>` : ''}
 ${stopsBanner(stops, v.bilingual, false)}
 ${js.pick ? pickBanner(v, js) : ''}

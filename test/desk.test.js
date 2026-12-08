@@ -892,14 +892,15 @@ test('0012 A2: a Claude subscription vote from the session that cut the pack is 
   assert.match(s.desk.verdictPage(item.id), /does not name its session/);
 });
 
-test('0012 A3: figures from a PDF keep C off until the original was opened from this item page', async (t) => {
+test('0027 addendum 2: figures from an unopened PDF do not stop C; O still opens it and records the opening', async (t) => {
   const s = setup(t, { pdfLaw: true });
   importOne(s);
   writePack(s);
   let [item] = s.desk.verdictQueue().items;
   assert.equal(item.valid.length, 2, 'the PDF fixture passes the vote checks');
-  assert.equal(item.canConfirm, false);
-  assert.match(item.stops.join(), /open the original first \(O\)/);
+  assert.equal(item.canConfirm, true, item.stops.join(' | '));
+  assert.deepEqual(item.toOpen, [s.law]);
+  assert.match(s.desk.verdictPage(item.id), /Original PDF not opened \(not required, decision 0027 addendum 2\): source \d+\./);
   const { server } = await startDeskServer(s.desk, { port: 0, evidenceDir: s.evidenceDir });
   t.after(() => server.close());
   const port = server.address().port;
@@ -911,11 +912,12 @@ test('0012 A3: figures from a PDF keep C off until the original was opened from 
   const nonce = new RegExp(`/original/${s.law}\\?view=([0-9a-f]{32})`).exec(html)[1];
   await call(port, { path: `/original/${s.law}?view=${nonce}`, headers: { Host: host, 'Sec-Fetch-Site': 'cross-site' } });
   [item] = s.desk.verdictQueue().items;
-  assert.equal(item.canConfirm, false, 'still off');
+  assert.deepEqual(item.toOpen, [s.law], 'not marked opened');
   const r = await call(port, { path: `/original/${s.law}?view=${nonce}`, headers: { Host: host } });
   assert.equal(r.headers['content-disposition'], `attachment; filename="source-${s.law}.pdf"`);
   [item] = s.desk.verdictQueue().items;
-  assert.equal(item.canConfirm, true);
+  assert.deepEqual(item.toOpen, []);
+  assert.equal(item.waived, null);
   assert.equal(readActions(s.logPath).filter((e) => e.action === 'opened_original').length, 1);
 });
 
@@ -1933,7 +1935,7 @@ test('0027 review 2: a published item with a new unanimous round is not listed; 
   assert.equal(section(s.desk.verdictPage(), '<section class="card unanimous"'), '');
 });
 
-test('0027 addendum: three jurors agreeing waive the PDF-open and publisher-tick acts; a split keeps both', (t) => {
+test('0027 addenda: three jurors agreeing waive the publisher tick; no item waits for the PDF; unopened PDFs are logged', (t) => {
   // Unanimous, evidence quotes figures from an unopened PDF, publisher official and never ticked: listed and confirmable.
   let s = setup(t, { pdfLaw: true, lawKind: 'official' });
   importOne(s);
@@ -1945,7 +1947,9 @@ test('0027 addendum: three jurors agreeing waive the PDF-open and publisher-tick
   const html = s.desk.verdictPage();
   assert.match(section(html, '<section class="card unanimous"'), /original PDF not opened/);
   // The item page names what was not done: the PDF and the unticked publisher.
-  assert.match(s.desk.verdictPage(item.id), /not required \(decision 0027 addendum\): source \d+ not opened; official publisher “JO” not ticked\./);
+  const page = s.desk.verdictPage(item.id);
+  assert.match(page, /Original PDF not opened \(not required, decision 0027 addendum 2\): source \d+\./);
+  assert.match(page, /The three jurors agree, so ticking a first-time official publisher is not required \(decision 0027 addendum\): official publisher “JO” not ticked\./);
   const r = s.desk.confirmUnanimous(unanimousLines(html), 3);
   assert.equal(r.written.length, 1, JSON.stringify(r.refused));
   // The confirm log line records what was waived, bulk or one by one.
@@ -1958,7 +1962,7 @@ test('0027 addendum: three jurors agreeing waive the PDF-open and publisher-tick
     one.desk.verdictAction({ item: x.id, round: 1, action: 'confirm', shown: shownOf(one, x.id), seconds: 2 });
     assert.deepEqual(readActions(one.logPath).find((e) => e.action === 'confirm').waived, { pdfs: [one.law], publishers: ['JO'] });
   }
-  // 2 : 1 with the same unopened PDF and unticked publisher: both stops stay.
+  // 2 : 1 with the same unopened PDF and unticked publisher: only the tick stops it; once ticked, it confirms and logs the PDF.
   s = setup(t, { pdfLaw: true, lawKind: 'official' });
   importOne(s);
   writePack(s, ['came_true', 'came_true', 'not_came_true']);
@@ -1966,9 +1970,13 @@ test('0027 addendum: three jurors agreeing waive the PDF-open and publisher-tick
   s.desk.verdictAction({ item: item.id, round: 1, action: 'adopt', vote: 1 });
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, false);
-  assert.match(item.stops.join(), /open the original first \(O\)/);
-  assert.match(item.stops.join(), /tick it \(T\)/);
-  assert.equal(item.waived, null);
+  assert.deepEqual(item.stops, ['first use of the official publisher “JO”: check that it is an official body and tick it (T)']);
+  assert.deepEqual(item.waived, { pdfs: [s.law], publishers: [] });
+  s.desk.verdictAction({ item: item.id, action: 'tick_publisher' });
+  [item] = s.desk.verdictQueue().items;
+  assert.equal(item.canConfirm, true, item.stops.join(' | '));
+  s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: shownOf(s, item.id), seconds: 2 });
+  assert.deepEqual(readActions(s.logPath).find((e) => e.action === 'confirm').waived, { pdfs: [s.law], publishers: [] });
   // A published item whose new round is three-to-nothing: both acts stay, and it is not listed.
   s = setup(t, { pdfLaw: true, lawKind: 'official' });
   importOne(s);
@@ -1985,15 +1993,17 @@ test('0027 addendum: three jurors agreeing waive the PDF-open and publisher-tick
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.unanimous, true);
   assert.equal(item.agreed, false);
-  assert.equal(item.waived, null);
-  assert.match(item.stops.join(), /open the original first \(O\)/);
+  assert.deepEqual(item.waived, { pdfs: [s.law], publishers: [] }, 'a new round resets the opening: the PDF is unopened again');
+  assert.equal(item.canConfirm, true, item.stops.join(" | "));
   assert.equal(item.oneClick, false);
   // Unanimous but only two of the three jurors: no waiver either.
   s = setup(t, { pdfLaw: true });
   importOne(s);
   writePack(s, ['came_true', 'came_true']);
   [item] = s.desk.verdictQueue().items;
-  assert.match(item.stops.join(), /open the original first \(O\)/);
+  assert.equal(item.agreed, false);
+  assert.equal(item.canConfirm, true, item.stops.join(' | '));
+  assert.deepEqual(item.waived, { pdfs: [s.law], publishers: [] });
 });
 
 test('0027: a bulk confirmation writes the same ledger entry and log line as a confirmation one by one', (t) => {

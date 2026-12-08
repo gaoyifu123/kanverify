@@ -1031,16 +1031,15 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const figures = pdfsWithFigures(core.after.state);
     const toOpen = figures.filter((id) => !opened.has(`${claimId}|${core.round}|${id}`));
     const officials = untickedOfficials(core.after.state, actions.ticked);
-    // Decision 0027 addendum: when the three jurors agree on a never-published item, these two acts do not apply.
+    // Decision 0027 addendum: when the three jurors agree on a never-published item, the publisher tick does not apply.
+    // Addendum 2: an unopened PDF never stops an item; it is only recorded in waived.pdfs.
     const agreed = juryAgrees(core);
-    if (!agreed) {
-      if (toOpen.length > 0) stops.push(`the evidence quotes figures from a PDF: open the original first (O) — source ${toOpen.join(', source ')}; the transcription is checked by one model only`);
-      for (const o of officials) stops.push(`first use of the official publisher “${o.publisher}”: check that it is an official body and tick it (T)`);
-    }
-    const waived = agreed && (toOpen.length > 0 || officials.length > 0) ? { pdfs: toOpen, publishers: officials.map((o) => o.publisher) } : null;
+    if (!agreed) for (const o of officials) stops.push(`first use of the official publisher “${o.publisher}”: check that it is an official body and tick it (T)`);
+    const waivedPublishers = agreed ? officials.map((o) => o.publisher) : [];
+    const waived = toOpen.length > 0 || waivedPublishers.length > 0 ? { pdfs: toOpen, publishers: waivedPublishers } : null;
     const origin = actions.originOf.get(claimId) ?? null;
     return {
-      ...core, roundId: entry.roundId ?? null, stops, canConfirm: stops.length === 0, figures, toOpen: agreed ? [] : toOpen, officials: agreed ? [] : officials,
+      ...core, roundId: entry.roundId ?? null, stops, canConfirm: stops.length === 0, figures, toOpen, officials: agreed ? [] : officials,
       agreed, waived,
       // What C would publish, as this page shows it: the page sends it back with C, and C is refused on any other.
       shown: sha256Of(Buffer.from(core.after.snapshot ?? '', 'utf8')),

@@ -50,3 +50,18 @@ founder decided:
 garbled for all of them and their agreement does not catch it. A wrong figure could then be published under a
 real politician's name with "confirmed by a person". Mitigation, not built: keep a random sample of these items
 in the one-by-one queue, or show the PDF figures next to the transcription in the list.
+
+## Addendum 2, 2026-12-08: the "open the original PDF" act is dropped for every item
+
+The founder found the act not worth its time on split items too: "这个打开原文必须要做的事情，我觉得没有太大必要"
+and chose "A，直接取消" over replacing it with an automatic second transcription check (option B, recommended by
+the coordinator). This changes decision 0012 A3.
+
+- No item is stopped any more because a cited PDF was not opened. O still opens the original for anyone who wants it.
+- Every confirmation whose evidence cites figures from a PDF nobody opened records it in the log line
+  (`waived.pdfs`), so such verdicts can be found later.
+- The first-use official-publisher tick stays for split items (addendum 1 unchanged).
+
+**Coordinator's dissent:** the PDF-open act was the only check against a garbled figure in a transcription; it is now
+gone for every item. Option B (a second, independent transcription of the cited passages, compared figure by
+figure) would restore that check with no work for the founder. Recorded; built as decided.

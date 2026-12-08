@@ -36,3 +36,6 @@ every batch. Steps marked **program** are commands; **agent** steps are dispatch
 
 Run in chunks: about one fetch agent, or one cutting round, at a time. Stop at the 5-hour limit and report where the
 batch stands.
+- After taking in Mistral's hand votes, run `translate-input` again on every pack of that batch: a late vote can
+  cite excerpts nobody translated yet, and the desk then stops on "English translation missing" (2026-12-08: six
+  packs in packs-20261207).

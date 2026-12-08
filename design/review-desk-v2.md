@@ -115,7 +115,7 @@ Line lengths: at 6 / 6 the vote and evidence text runs ≈ 588 px, about 65 char
 
 | Stop matches (regex on the stop text) | Hint appended |
 | --- | --- |
-| `/open the original first \(O\)/` | "Press O to open it." |
+| ~~`/open the original first \(O\)/`~~ | Removed by decision 0027 addendum 2 (an unopened PDF no longer stops any item; it is logged in `waived.pdfs`) |
 | `/tick it \(T\)/` | "Press T." |
 | `/needs a summary\|has no verdict yet\|rules applied\|vague or hedged/` (and their `blockerText` forms) | "Fix it here with E." |
 | `/French or English version/` | "This is fixed in the translation step, not here: S to skip, or B to send back (4, Translation)." |
@@ -428,7 +428,7 @@ directly, and digits and Enter inside reason panels. **L is not used by any butt
 | K | wrong kind… (in More) | — | as B |
 | X | reject item… (in More) | — | as B |
 | T | tick publisher (in More, only when shown) | — | as B |
-| O | open the required (else the first) PDF | open the archived original | — |
+| O | open the first unopened PDF that quotes figures (else the first PDF); never required (decision 0027 addendum 2) | open the archived original | — |
 | U | show/hide "Considered, not used" | — | — |
 | P | show/hide source passage | — | — |
 | **L** | **toggle the page language English ⇄ French** | — (no button on that page) | **new** |
