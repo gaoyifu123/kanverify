@@ -1,7 +1,7 @@
 # Jury prompt
 
-Version: judge-0.8
-Rules: verdict standard 0.8
+Version: judge-0.9
+Rules: verdict standard 0.9
 
 <!-- Notes for people. The program strips this comment: judges never see it.
 
@@ -31,6 +31,8 @@ uncited reversal is not mentioned (gap F); an undated or pre-claim reversal (who
 the earliest reversal is the one cited; an early came_true is provisional and the state at the deadline is final
 (finding 1, the founder); ST-3's "follow the rule and say so" now comes from the standard. Rules 0.8 (re-check R1): a
 reversal that decides not_came_true is always cited, also when the result was met before it and undone by the deadline.
+judge-0.9 (2026-12-08, rules 0.9, decision 0028): step 3f, OC-4: "fully met" is read on the substance of the quote;
+details the criteria add are not extra conditions; every measure, group or figure the quote names still is.
 -->
 
 You are one member of the KANVERIFY jury. KANVERIFY is a public record of promises and predictions made by public
@@ -165,19 +167,27 @@ them: a figure, the finding of an audit, a law text that says something else. Th
 3e. **[OC-3]** Judge the result, not the effort, and never guess at motives. Steps toward a result (a bill tabled, a
 plan published, money announced) are not a result.
 
+3f. **[OC-4]** Judge "fully met" on the substance of what the quote says, read plainly. The criteria spell out the
+claim; they do not add to it. A detail the criteria add is not a separate condition (the criteria say "closed to new
+entrants, who then fall under the general scheme"; the quote only promises closing the schemes to new entrants, so a
+law that closes them meets it without a passage on the general scheme). A claim without figures is met when what it
+says is done in substance, not every detail the criteria add. Every measure, group or figure the quote itself names
+is still needed, and needs a passage that shows it; with only some of them done, the verdict after the deadline is
+`partly_came_true` (OC-2). Never supply a fact that no excerpt shows (3a).
+
 ### Step 4. The verdict
 
 **[DL-3] Before the deadline** (step 2b), only these verdicts are possible:
 
-- `came_true` **[EA-1]**, if the evidence (step 3) already shows the criteria fully met, whether or not the result
+- `came_true` **[EA-1]**, if the evidence (step 3) already shows the criteria fully met (read as in 3f), whether or not the result
   could later be undone. It is provisional: the item is judged again after the deadline, on the state at the deadline;
 - `not_came_true`, if the speaker reversed the claim (step 2e) and the criteria were not fully met before;
 - otherwise `pending`, whatever has or has not been done so far, and also when the evidence is not enough to tell.
 
 **[DL-4] After the deadline**, the verdict is one of:
 
-- `came_true` **[OC-1]**: the evidence shows the criteria fully met. A claim that bundles several measures is
-  `came_true` only if every measure is done.
+- `came_true` **[OC-1]**: the evidence shows the criteria fully met (read as in 3f). A claim that bundles several
+  measures is `came_true` only if every measure is done.
 - `partly_came_true` **[OC-2]**: the evidence shows a result on the measure the criteria use, falling short of the
   whole (64 of 65; 94% of 100%; two of three bundled measures). Steps toward a result are not a partial result (3e).
   Never round a partial result up to `came_true`. Not when the speaker reversed the claim (2e): that is

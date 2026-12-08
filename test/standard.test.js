@@ -13,8 +13,8 @@ const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'
 
 test('the standard: one version, the three standards and every rule, each in English and French', () => {
   const s = loadStandard();
-  assert.equal(s.version, '0.8');
-  assert.deepEqual([...s.rules.keys()], ['ST-1', 'ST-2', 'ST-3', 'VG-1', 'VG-2', 'VG-3', 'DL-1', 'DL-2', 'DL-3', 'DL-4', 'EA-1', 'RN-1', 'EV-1', 'EV-2', 'EV-3', 'OC-1', 'OC-2', 'OC-3']);
+  assert.equal(s.version, '0.9');
+  assert.deepEqual([...s.rules.keys()], ['ST-1', 'ST-2', 'ST-3', 'VG-1', 'VG-2', 'VG-3', 'DL-1', 'DL-2', 'DL-3', 'DL-4', 'EA-1', 'RN-1', 'EV-1', 'EV-2', 'EV-3', 'OC-1', 'OC-2', 'OC-3', 'OC-4']);
   for (const r of s.rules.values()) assert.ok(r.en.length > 20 && r.fr.length > 20, r.id);
   // Only the two rule tables count: the "where each rule is applied" table names ids too.
   assert.throws(() => parseStandard('Version 0.1\n\n## Rules\n\n| VG-1 | a | b |\n| VG-1 | c | d |\n\n## End\n'), /twice/);
@@ -36,8 +36,8 @@ test('a judge prompt written for another version of the standard voids every vot
   const dir = mkdtempSync(join(tmpdir(), 'kv-std-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const p = join(dir, 'judge-prompt.md');
-  writeFileSync(p, read('team/run/judge-prompt.md').replace('Rules: verdict standard 0.8', 'Rules: verdict standard 0.5'));
-  assert.match(judgeRulesProblem(p), /written for verdict standard 0\.5, but the standard is 0\.8/);
+  writeFileSync(p, read('team/run/judge-prompt.md').replace('Rules: verdict standard 0.9', 'Rules: verdict standard 0.5'));
+  assert.match(judgeRulesProblem(p), /written for verdict standard 0\.5, but the standard is 0\.9/);
   writeFileSync(p, read('team/run/judge-prompt.md').replace(/^Rules: .*$/m, ''));
   assert.match(judgeRulesProblem(p), /\(none named\)/);
 });

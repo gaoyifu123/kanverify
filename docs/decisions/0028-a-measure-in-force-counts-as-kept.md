@@ -48,3 +48,38 @@ The database was copied to `data/kanverify.before-0028.db` before the criteria w
   six borderline claims above are the coordinator's reading and can be revisited.
 - **Criteria changed after a jury round** (claim 25) mean the earlier round no longer matches the pack; it stays in
   the round history and a new round decides.
+
+## Addendum, 2026-12-08: "fully met" is read on the substance of the quote (rules 0.9, OC-4)
+
+At the desk, claim 81 (special pension schemes closed to new entrants) had two "came true" votes and one "pending":
+the law closes the schemes to staff hired from 1 September 2023, but no excerpt says in so many words that new hires
+fall under the general scheme, a detail the criteria added. The founder: "如果它本来就不是一个非常可量化的，就不要去做到
+面面俱到……在比较宽泛的层面上做到了，或者做到了一些比较主要的，然后就可以。"
+
+The coordinator agreed with the direction but not with "most of it is enough", which would blur "came true" and
+"partly came true" and let each judge draw the line differently (principle 3). The founder chose the narrower version
+("A，按原话实质"):
+
+1. "Fully met" is judged on the substance of what the quote says, read plainly (ST-3). The criteria spell out the
+   claim; they do not add to it.
+2. A detail the criteria add is not a separate condition. Claim 81's quote only promises closing the schemes to new
+   entrants; "who then fall under the general scheme" came from the criteria.
+3. A claim without figures is met when what it says is done in substance, not every detail the criteria add.
+4. Every measure, group or figure the quote itself names is still needed and needs a passage that shows it ("EDF and
+   RATP" with only RATP done is partly, after the deadline). No judge supplies a fact no excerpt shows.
+
+This is a new rule, OC-4, in verdict standard 0.9 (OC-1 keeps its id and meaning), and step 3f of judge prompt
+judge-0.9.
+
+### Objections and risks
+
+- **Every unconfirmed vote is void under a new rules version** (verdict standard, "Versions"). The change is merged
+  only after the founder has finished the items now at the desk; after that, every unconfirmed pack gets a new round,
+  Mistral included.
+- **The judge prompt changed**, so it gets the one review the rules call for (team/README.md, item 4). Fable 5.2 was
+  out of credits, so Opus 5.5 reviewed it (founder's rule of 2026-11-22). Its findings were applied: the French no
+  longer says "l'essentiel" (the bulk), the example no longer relies on pension law the excerpts do not state, and
+  the "follows plainly from the evidence" clause was dropped, so OC-4 never lets a judge supply a fact.
+- **Why a rule and not only better criteria.** Criteria are written by a model at intake and will sometimes add to
+  the quote; OC-4 is the backstop at judging time, and extract-0.3 already asks for criteria that do not.
+- **"Substance" is a judgement.** Item 4 is the guard: what the quote names is never waived.

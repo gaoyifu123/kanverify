@@ -1,6 +1,11 @@
 # Verdict standard
 
-Version 0.8 (2026-11-23)
+Version 0.9 (2026-12-08)
+
+0.9 (decision 0028, founder, 2026-12-08, "A，按原话实质"): new rule OC-4. "Fully met" (OC-1) is read on the substance of
+what the claim itself says: details the criteria add to spell it out are not extra conditions; a claim without
+figures is met when what it says is done in substance; every measure, group or figure the quote names is still
+needed. OC-1 keeps its id; "fully met" is now read as in OC-4.
 
 0.8 (Fable review 8 re-check, R1; coordinator's choice, closer to "giving up = did not come true"): in row 4, when the
 result was met before the reversal but undone by the deadline, the verdict "did not come true" cites the earliest
@@ -85,9 +90,10 @@ the rule in plain words in English and in French. The sections after it give the
 | EV-1 | An outcome needs one official document, or two independent sources from different publishers. | Un résultat demande un document officiel, ou deux sources indépendantes d’éditeurs différents. |
 | EV-2 | Statements are leads, never evidence, whoever made them; an official body assessing its own work is a statement. | Les déclarations sont des pistes, jamais des preuves, quel qu’en soit l’auteur ; un organisme public qui évalue son propre travail fait une déclaration. |
 | EV-3 | Silence is not evidence: “did not come true” needs a passage that shows the criteria not met (RN-1 aside). | Le silence n’est pas une preuve : « non réalisée » demande un passage qui montre les critères non remplis (sauf RN-1). |
-| OC-1 | “Came true” means every criterion fully met; a bundle of measures needs every measure. | « Réalisée » veut dire tous les critères entièrement remplis ; un ensemble de mesures les demande toutes. |
+| OC-1 | “Came true” means every criterion fully met, read as in OC-4; a bundle of measures needs every measure. | « Réalisée » veut dire tous les critères entièrement remplis, au sens d’OC-4 ; un ensemble de mesures les demande toutes. |
 | OC-2 | “Partly came true”, after the deadline: a result on the measure that falls short of the whole, with the figures. | « Partiellement réalisée », après l’échéance : un résultat sur la mesure, inférieur au tout, chiffres à l’appui. |
 | OC-3 | Steps toward a result (a bill tabled, money announced) are not a result. | Des étapes vers un résultat (un projet de loi déposé, des crédits annoncés) ne sont pas un résultat. |
+| OC-4 | “Fully met” is read on the substance of what the claim says: details the criteria add to spell it out are not extra conditions; a claim without figures is met when what it says is done in substance, not every detail the criteria add; every measure, group or figure the quote names is still needed. | « Entièrement remplis » se lit sur la substance de ce que dit l’affirmation : les précisions ajoutées par les critères ne sont pas des conditions de plus ; une affirmation sans chiffres est remplie quand ce qu’elle dit est fait en substance, sans exiger chaque précision des critères ; chaque mesure, groupe ou chiffre que la citation nomme reste nécessaire. |
 
 Which rules a program checks, and where: see "Where each rule is applied" at the end.
 
@@ -236,7 +242,7 @@ Promises and predictions share one set of verdicts.
 | `unverifiable` | Unverifiable | Invérifiable | VG-1; or VG-2 |
 | `pending` | Pending | En attente | before the deadline (DL-3) |
 | `to_evaluate` | To be assessed | À évaluer | after the deadline, evidence not enough (DL-4) |
-| `came_true` | Came true | Réalisée | criteria fully met at the deadline (OC-1, DL-2); before the deadline, provisionally (EA-1) |
+| `came_true` | Came true | Réalisée | criteria fully met at the deadline (OC-1, OC-4, DL-2); before the deadline, provisionally (EA-1) |
 | `partly_came_true` | Partly came true | Partiellement réalisée | after the deadline, a result short of the whole (OC-2) |
 | `not_came_true` | Did not come true | Non réalisée | after the deadline, criteria shown not met (EV-3); or reversed by the speaker (RN-1 row 5) |
 
@@ -245,6 +251,14 @@ Promises and predictions share one set of verdicts.
 - **OC-2.** "Partly came true" needs a result on the measure the criteria use, short of the whole (64 of 65; 94% of
   100%; two of three bundled measures), after the deadline. The summary gives the figures. Never rounded up.
 - **OC-3.** The result is judged, not the effort: a bill tabled and not passed is not "came true".
+- **OC-4** (ST-3; decision 0028, founder, 2026-12-08). The criteria spell out the claim; they do not add to it.
+  "Fully met" is judged on the substance of the quote, read plainly. A detail the criteria add is not a separate
+  condition: the quote "suppression des principaux régimes spéciaux (EDF, RATP...) pour les nouveaux entrants" is met
+  by a law closing those schemes to new hires, even though the criteria add "who then fall under the general scheme"
+  and no excerpt says so. A claim without figures is met when what it says is done in substance, not every detail the
+  criteria add. Every measure, group or figure the quote itself names is still needed and needs a passage that shows
+  it (EV-1); with only some done, "EDF and RATP" with only RATP, the verdict after the deadline is "partly came true"
+  (OC-2). OC-4 never lets a judge supply a fact no excerpt shows.
 - **EV-1, EV-2, EV-3:** what counts as evidence is source-rule.md. A verdict about an outcome ("came true", "partly
   came true", "did not come true", and "unverifiable" on a measurable claim) needs one official document or two
   independent sources from different publishers (EV-1), or, for "did not come true", RN-1 row 5.
@@ -299,5 +313,5 @@ Anyone can ask for a correction. How the recorded person's reply is published is
 | ST-1, ST-2, ST-3 | through the rules that come from them | ST-3: how every passage and claim is read |
 | EV-1 | schema `outcome_has_evidence`; vote check | whether each source establishes the fact itself |
 | EV-2 | schema `evidence_is_primary`; vote check | whether an `official` document only assesses its own work |
-| EV-3, OC-1, OC-2, OC-3 | — | yes |
+| EV-3, OC-1, OC-2, OC-3, OC-4 | — | yes |
 | every rule | `rules_applied` ids must exist in the standard's current version (src/standard.js; vote checks and desk); `confirm()` accepts only the current version and its ids; schema `rules_recorded` | whether the right ids are named: the founder, at the desk |

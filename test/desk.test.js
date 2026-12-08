@@ -1231,11 +1231,11 @@ test('format 12: the desk records the rules a vote names, shows them, and lets t
   let [item] = s.desk.verdictQueue().items;
   let html = s.desk.verdictPage(item.id);
   assert.match(html, /Rules named by this vote: EA-1, EV-1<\/p>/, 'each vote shows its rules');
-  assert.match(html, /Rules applied \(verdict standard 0\.8\): <b class="rule-id">EA-1<\/b> “Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline; <b class="rule-id">EV-1<\/b>/);
+  assert.match(html, /Rules applied \(verdict standard 0\.9\): <b class="rule-id">EA-1<\/b> “Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline; <b class="rule-id">EV-1<\/b>/);
   assert.match(html, /name="rules_applied" value="EA-1, EV-1"/);
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'adopt', vote: 1 });
   const v = () => s.db.prepare('SELECT * FROM verdicts').get();
-  assert.deepEqual([v().rules_version, v().rules_applied], ['0.8', '["EA-1","EV-1"]']);
+  assert.deepEqual([v().rules_version, v().rules_applied], ['0.9', '["EA-1","EV-1"]']);
   // Corrected at the desk: typed ids, case and separators aside; a text-only change keeps the jury's decision.
   [item] = s.desk.verdictQueue().items;
   const edit = (rules) => s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'edit', fields: { verdict: 'came_true', summary_fr: v().summary_fr, summary_en: v().summary_en, rules_applied: rules } });
@@ -1243,7 +1243,7 @@ test('format 12: the desk records the rules a vote names, shows them, and lets t
   assert.deepEqual([v().rules_applied, v().decided_by], ['["OC-1","EV-1","ST-3"]', 'jury']);
   assert.deepEqual(JSON.parse(readActions(s.logPath).at(-1).after.verdict.rules_applied), ['OC-1', 'EV-1', 'ST-3']);
   // An id the current standard does not have is refused; nothing changes.
-  assert.throws(() => edit('ZZ-9'), /"ZZ-9" is not a rule of the verdict standard 0\.8/);
+  assert.throws(() => edit('ZZ-9'), /"ZZ-9" is not a rule of the verdict standard 0\.9/);
   assert.equal(v().rules_applied, '["OC-1","EV-1","ST-3"]');
   // Blank keeps the current ones.
   edit('');
@@ -1252,14 +1252,14 @@ test('format 12: the desk records the rules a vote names, shows them, and lets t
   s.db.prepare("UPDATE verdicts SET rules_version = '0.5'").run();
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, false);
-  assert.match(item.stops.join(), /judged under verdict standard 0\.5, the current one is 0\.8/);
+  assert.match(item.stops.join(), /judged under verdict standard 0\.5, the current one is 0\.9/);
   edit('OC-1, EV-1');
   [item] = s.desk.verdictQueue().items;
   assert.equal(item.canConfirm, true, item.stops.join(' | '));
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id) });
   const publicationId = lastPublicationId(s);
   const snap = JSON.parse(s.db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(publicationId).snapshot);
-  assert.deepEqual([snap.verdict.rules_version, snap.verdict.rules_applied], ['0.8', ['OC-1', 'EV-1']]);
+  assert.deepEqual([snap.verdict.rules_version, snap.verdict.rules_applied], ['0.9', ['OC-1', 'EV-1']]);
 });
 
 test('format 12: a vague item is recorded under VG-1; a vote without rules does not count', (t) => {
@@ -1271,7 +1271,7 @@ test('format 12: a vague item is recorded under VG-1; a vote without rules does 
   const [item] = s.desk.verdictQueue().items;
   s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.', rules_applied: 'EV-1' } });
   assert.equal(s.db.prepare('SELECT rules_applied FROM verdicts').get().rules_applied, '["VG-1"]');
-  assert.match(s.desk.verdictPage(item.id), /Rules applied \(verdict standard 0\.8\): <b class="rule-id">VG-1<\/b>/);
+  assert.match(s.desk.verdictPage(item.id), /Rules applied \(verdict standard 0\.9\): <b class="rule-id">VG-1<\/b>/);
 });
 
 test('R2: every given source that could be evidence but has no excerpt is listed in the open, with its why', (t) => {
