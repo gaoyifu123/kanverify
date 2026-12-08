@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, sep } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 import { buildSite } from '../src/site.js';
 import { confirm, withdraw } from '../src/ledger.js';
 import { addClaim, addEvidence, addSource, addVerdict, addVote, freshDb, readyClaim } from './helpers.js';
@@ -229,8 +229,9 @@ test('both sites are built in their own language', () => {
   const fr = page(`fr/claim/${ids.cameTrue}/index.html`);
   assert.match(en, /<html lang="en">/);
   assert.match(fr, /<html lang="fr">/);
-  assert.match(en, /<span class="verdict" data-v="came_true">Came true<\/span>/);
-  assert.match(fr, /<span class="verdict" data-v="came_true">Réalisée<\/span>/);
+  // site-v3 G11, G13: the chip holds Stitch's SVG square, then its label.
+  assert.match(en, /<span class="verdict" data-v="came_true"><svg[^>]*>[\s\S]*?<\/svg><span>Came true<\/span><\/span>/);
+  assert.match(fr, /<span class="verdict" data-v="came_true"><svg[^>]*>[\s\S]*?<\/svg><span>Réalisée<\/span><\/span>/);
   assert.match(en, /Summary of the outcome\./);
   assert.match(fr, /Résumé du résultat\./);
 });
@@ -241,27 +242,30 @@ test('the page is in its own language: translation first, the original under it,
   // Item page, English: the translation is the main text, the French original follows, labelled and with its lang.
   // Typography (components.md "Translated quote"): .translated = our translation (sans, labelled),
   // .original = their words (serif, full ink, labelled), and only their own words use the serif .quote.
-  assert.ok(en.includes('<div class="translated" lang="en"><span class="label">Translation</span><p>We will do X before 2027.</p></div>\n' +
-    '<div class="original"><span class="label">Original (French)</span><p lang="fr">Nous ferons X avant 2027.</p></div>'));
+  // site-v3 I3: two groups under one rule, the original in serif as a blockquote.
+  assert.ok(en.includes('<div class="q-group translated" lang="en"><span class="label">Translation</span><p>We will do X before 2027.</p></div>' +
+    '<div class="q-group"><span class="label">Original (French)</span><blockquote class="quote" lang="fr"><p>Nous ferons X avant 2027.</p></blockquote></div>'));
   assert.doesNotMatch(en, /<blockquote class="quote" lang="en">/);
   // The evidence excerpt follows the same rule.
-  assert.ok(en.includes('<div class="translated" lang="en"><span class="label">Translation</span><p>Article 1: X enters into force on 1 January 2025.</p></div>'));
-  assert.ok(en.includes('<div class="original"><span class="label">Original (French)</span><p lang="fr">Article 1 : X entre en vigueur le 1er janvier 2025.</p></div>'));
+  // site-v3 I12: the excerpt as muted lines, Translation then the labelled original (0007).
+  assert.ok(en.includes('<p class="muted"><span class="label-inline">Translation: </span><span lang="en">Article 1: X enters into force on 1 January 2025.</span></p>' +
+    '<p class="muted"><span class="label-inline">Original (French): </span><span lang="fr">Article 1 : X entre en vigueur le 1er janvier 2025.</span></p>'));
   // Already in the page language: shown as before (serif quote), no translation block.
   assert.ok(fr.includes('<blockquote class="quote" lang="fr"><p>Nous ferons X avant 2027.</p></blockquote>'));
-  assert.doesNotMatch(fr, /class="(translated|original)"/);
+  assert.doesNotMatch(fr, /class="q-group translated"/);
   // An English original on the French site.
   const frG2 = page(`fr/claim/${ids.g2}/index.html`);
-  assert.ok(frG2.includes('<div class="translated" lang="fr"><span class="label">Traduction</span><p>Nous baisserons l’impôt Y.</p></div>\n' +
-    '<div class="original"><span class="label">Original (anglais)</span><p lang="en">We will cut tax Y.</p></div>'));
+  assert.ok(frG2.includes('<div class="q-group translated" lang="fr"><span class="label">Traduction</span><p>Nous baisserons l’impôt Y.</p></div>' +
+    '<div class="q-group"><span class="label">Original (anglais)</span><blockquote class="quote" lang="en"><p>We will cut tax Y.</p></blockquote></div>'));
   // Rows and cards: translation (sans) then the original (serif) with an inline label.
   assert.ok(page('en/topic/economy/index.html').includes(
     '<span class="row-translated" lang="en"><span class="visually-hidden">Translation: </span>We will do X before 2027.</span>' +
     '<span class="row-original"><span class="label-inline">Original (French): </span><span lang="fr">Nous ferons X avant 2027.</span></span>'));
   const nb = String.fromCharCode(160);
   assert.ok(page('fr/index.html').includes(
-    `<p class="card-translated" lang="fr"><span class="visually-hidden">Traduction${nb}: </span>Nous baisserons l’impôt Y.</p>` +
-    `<p class="card-original"><span class="label-inline">Original (anglais)${nb}: </span><span lang="en">We will cut tax Y.</span></p>`));
+    // site-v3 H17: one accent rule over the translation and the labelled original.
+    `<span class="card-quotes"><span class="card-translated" lang="fr"><span class="visually-hidden">Traduction${nb}: </span>Nous baisserons l’impôt Y.</span>` +
+    `<span class="card-original"><span class="label-inline">Original (anglais)${nb}: </span><span lang="en">We will cut tax Y.</span></span></span>`));
   // The original is never dropped: every published quote appears verbatim on both sites' item pages.
   for (const lang of ['en', 'fr']) {
     for (const item of JSON.parse(page(`${lang}/index.json`)).items) {
@@ -282,13 +286,17 @@ test('counts per verdict on subject and topic pages match the current published 
   for (const lang of ['fr', 'en']) {
     const html = page(`${lang}/subject/1-test-subject/index.html`);
     for (const [v, n] of Object.entries(expected)) {
-      assert.match(html, new RegExp(`data-verdict="${v}"><span class="legend-l">[^<]+</span> <span class="n">${n}</span>`), `${lang} ${v}`);
+      // site-v3 P5: the six counts are on the verdict filter buttons.
+      assert.match(html, new RegExp(`data-verdict="${v}" aria-pressed="false"[^>]*>[\\s\\S]*?<span class="n">${n}</span></button>`), `${lang} ${v}`);
     }
-    assert.match(html, new RegExp(`<p class="muted">[^<]+ · ${lang === 'fr' ? '4 fiches · verdicts au' : '4 items · verdicts as of'} <time datetime="${asOf}">`));
+    // site-v3 H3 (founder 2026-12-08): Logged 4 = Verified 2 (came true 1 + unverifiable 1) + To be verified 2 (pending 1 + to be assessed 1).
+    assert.match(html, /data-count="logged"><span class="n">4<\/span>[\s\S]*?data-count="verified"><span class="n">2<\/span>[\s\S]*?data-count="to-verify"><span class="n">2<\/span>/);
+    assert.match(html, new RegExp(`<p class="muted">[^<]+ · ${lang === 'fr' ? '4 éléments · verdicts au' : '4 items · verdicts as of'} <time datetime="${asOf}">`));
     assert.equal((html.match(/<details class="row"/g) || []).length, 4);
   }
+  // site-v2 §2.4 row 6 (the table layer is cut, §1): one bar row per person, six counts as text.
   const housing = page('en/topic/housing/index.html');
-  assert.match(housing, /<tr><th scope="row">Test Subject<\/th><td class="num">0<\/td><td class="num">0<\/td><td class="num">1<\/td><td class="num">0<\/td><td class="num">0<\/td><td class="num">0<\/td><\/tr>/);
+  assert.ok(housing.includes('<span class="ctext"><span aria-hidden="true">0 · 0 · 1 · 0 · 0 · 0</span><span class="visually-hidden">Unverifiable 0, Pending 0, To be assessed 1, Came true 0, Partly came true 0, Did not come true 0</span></span>'));
   assert.equal((page('en/topic/transport/index.html').match(/<details class="row"/g) || []).length, 0);
 
   for (const lang of ['fr', 'en']) {
@@ -308,12 +316,12 @@ test('counts per verdict on subject and topic pages match the current published 
 test('withdrawn content appears in no output file; the item page keeps only the notice', () => {
   for (const [path, content] of files) assert.ok(!content.includes(WITHDRAWN), `withdrawn content in ${path}`);
   const en = page(`en/claim/${ids.withdrawn}/index.html`);
-  assert.match(en, /This item was withdrawn/);
+  assert.match(en, /This item has been withdrawn from the archive\./); // site-v3 W2
   assert.match(en, /Quoted from a draft that was never published\./);
   assert.doesNotMatch(en, /Cité d’un brouillon/);
   assert.doesNotMatch(en, /class="verdict"/);
   const fr = page(`fr/claim/${ids.withdrawn}/index.html`);
-  assert.match(fr, /Cette fiche a été retirée/);
+  assert.match(fr, /Cet élément a été retiré des archives\./);
   // Each site shows the reason in its own language, and only that one.
   assert.match(fr, /Cité d’un brouillon jamais publié\./);
   assert.doesNotMatch(fr, /Quoted from a draft/);
@@ -323,8 +331,10 @@ test('withdrawn content appears in no output file; the item page keeps only the 
   // Corrections lists the withdrawal with its reason, and no verdict of the withdrawn item.
   const corr = page('en/corrections/index.html');
   // Each language's punctuation: no space before the colon in English, a no-break space in French.
-  assert.ok(corr.includes(`Item ${ids.withdrawn}: Published → Withdrawn</a><p>Quoted from a draft`));
-  assert.ok(page('fr/corrections/index.html').includes(`n°${String.fromCharCode(160)}${ids.withdrawn}${String.fromCharCode(160)}: Publiée → Retirée</a>`));
+  // site-v2 §2.7 and §3 "Corrections": the "Item N" link, then "Withdrawn" and the note.
+  // site-v3 C3: "Item N (Withdrawn)", then the note as the entry's one sentence.
+  assert.ok(corr.includes(`Item ${ids.withdrawn} (Withdrawn)</a><p>Quoted from a draft`));
+  assert.ok(page('fr/corrections/index.html').includes(`Élément ${ids.withdrawn} (retiré)</a><p>Cité d’un brouillon`));
   const corrFr = page('fr/corrections/index.html');
   assert.match(corrFr, /<p>Cité d’un brouillon jamais publié\.<\/p>/);
   assert.doesNotMatch(corrFr, /Quoted from a draft/);
@@ -346,8 +356,9 @@ test('all text is escaped and only http(s) addresses become links', () => {
   }
   const fr = page(`fr/claim/${ids.vague}/index.html`);
   assert.match(fr, /Nous ferons &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt; &amp; mieux\./);
-  assert.match(fr, /<dd>javascript:alert\(1\)<\/dd>/);
-  assert.match(page(`en/claim/${ids.vague}/index.html`), /<li class="open"><span class="when">No date<\/span><span>The wording itself · vague · no deadline<\/span><\/li>/);
+  assert.match(fr, /: javascript:alert\(1\)<\/p>/); // site-v3 I13: the address as text, not a link
+  // site-v3 S3: no chain, one text line.
+  assert.ok(page(`en/claim/${ids.vague}/index.html`).includes('<p>The wording itself · Vague · no deadline</p>'));
   // The JSON index keeps the words but cannot be read as markup.
   const index = JSON.parse(page('en/index.json'));
   assert.equal(index.items.find((i) => i.id === ids.vague).q, 'Nous ferons <script>alert("x")</script> & mieux.');
@@ -355,18 +366,22 @@ test('all text is escaped and only http(s) addresses become links', () => {
 
 test('to be assessed shows what is missing in the summary layer; history shows both entries', () => {
   const en = page(`en/claim/${ids.toEvaluate}/index.html`);
-  assert.match(en, /<h2>What is missing<\/h2>\s*<p>The housing register is missing\.<\/p>/);
-  assert.match(en, /Updated summary\./);
-  assert.equal((en.match(/<li><span>[^<]+<\/span> <span class="verdict" data-v="to_evaluate">To be assessed<\/span>/g) || []).length, 2);
-  assert.match(page(`fr/claim/${ids.toEvaluate}/index.html`), /<h2>Ce qui manque<\/h2>/);
+  // site-v3 S1: "What is missing" opens the left column; the summary follows, muted.
+  assert.match(en, /<h2 class="serif-h">What is missing<\/h2><p>The housing register is missing\.<\/p><p class="muted">Updated summary\.<\/p>/);
+  assert.doesNotMatch(en, /<h2 class="serif-h">Summary<\/h2>/);
+  // site-v3 I18: one dated line per ledger entry.
+  assert.equal((en.match(/ · Verdict [^<]*: To be assessed<\/p>/g) || []).length, 2);
+  assert.match(page(`fr/claim/${ids.toEvaluate}/index.html`), /<h2 class="serif-h">Ce qui manque<\/h2>/);
 });
 
-test('home prints the current year of deadlines and every subject without JavaScript', () => {
+test('home prints the recent cards and every subject without JavaScript', () => {
   const en = page('en/index.html');
-  assert.match(en, /<h3 class="month">December 2026<\/h3>/);
+  // site-v2 §2.2 "Recent" (the year timeline is cut, §1): every published item is a card, the first 6 visible.
+  assert.doesNotMatch(en, /class="month"/);
   assert.match(en, new RegExp(`href="\\.\\./en/claim/${ids.pending}/"`));
-  assert.doesNotMatch(en, new RegExp(`id="c-${ids.cameTrue}"`)); // due in 2027
-  assert.match(en, /href="\.\.\/en\/subject\/1-test-subject\/"><span>Test Subject <span class="muted">· Person · France<\/span><\/span><span class="n">4 items<\/span>/);
+  assert.equal((en.match(/<li id="c-\d+"/g) || []).length, 10);
+  assert.equal((en.match(/<li id="c-\d+"[^>]* hidden>/g) || []).length, 4);
+  assert.match(en, /href="\.\.\/en\/subject\/1-test-subject\/">Test Subject · Public figure · France · 4 items<\/a>/); // site-v3 H21
   assert.match(page('en/subject/1/index.html'), /url=\.\.\/1-test-subject\//);
 });
 
@@ -398,22 +413,22 @@ const between = (html, start, end) => {
   assert.ok(i >= 0, `no ${start}`);
   return html.slice(i, html.indexOf(end, i) + end.length);
 };
-const historyOf = (html) => between(html, '<ol class="history">', '</ol>');
+const historyOf = (html) => between(html, '<span class="t">Histor', '</details>'); // site-v3 I18
 const correctionsOf = (html, id) =>
   html.split('<li id="entry-').slice(1).map((li) => li.slice(0, li.indexOf('</li>'))).filter((li) => li.includes(`/claim/${id}/"`));
 
 test('a withdrawn entry shows no verdict even after the item is confirmed again (P, W, P)', () => {
   for (const [lang, came, notCame, withdrawn, published] of [
     ['en', 'Came true', 'Did not come true', 'Withdrawn', 'Published'],
-    ['fr', 'Réalisée', 'Non réalisée', 'Retirée', 'Publiée'],
+    ['fr', 'Réalisée', 'Non réalisée', 'Retiré', 'Publié'],
   ]) {
     const html = page(`${lang}/claim/${ids.republished}/index.html`);
     const history = historyOf(html);
-    assert.doesNotMatch(history, new RegExp(`>${came}<`), `${lang} history`);
-    assert.equal((history.match(/<li>/g) || []).length, 3);
-    assert.match(history, new RegExp(`</span> ${published} <span class="muted">`));
-    assert.match(history, new RegExp(`</span> ${withdrawn} <a `));
-    assert.match(history, new RegExp(`<span class="verdict" data-v="not_came_true">${notCame}</span>`));
+    assert.doesNotMatch(history, new RegExp(`${came}`), `${lang} history`);
+    assert.equal((history.match(/<p[ >]/g) || []).length, 3);
+    assert.match(history, new RegExp(`</time> · ${published}</p>`));
+    assert.match(history, new RegExp(`</time> · ${withdrawn}</p>`));
+    assert.match(history, new RegExp(`</time> · [^<]*: ${notCame}</p>`));
     const corr = correctionsOf(page(`${lang}/corrections/index.html`), ids.republished);
     assert.equal(corr.length, 2);
     for (const li of corr) assert.doesNotMatch(li, new RegExp(`>${came}<`), `${lang} corrections`);
@@ -448,21 +463,22 @@ test('"partly came true" is labelled in both languages and has its own chart pat
     const site = join(dir, 'site');
     buildSite(fakeLedger(snap), site, { today: TODAY });
     const read = (p) => readFileSync(join(site, ...p.split('/')), 'utf8');
-    assert.match(read(`en/claim/${snap.claim.id}/index.html`), /<span class="verdict" data-v="partly_came_true">Partly came true<\/span>/);
-    assert.match(read(`fr/claim/${snap.claim.id}/index.html`), /<span class="verdict" data-v="partly_came_true">Partiellement réalisée<\/span>/);
+    assert.match(read(`en/claim/${snap.claim.id}/index.html`), /<span class="verdict" data-v="partly_came_true"><svg[\s\S]*?<\/svg><span>Partly came true<\/span>/);
+    assert.match(read(`fr/claim/${snap.claim.id}/index.html`), /<span class="verdict" data-v="partly_came_true"><svg[\s\S]*?<\/svg><span>Partiellement réalisée<\/span>/);
     for (const lang of ['en', 'fr']) {
-      assert.match(read(`${lang}/subject/1-test-subject/index.html`), /data-verdict="partly_came_true"><span class="legend-l">[^<]+<\/span> <span class="n">1<\/span>/, lang);
+      // site-v3 P5: the count is on the verdict filter button.
+      assert.match(read(`${lang}/subject/1-test-subject/index.html`), /data-verdict="partly_came_true" aria-pressed="false">[\s\S]*?<span class="n">1<\/span><\/button>/, lang);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  // The chart script draws six verdicts, each with a pattern of its own.
-  const views = readFileSync(new URL('../src/site-assets/views.js', import.meta.url), 'utf8');
-  const order = JSON.parse(views.match(/var ORDER = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
-  assert.deepEqual(order, ['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true']);
-  const patterns = order.map((v) => (views.match(new RegExp(`^    ${v}: '([^']*)'`, 'm')) || [])[1]);
-  assert.ok(patterns.every((p) => p !== undefined), 'every verdict has a pattern');
-  assert.equal(new Set(patterns).size, order.length, 'patterns are distinct');
+  // site-v3 G11, G14: the chip takes its hue from data-v; bar segments keep one CSS pattern class each, all distinct.
+  const css = readFileSync(new URL('../src/site-assets/site.css', import.meta.url), 'utf8');
+  const order = ['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true'];
+  for (const v of order) assert.ok(css.includes(`.verdict[data-v="${v}"] { --hue: var(--v-${v}); }`), v);
+  const rules = order.map((v) => (css.match(new RegExp(`\\.pat-${v} \\{([^}]*)\\}`)) || [])[1]);
+  rules.forEach((r, i) => assert.ok(r && r.includes(`--hue: var(--v-${order[i]})`), order[i]));
+  assert.equal(new Set(rules.map((r) => r.replace(/--hue:[^;]*;/, '').trim())).size, order.length, 'patterns are distinct');
 });
 
 test('format 11: the jury shown is the round the verdict rests on, not every round', () => {
@@ -477,34 +493,47 @@ test('format 11: the jury shown is the round the verdict rests on, not every rou
       buildSite(fakeLedger(snap), site, { today: TODAY });
       return readFileSync(join(site, 'en', 'claim', String(snap.claim.id), 'index.html'), 'utf8');
     };
+    // site-v3 I5: a jury that voted as one shows "k / n {verdict}" after its members.
     const two = build(2);
-    assert.match(two, /AI jury: 2 votes</, 'a 2:0 round is two votes');
-    assert.doesNotMatch(two, /not unanimous/);
+    assert.match(two, /<span class="muted">2 \/ 2 Came true<\/span>/, 'a 2:0 round is two votes');
     assert.match(two, /m-anthropic-2/);
     assert.doesNotMatch(two, /m-anthropic-1/, 'earlier rounds are not counted or listed as this jury');
     const one = build(1);
-    assert.match(one, /AI jury: 2 votes</);
+    assert.match(one, /<span class="muted">2 \/ 2 Pending<\/span>/);
     assert.match(one, /m-anthropic-1/);
     assert.doesNotMatch(one, /m-anthropic-2/);
     // A verdict resting on no round shows no jury.
-    assert.doesNotMatch(build(null), /AI jury:/);
+    assert.doesNotMatch(build(null), /jury-h|jury-tally|jury-members/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-// components.md "Jury line": one sentence under the verdict, the person first, then each company's vote A–Z.
+// site-v3 I5–I7 (was site-v2 §3 "Jury block"): a divided jury's tally, or "k / n {verdict}" for a jury that voted as
+// one; each member A–Z, its icon drawn in its vote's pattern (data-v) and its vote written as hidden text; the person
+// line; no links. Check 8 of site-v2 §6.
 function juryLines(snap) {
   const dir = mkdtempSync(join(tmpdir(), 'kv-juryline-'));
   try {
     buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
     const read = (lang) => readFileSync(join(dir, 'site', lang, 'claim', String(snap.claim.id), 'index.html'), 'utf8');
-    const line = (html) => {
-      const m = html.match(/<p class="jury-line">([\s\S]*?)<\/p>/);
-      assert.ok(m, 'the item page has a jury line');
-      return m[1].replace(/\s+<a /, ' <a ');
+    const parts = (html) => {
+      const m = html.match(/<div class="jury">([\s\S]*?<p class="jury-line">[^<]*<\/p>)/);
+      assert.ok(m, 'the item page has a jury block');
+      const b = m[1];
+      const one = (re) => (b.match(re) || [])[1] ?? null;
+      const members = [...b.matchAll(/<li data-v="([a-z_]+)"[^>]*><svg[\s\S]*?<\/svg><span>(.*?)<\/span><span class="visually-hidden">(.*?)<\/span><\/li>/g)];
+      return {
+        tally: one(/<p class="jury-tally">([^<]*)<\/p>/),
+        ratio: one(/<span class="jury-h">[^<]*<\/span><ul class="jury-members">[\s\S]*?<\/ul><span class="muted">([^<]*)<\/span>/),
+        members: members.map((x) => x[2] + x[3]),
+        swatches: members.map((x) => x[1]),
+        person: one(/<p class="jury-line">([^<]*)<\/p>/),
+        links: one(/<p class="jury-links">([\s\S]*?)<\/p>/),
+        block: b,
+      };
     };
-    return { en: line(read('en')), fr: line(read('fr')), enPage: read('en') };
+    return { en: parts(read('en')), fr: parts(read('fr')), enPage: read('en') };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -522,60 +551,99 @@ function jurySnap(verdict, votes, { round = 2, decidedBy = 'human' } = {}) {
 const NNB = String.fromCharCode(0x202f);
 const JD = { en: longDate('2026-11-22', 'en'), fr: longDate('2026-11-22', 'fr') }; // fakeLedger's confirmed_at
 
-test('jury line: every counted vote = the verdict → confirmed; links to the layer and the method page', () => {
+test('jury block: every counted vote = the verdict → tally, confirmed; links to the layer and the method page', () => {
   const snap = jurySnap('came_true', [['openai', 'came_true'], ['anthropic', 'came_true'], ['anthropic', 'pending', 'old', 1]]);
   const { en, fr, enPage } = juryLines(snap);
   const id = snap.claim.id;
-  assert.equal(en, `Confirmed by a person on ${JD.en}. AI jury: Anthropic: Came true · OpenAI: Came true. ` +
-    `<a href="#decided-${id}">How it was decided</a> · <a href="../../../en/method/#jury">How the jury works</a>`);
-  assert.equal(fr, `Confirmé par une personne le ${JD.fr}. Jury d’IA${NNB}: Anthropic${NNB}: Réalisée · OpenAI${NNB}: Réalisée. ` +
-    `<a href="#decided-${id}">Comment ce verdict a été rendu</a> · <a href="../../../fr/method/#jury">Fonctionnement du jury</a>`);
+  assert.equal(en.tally, null); // site-v3 I5: one line for a jury that voted as one
+  assert.equal(en.ratio, '2 / 2 Came true');
+  assert.deepEqual(en.members, ['Anthropic: Came true', 'OpenAI: Came true']);
+  assert.deepEqual(en.swatches, ['came_true', 'came_true']);
+  assert.equal(en.person, `Confirmed by a person on ${JD.en}.`);
+  assert.equal(en.links, null); // site-v3 I7: no links line
+  assert.equal(fr.ratio, '2 / 2 Réalisée');
+  assert.deepEqual(fr.members, [`Anthropic${NNB}: Réalisée`, `OpenAI${NNB}: Réalisée`]);
+  assert.equal(fr.person, `Confirmé par une personne le ${JD.fr}.`);
   assert.match(enPage, new RegExp(`<details class="layer" id="decided-${id}">\\s*<summary><span class="t">How this was decided`));
   // Under the chip, before the summary.
-  assert.ok(enPage.indexOf('class="verdict-line"') < enPage.indexOf('class="jury-line"'));
+  assert.ok(enPage.indexOf('class="verdict-line"') < enPage.indexOf('class="jury"'));
   assert.ok(enPage.indexOf('class="jury-line"') < enPage.indexOf('Summary of the outcome.'));
 });
 
-test('jury line: some votes = the verdict → decided by a person, the jury divided', () => {
+test('jury block: some votes = the verdict → decided by a person, the jury divided', () => {
   const { en, fr } = juryLines(jurySnap('came_true', [['openai', 'came_true'], ['anthropic', 'to_evaluate']]));
-  assert.ok(en.startsWith(`Decided by a person on ${JD.en}; the AI jury was divided. AI jury: Anthropic: To be assessed · OpenAI: Came true. <a `), en);
-  assert.ok(fr.startsWith(`Tranché par une personne le ${JD.fr}${NNB}; le jury d’IA était partagé. Jury d’IA${NNB}: Anthropic${NNB}: À évaluer · OpenAI${NNB}: Réalisée. <a `), fr);
+  assert.equal(en.tally, 'AI jury: 1 of 2 say Came true');
+  assert.deepEqual(en.members, ['Anthropic: To be assessed', 'OpenAI: Came true']);
+  assert.equal(en.person, `Decided by a person on ${JD.en}; the AI jury was divided.`);
+  assert.deepEqual(fr.members, [`Anthropic${NNB}: À évaluer`, `OpenAI${NNB}: Réalisée`]);
+  assert.equal(fr.person, `Tranché par une personne le ${JD.fr}${NNB}; le jury d’IA était partagé.`);
 });
 
-test('jury line: no vote = the verdict → changed by a person', () => {
+test('jury block: no vote = the verdict → changed by a person, no tally (k = 0)', () => {
   const { en, fr } = juryLines(jurySnap('came_true', [['mistral', 'pending'], ['gemini', 'to_evaluate']]));
-  assert.ok(en.startsWith(`Changed by a person on ${JD.en}; the AI jury voted otherwise. AI jury: Google: To be assessed · Mistral AI: Pending. <a `), en);
-  assert.ok(fr.startsWith(`Modifié par une personne le ${JD.fr}${NNB}; le jury d’IA avait voté autrement. Jury d’IA${NNB}: Google${NNB}: À évaluer · Mistral AI${NNB}: En attente. <a `), fr);
+  assert.equal(en.tally, 'AI jury'); // site-v3 I5: a divided jury with no vote for the verdict: the heading alone
+  assert.deepEqual(en.members, ['Google: To be assessed', 'Mistral AI: Pending']);
+  assert.deepEqual(en.swatches, ['to_evaluate', 'pending']);
+  assert.equal(en.person, `Changed by a person on ${JD.en}; the AI jury voted otherwise.`);
+  assert.deepEqual(fr.members, [`Google${NNB}: À évaluer`, `Mistral AI${NNB}: En attente`]);
+  assert.equal(fr.person, `Modifié par une personne le ${JD.fr}${NNB}; le jury d’IA avait voté autrement.`);
 });
 
-test('jury line: no counted vote → written by a person, no jury sentence', () => {
+test('jury block: 2, 3 and 4 members render; the tally counts the votes for the verdict; a dissenting vote is muted (site-v3 I6)', () => {
+  const two = juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'came_true']])).en;
+  assert.equal(two.ratio, '2 / 2 Came true');
+  const three = juryLines(jurySnap('partly_came_true', [['anthropic', 'partly_came_true'], ['openai', 'partly_came_true'], ['mistral', 'not_came_true']])).en;
+  assert.equal(three.tally, 'AI jury: 2 of 3 say Partly came true');
+  assert.deepEqual(three.members, ['Anthropic: Partly came true', 'Mistral AI: Did not come true', 'OpenAI: Partly came true']);
+  const four = juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'came_true'], ['gemini', 'came_true'], ['mistral', 'pending']])).en;
+  assert.equal(four.tally, 'AI jury: 3 of 4 say Came true');
+  assert.equal(four.members.length, 4);
+  // site-v3 I6 (founder: follow Stitch): the member that voted otherwise is muted, by one class, the same for everyone.
+  assert.deepEqual([...four.block.matchAll(/<li data-v="([a-z_]+)"( class="dissent")?>/g)].map((m) => [m[1], Boolean(m[2])]),
+    [['came_true', false], ['came_true', false], ['pending', true], ['came_true', false]]);
+  assert.doesNotMatch(four.block, /opacity|style=/);
+});
+
+test('jury block: a Mistral vote entered by hand (decision 0026, channel "manual") renders as the company and builds', () => {
+  // src/jury.js take records provider "mistral" with the model name the founder saw (src/jury-members.json: "le-chat").
+  const { en, fr } = juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'came_true'], ['mistral', 'came_true', 'le-chat']]));
+  assert.equal(en.ratio, '3 / 3 Came true');
+  assert.deepEqual(en.members, ['Anthropic: Came true', 'Mistral AI: Came true', 'OpenAI: Came true']);
+  assert.doesNotMatch(en.block, /le-chat|manual/, 'the jury block names the company, never the model or the channel');
+  assert.deepEqual(fr.members, [`Anthropic${NNB}: Réalisée`, `Mistral AI${NNB}: Réalisée`, `OpenAI${NNB}: Réalisée`]);
+});
+
+test('jury block: no counted vote → written by a person, the person line only', () => {
   for (const snap of [jurySnap('came_true', [['anthropic', 'came_true', 'm', 1]]), jurySnap('came_true', [['anthropic', 'came_true']], { round: null })]) {
     const { en, fr } = juryLines(snap);
-    assert.ok(en.startsWith(`Written by a person on ${JD.en}, without an AI jury vote. <a `), en);
-    assert.ok(fr.startsWith(`Rédigé par une personne le ${JD.fr}, sans vote du jury d’IA. <a `), fr);
-    assert.doesNotMatch(en, /AI jury:/);
+    assert.equal(en.person, `Written by a person on ${JD.en}, without an AI jury vote.`);
+    assert.equal(fr.person, `Rédigé par une personne le ${JD.fr}, sans vote du jury d’IA.`);
+    assert.equal(en.tally, null);
+    assert.deepEqual(en.members, []);
+    assert.equal(en.links, null);
   }
   // The real ledger fixture: a verdict resting on no round.
-  assert.match(page(`en/claim/${ids.pending}/index.html`), /<p class="jury-line">Written by a person on /);
+  assert.match(page(`en/claim/${ids.pending}/index.html`), /<div class="jury"><p class="jury-line">Written by a person on /);
 });
 
-test('jury line: companies A–Z whatever the input order or agreement; one company twice shows each model', () => {
+test('jury block: companies A–Z whatever the input order or agreement; one company twice shows each model', () => {
   const { en } = juryLines(jurySnap('came_true', [
     ['openai', 'came_true'], ['mistral', 'came_true'], ['claude', 'pending', 'claude-z'], ['gemini', 'came_true'], ['anthropic', 'came_true', 'claude-a'],
   ]));
-  assert.ok(en.includes('AI jury: Anthropic (<span class="mono">claude-a</span>): Came true · Anthropic (<span class="mono">claude-z</span>): Pending · ' +
-    'Google: Came true · Mistral AI: Came true · OpenAI: Came true.'), en);
+  assert.deepEqual(en.members, ['Anthropic (<span class="mono">claude-a</span>): Came true', 'Anthropic (<span class="mono">claude-z</span>): Pending',
+    'Google: Came true', 'Mistral AI: Came true', 'OpenAI: Came true']);
   const { en: en2 } = juryLines(jurySnap('came_true', [['openai', 'came_true', 'gpt-y'], ['codex', 'came_true', 'gpt-x']]));
-  assert.ok(en2.includes('AI jury: OpenAI (<span class="mono">gpt-x</span>): Came true · OpenAI (<span class="mono">gpt-y</span>): Came true.'), en2);
+  assert.deepEqual(en2.members, ['OpenAI (<span class="mono">gpt-x</span>): Came true', 'OpenAI (<span class="mono">gpt-y</span>): Came true']);
 });
 
-test('jury line: nothing on rows, cards, other pages or index.json', () => {
+test('jury block: nothing on rows, cards, other pages or index.json', () => {
   for (const [path, content] of files) {
-    if (!/\/claim\/\d+\/index\.html$/.test(path)) assert.doesNotMatch(content, /jury-line|decided-\d/, path);
+    if (!/\/claim\/\d+\/index\.html$/.test(path) && path.endsWith('.html')) assert.doesNotMatch(content, /jury-line|decided-\d/, path);
   }
+  assert.doesNotMatch(page('en/index.json'), /jury|decided-\d/);
 });
 
-test('jury line: an unknown provider, or "decided by the jury" with no vote for the verdict, stops the build', () => {
+test('jury block: an unknown provider, or "decided by the jury" with no vote for the verdict, stops the build', () => {
   const unknown = jurySnap('came_true', [['anthropic', 'came_true'], ['fake', 'came_true']]);
   assertPreviousSiteKept((site) => () => buildSite(fakeLedger(unknown), site, { today: TODAY }), /unknown jury provider "fake"/);
   const contradicts = jurySnap('came_true', [['anthropic', 'pending'], ['openai', 'pending']], { decidedBy: 'jury' });
@@ -583,7 +651,7 @@ test('jury line: an unknown provider, or "decided by the jury" with no vote for 
   const noVotes = jurySnap('came_true', [], { decidedBy: 'jury', round: null });
   assertPreviousSiteKept((site) => () => buildSite(fakeLedger(noVotes), site, { today: TODAY }), /decided by the jury, but no counted vote/);
   // decided_by = 'jury' with one matching vote builds.
-  assert.ok(juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'pending']], { decidedBy: 'jury' })).en.startsWith('Decided by a person'));
+  assert.ok(juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'pending']], { decidedBy: 'jury' })).en.person.startsWith('Decided by a person'));
 });
 
 function currentSnapshot(id) {
@@ -651,18 +719,13 @@ function groupsOf(html) {
   return html.split('<section class="group" data-group="').slice(1).map((part) => {
     const body = part.slice(0, part.indexOf('</section>'));
     const key = body.slice(0, body.indexOf('"'));
-    const counts = {};
-    for (const li of body.split('<li data-verdict="').slice(1)) {
-      const v = li.slice(0, li.indexOf('"'));
-      const n = li.slice(li.indexOf('<span class="n">') + 16);
-      counts[v] = Number(n.slice(0, n.indexOf('<')));
-    }
+    // site-v2 §1 "What is cut": no six counts under a group heading; the item count ends the meta line (§2.3 row 5).
     const rows = body.split('<details class="row" id="r-').slice(1).map((r) => {
       const at = r.indexOf('data-v="') + 8;
       return { id: Number(r.slice(0, r.indexOf('"'))), verdict: r.slice(at, r.indexOf('"', at)) };
     });
-    const total = Number(body.match(/<p class="muted">(\d+)/)[1]);
-    return { key, counts, rows, total, body };
+    const total = Number(body.match(/<span class="gcount" data-n="(\d+)">/)[1]);
+    return { key, rows, total, body };
   });
 }
 
@@ -677,21 +740,24 @@ test('the person page groups items by where they were said; each group counts ex
     assert.equal(groups[2].key, `${srcOf(ids.g1other)}|Maire`);
     for (const g of groups) {
       assert.equal(g.total, g.rows.length, `${lang} ${g.key} item count`);
-      assert.deepEqual(Object.keys(g.counts), ['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true']);
-      for (const [v, n] of Object.entries(g.counts)) {
-        assert.equal(n, g.rows.filter((r) => r.verdict === v).length, `${lang} ${g.key} ${v}`);
-      }
+      assert.doesNotMatch(g.body, /class="six"|class="gcounts"/, 'no six counts under a group heading (site-v2 §1, cut)');
     }
-    // Inside a group a row does not repeat the date said, role and deadline when closed.
+    // site-v3 P9, P10: a closed row is the quote, the tag and its reason; the role is not repeated, nor the dates.
     const closedRows = groups[1].body.split('<details class="row"').slice(1).map((r) => r.slice(0, r.indexOf('</summary>')));
     assert.equal(closedRows.length, 2);
-    for (const r of closedRows) assert.doesNotMatch(r, /Deadline|Échéance|Candida|2020|2021/);
-    // Header: as-of date, coverage sentence over 3 distinct documents, counts-not-score line.
-    assert.ok(html.includes(lang === 'en'
-      ? 'These 5 items come from 3 documents, listed below with the items taken from each. Anything Group Party said outside these documents is not recorded here.'
-      : `Ces 5${NBSP}fiches proviennent de 3${NBSP}documents, présentés ci-dessous avec les fiches tirées de chacun. Les propos de Group Party tenus hors de ces documents ne sont pas enregistrés ici.`));
-    assert.ok(html.includes(lang === 'en' ? 'These are counts, not a score.' : 'Ce sont des décomptes, pas une note.'));
-    assert.match(html, /<svg id="kv-defs"[^>]*><defs><pattern id="kv-p-unverifiable"/);
+    for (const r of closedRows) {
+      assert.doesNotMatch(r, /Candida|Said |Formulée le/);
+      assert.match(r, /class="vtag"/);
+    }
+    // site-v3 P8: "Published {short date} · {n} items"; the role stays on the item page.
+    assert.match(groups[1].body, lang === 'en' ? /<p class="muted">Published <time datetime="2020-01-01">1 Jan 2020<\/time> · <span class="gcount" data-n="2">2 items<\/span><\/p>/
+      : /<p class="muted">Publié le <time datetime="2020-01-01">1er janv\. 2020<\/time> · <span class="gcount" data-n="2">2 éléments<\/span><\/p>/);
+    // site-v3 P3: the coverage sentence names the 3 documents, each once.
+    assert.match(html, lang === 'en'
+      ? /These 5 items come from 3 documents \(<span lang="en">Interview g2<\/span>, <span lang="fr">Programme g1<\/span>, <span lang="fr">Programme g3<\/span>\)\. Anything Group Party said outside these documents is not recorded here\./
+      : /Ces 5 éléments proviennent de 3 documents \(<span lang="en">Interview g2<\/span>, <span lang="fr">Programme g1<\/span>, <span lang="fr">Programme g3<\/span>\)\. Tout ce que Group Party a dit en dehors de ces documents n’est pas consigné ici\./);
+    assert.ok(html.includes(lang === 'en' ? 'These are counts, not a score.' : 'Ce sont des décomptes, pas un score.'));
+    assert.doesNotMatch(html, /<pattern|url\(#/, 'site-v3 G11: inline squares, no shared SVG pattern block');
   }
 });
 
@@ -711,17 +777,16 @@ test('a withdrawn item leaves no trace in groups, counts or index.json', () => {
 
 test('summary lines and what is missing are shown on rows and cards, escaped', () => {
   const en = page('en/subject/4-group-party/index.html');
-  // to_evaluate: the closed row shows "What is missing:", the open row adds the summary.
-  assert.ok(en.includes('<span class="row-summary"><span class="summary-label">What is missing:</span> Missing &lt;i&gt;the decree&lt;/i&gt;.</span>'));
-  assert.ok(en.includes('<div class="row-body"><p>Summary &lt;b&gt;bold&lt;/b&gt; &amp; &quot;quoted&quot;.</p>'));
+  // site-v3 H19, P10: to_evaluate's closed row shows what is missing as plain text; P12: the open row adds the summary.
+  assert.ok(en.includes('<span class="row-summary">Missing &lt;i&gt;the decree&lt;/i&gt;.</span>'));
+  assert.match(en, /<div class="row-body"><p>Based on: [^]*?<\/p><p class="muted">Summary &lt;b&gt;bold&lt;\/b&gt; &amp; &quot;quoted&quot;\.<\/p>/);
   assert.ok(en.includes(`<a href="../../../en/claim/${ids.g2}/">Full record, item ${ids.g2}</a>`));
-  // Pending has no summary line; vague without evidence says "the wording itself".
+  // site-v3 P10: Pending without a summary gives its deadline as the reason; vague without evidence is based on "the wording itself".
   const g1a = en.slice(en.indexOf(`id="r-${ids.g1a}"`));
-  assert.ok(!g1a.slice(0, g1a.indexOf('</summary>')).includes('row-summary'));
-  assert.ok(en.includes('<li>the wording itself <span class="muted">· vague</span></li>'));
-  // The home card (deadline in the current year) carries the same line.
-  assert.ok(page('fr/index.html').includes(
-    `<p class="card-summary"><span class="summary-label">Ce qui manque${NBSP}:</span> Il manque &lt;i&gt;le décret&lt;/i&gt;.</p>`));
+  assert.ok(g1a.slice(0, g1a.indexOf('</summary>')).includes(`<span class="row-summary">Deadline 1${NBSP}January 2027, stated</span>`));
+  assert.ok(en.includes(', and the wording itself (vague).</p>'));
+  // The home card carries the same line (H19).
+  assert.ok(page('fr/index.html').includes('<span class="card-summary">Il manque &lt;i&gt;le décret&lt;/i&gt;.</span>'));
   for (const [path, content] of files) {
     assert.ok(!content.includes('<b>bold') && !content.includes('<i>the decree'), `unescaped summary in ${path}`);
   }
@@ -734,31 +799,53 @@ test('summary lines and what is missing are shown on rows and cards, escaped', (
   assert.equal(index.items.find((i) => i.id === ids.cameTrue).oq_en, null);
   assert.equal(index.items.find((i) => i.id === ids.g1a).oq_en, null);
   assert.ok(!en.includes('Open question g1a.'));
+  // site-v2 §2.5 "Left column, by state": every verdict other than to_evaluate, Pending included, shows "Open question" on the item page.
   assert.match(page(`en/claim/${ids.g1a}/index.html`), /<h2>Open question<\/h2>\s*<p>Open question g1a\.<\/p>/);
+  const snap = currentSnapshot(ids.g1a);
+  snap.verdict.verdict = 'unverifiable';
+  snap.verdict.summary_fr = 'Résumé.';
+  snap.verdict.summary_en = 'Summary.';
+  const dir = mkdtempSync(join(tmpdir(), 'kv-oq-'));
+  try {
+    buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
+    // fakeLedger writes ledger claim 1.
+    assert.match(readFileSync(join(dir, 'site', 'en', 'claim', '1', 'index.html'), 'utf8'), /<h2>Open question<\/h2>\s*<p>Open question g1a\.<\/p>/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('the item page lists its basis as a dated chain', () => {
+  // site-v3 I10, I11: one column per step at every width, labels plain (anchors stay in Full record), text wraps.
+  const MS = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], fr: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'] };
+  const shortDate = (iso, lang) => `${lang === 'fr' && Number(iso.slice(8, 10)) === 1 ? '1er' : Number(iso.slice(8, 10))}${NBSP}${MS[lang][Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
   const whens = (html) => {
-    const start = html.indexOf('<ol class="chain">');
-    return html.slice(start, html.indexOf('</ol>', start))
-      .split('<span class="when">').slice(1).map((w) => w.slice(0, w.indexOf('</span>')).replace(/<[^>]+>/g, ''));
+    const start = html.indexOf('<ol class="chain"');
+    return [...html.slice(start, html.indexOf('</ol>', start)).matchAll(/class="step-d"[^>]*>([^<]+)</g)].map((m) => m[1]);
   };
   const en = page(`en/claim/${ids.early}/index.html`);
   // said → dated evidence → confirmation → deadline after it (early came true) → undated evidence last.
-  assert.deepEqual(whens(en), [`1${NBSP}January 2023`, `1${NBSP}January 2025`, longDate(confirmedOn(ids.early), 'en'), `31${NBSP}December 2027`, 'Date not stated']);
-  assert.match(en, /<span>Said, in the <a href="#src-\d+">platform, p\. 4<\/a><\/span>/);
+  assert.deepEqual(whens(en), [`1${NBSP}Jan 2023`, `1${NBSP}Jan 2025`, shortDate(confirmedOn(ids.early), 'en'), `31${NBSP}Dec 2027`, 'Date not stated']);
+  assert.ok(en.includes('<ol class="chain" style="grid-template-columns:repeat(5, minmax(0, 1fr))">'));
+  assert.match(en, /<li><span class="mark" aria-hidden="true"><span class="dot"><\/span><span class="line"><\/span><\/span><span class="step-l">Said<\/span><time class="step-d" datetime="2023-01-01">1 Jan 2023<\/time><span class="step-x">Platform, p\. 4<\/span><\/li>/);
   assert.match(en, /<details class="layer" id="src-\d+">/);
-  assert.ok(en.includes('Deadline, stated in the promise'));
-  assert.ok(en.includes('· law, Légifrance (official database)</span></li>'));
+  assert.ok(en.includes(`<span class="step-l">Deadline</span><time class="step-d" datetime="2027-12-31">31${NBSP}Dec 2027</time><span class="step-x">Stated</span>`));
+  // Two pieces of evidence: numbered as in Full record (I11); the undated one last; Légifrance's label as the publisher.
+  assert.ok(en.includes('<span class="step-l">Evidence 1</span><span class="step-d">Date not stated</span><span class="step-x">Légifrance (official database)</span>'));
+  assert.match(en, /<span class="step-l">Confirmed<\/span><time class="step-d" datetime="[^"]+">[^<]+<\/time><span class="step-x">Person<\/span><\/li>/);
+  assert.doesNotMatch(between(en, '<ol class="chain"', '</ol>'), /<a /);
   const fr = page(`fr/claim/${ids.early}/index.html`);
-  assert.ok(fr.includes('· texte de loi, Légifrance (base officielle)</span></li>'));
+  assert.ok(fr.includes('<span class="step-x">Légifrance (base officielle)</span>'));
+  assert.ok(fr.includes(`<time class="step-d" datetime="2023-01-01">1er${NBSP}janv. 2023</time>`));
   assert.ok(fr.includes('Date non indiquée'));
   for (const lang of ['en', 'fr']) {
     const ev = JSON.parse(page(`${lang}/index.json`)).items.find((i) => i.id === ids.early).ev;
     assert.deepEqual(ev.map((e) => e.p), [lang === 'en' ? 'Légifrance (official database)' : 'Légifrance (base officielle)', 'Example publisher']);
   }
-  // A vague claim without evidence: one undated entry between said and confirmed.
-  assert.deepEqual(whens(page(`fr/claim/${ids.vague}/index.html`)), [`17${NBSP}mars 2022`, 'Sans date', longDate(confirmedOn(ids.vague), 'fr')]);
+  // site-v3 S3: a vague claim without evidence has no chain, one text line.
+  const vague = page(`fr/claim/${ids.vague}/index.html`);
+  assert.doesNotMatch(vague, /<ol class="chain"/);
+  assert.ok(vague.includes('<p>La formulation elle-même · Imprécise · pas d’échéance</p>'));
 });
 
 test('corrections entries carry their ledger id; the withdrawn page links to its own entry', () => {
@@ -774,7 +861,7 @@ test('the root page offers both languages without any script', () => {
   const root = page('index.html');
   assert.match(root, /<html lang="fr">/);
   assert.doesNotMatch(root, /<script|http-equiv|cookie/i);
-  assert.ok(root.includes('<p lang="en">A chronicle of public promises and predictions</p>'));
+  assert.doesNotMatch(root, /A chronicle of public promises/); // site-v3 L1: the wordmark and the two links only
   assert.ok(root.includes('<a href="fr/" hreflang="fr" lang="fr">') && root.includes('<a href="en/" hreflang="en" lang="en">'));
 });
 
@@ -807,40 +894,33 @@ function buildRenounced(verdict, fn) {
   }
 }
 
-const layerIds = (html) => [...html.matchAll(/<details class="layer" id="([^"]+)">\s*<summary><span class="t">([^<]+)<\/span>/g)].map((m) => `${m[1]}=${m[2]}`);
-const chainOf = (html) => between(html, '<ol class="chain">', '</ol>');
+const layerIds = (html) => [...html.matchAll(/<details class="layer" id="([^"]+)"(?: open)?>\s*<summary><span class="t">([^<]+)<\/span>/g)].map((m) => `${m[1]}=${m[2]}`);
+const chainOf = (html) => between(html, '<ol class="chain"', '</ol>');
 
 test('reversal under not_came_true: numbered among the evidence; the format-11 "wait ends here" display is gone', () => {
   buildRenounced('not_came_true', (read, id) => {
     const en = read(`en/claim/${id}/index.html`);
-    assert.deepEqual(layerIds(en), [1, 2, 3, 4].map((n) => `ev-${id}-${n}=Evidence ${n}`).concat(`src-${id}=Where it was said`, `decided-${id}=How this was decided`));
-    assert.match(en, new RegExp(`id="ev-${id}-1">\\s*<summary><span class="t">Evidence 1</span><span class="s">Public reversal by the speaker · Ren Publisher · `));
+    assert.deepEqual(layerIds(en), [1, 2, 3, 4].map((n) => `ev-${id}-${n}=Evidence ${n}`).concat(`src-${id}=Where it was said`)); // site-v3 S6: no jury, so no "How this was decided" layer
+    // site-v3 I12: Evidence 1 open; its panel opens with "{kind}, {publisher} — {title} (published …)".
+    assert.match(en, new RegExp(`id="ev-${id}-1" open>\\s*<summary><span class="t">Evidence 1</span></summary>\\s*<div class="panel"><p>Public reversal by the speaker, <span lang="[a-z]+">Ren Publisher</span> — <span lang="[a-z]+">Renonciation A</span> \\(published `));
     assert.doesNotMatch(en, /ren-\d|wait for the deadline|Ends the wait|publicly gave up/);
-    assert.ok(chainOf(en).includes(`<a href="#ev-${id}-1" lang="fr">Renonciation A</a> · public reversal by the speaker`));
-    assert.ok(read(`fr/claim/${id}/index.html`).includes('<span class="t">Preuve 4</span><span class="s">Revirement public de l’auteur · '));
-    assert.ok(read('en/subject/1-test-subject/index.html').includes('<span class="muted">· public reversal by the speaker, <span lang="fr">Ren Publisher</span></span>'));
+    // site-v2 §3 "Chain": the step shows the publisher; title, kind and publisher are in its `title`.
+    // site-v3 I10, I11: the step shows the publisher, the label is plain and numbered among four.
+    assert.ok(chainOf(en).includes('<span class="step-l">Evidence 1</span>'));
+    assert.ok(chainOf(en).includes('<span class="step-x" lang="fr">Ren Publisher</span>'));
+    assert.match(read(`fr/claim/${id}/index.html`), /<span class="t">Preuve 4<\/span><\/summary>\s*<div class="panel"><p>Revirement public de l’auteur, /);
+    // site-v3 P12: the row's "Based on" sentence names it with its publisher.
+    assert.ok(read('en/subject/1-test-subject/index.html').includes('<span lang="fr">Renonciation A</span> (<span lang="fr">Ren Publisher</span>'));
   });
   const site = readFileSync(new URL('../src/site.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/site-assets/views.js', import.meta.url), 'utf8');
   assert.doesNotMatch(site, /endsWaitOnly|renWait|renPara/);
 });
 
-test('rows drawn by the page script show the reversal the same way as the generated rows', async () => {
-  const { runInNewContext } = await import('node:vm');
+// The test "rows drawn by the page script show the reversal the same way" is gone with the drawing: site-v2 A8, the
+// page script no longer renders rows (it only shows and hides the printed ones). The printed row is checked above.
+test('the page script draws nothing and reads no data file (site-v2 A8)', () => {
   const views = readFileSync(new URL('../src/site-assets/views.js', import.meta.url), 'utf8');
-  for (const [lang, line] of [
-    ['en', '· public reversal by the speaker, <span lang="fr">Ren Publisher</span></span></li>'],
-    ['fr', '· revirement public de l’auteur, <span lang="fr">Ren Publisher</span></span></li>'],
-  ]) {
-    buildRenounced('not_came_true', (read) => {
-      const index = JSON.parse(read(`${lang}/index.json`));
-      const window = { KV: index, addEventListener() {} };
-      const document = { documentElement: { lang }, body: { getAttribute: () => '' }, addEventListener() {} };
-      runInNewContext(views, { window, document, Intl });
-      const el = {};
-      window.KVStats.rows(el, index.items, false);
-      assert.ok(el.innerHTML.includes(`<li><span lang="fr">Renonciation A</span> <span class="muted">${line}`), lang);
-    });
-  }
+  assert.doesNotMatch(views, /innerHTML|index\.json|fetch\(|XMLHttpRequest|createElement/);
 });
 
 // ------------------------------------------------ rules applied (decision 0014, record format 12)
@@ -848,12 +928,14 @@ test('rows drawn by the page script show the reversal the same way as the genera
 test('each verdict shows the rules it was judged by after the chain, sentence then id link, in the standard\'s order (components.md)', () => {
   const en = page(`en/claim/${ids.cameTrue}/index.html`);
   const fr = page(`fr/claim/${ids.cameTrue}/index.html`);
-  const block = (html) => between(html, '</ol>', '</div>');
-  assert.match(block(en), /<p class="muted">Rules applied, version 0\.8<\/p>\s*<ul class="rules-applied">\s*<li>“Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline\. <a href="\.\.\/\.\.\/\.\.\/en\/method\/rules-0\.8\/#EA-1">EA-1<\/a><\/li>\s*<li>An outcome needs one official document, or two independent sources from different publishers\. <a href="\.\.\/\.\.\/\.\.\/en\/method\/rules-0\.8\/#EV-1">EV-1<\/a><\/li>\s*<li>“Came true” means every criterion fully met; a bundle of measures needs every measure\. <a href="\.\.\/\.\.\/\.\.\/en\/method\/rules-0\.8\/#OC-1">OC-1<\/a><\/li>\s*<\/ul>/);
-  assert.match(block(fr), /Règles appliquées, version 0\.8<\/p>\s*<ul class="rules-applied">\s*<li>« Réalisée » peut être donné avant l’échéance/);
-  // After the dated chain, last in the summary layer; nowhere else (rows, cards).
-  assert.ok(en.indexOf('<ol class="chain">') < en.indexOf('rules-applied') && en.indexOf('rules-applied') < en.indexOf('class="detail-layer"'));
-  assert.doesNotMatch(page('en/subject/1-test-subject/index.html'), /rules-applied/);
+  // site-v3 I14: the rules box opens with "Rules applied, version N" and each rule sentence as a muted line (no id links).
+  const block = (html) => between(html, '<section class="rules-box">', '</section>');
+  assert.match(block(en), /<section class="rules-box">\s*<div class="rules-head">\s*<h2><a href="\.\.\/\.\.\/\.\.\/en\/method\/rules-0\.8\/">Rules applied, version 0\.8<\/a><\/h2>\s*<p class="muted" data-rule="EA-1">“Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline\.<\/p>\s*<p class="muted" data-rule="EV-1">An outcome needs one official document, or two independent sources from different publishers\.<\/p>\s*<p class="muted" data-rule="OC-1">“Came true” means every criterion fully met; a bundle of measures needs every measure\.<\/p>\s*<\/div>/);
+  assert.match(block(fr), /<a href="\.\.\/\.\.\/\.\.\/fr\/method\/rules-0\.8\/">Règles appliquées, version 0\.8<\/a><\/h2>\s*<p class="muted" data-rule="EA-1">« Réalisée » peut être donné avant l’échéance/);
+  // After both columns (chain, Full record), before Criteria and How this was decided; nowhere else (rows, cards).
+  assert.ok(en.indexOf('<ol class="chain"') < en.indexOf('rules-head') && en.indexOf('class="item-record"') < en.indexOf('rules-head'));
+  assert.ok(en.indexOf('rules-head') < en.indexOf('<span class="t">Criteria</span>'));
+  assert.doesNotMatch(page('en/subject/1-test-subject/index.html'), /rules-head/);
   // The standard's order and each id once, whatever order the verdict lists them in.
   const snap = currentSnapshot(ids.cameTrue);
   snap.verdict.rules_applied = ['OC-1', 'ST-3', 'EV-1', 'OC-1'];
@@ -861,7 +943,7 @@ test('each verdict shows the rules it was judged by after the chain, sentence th
   try {
     buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
     const html = readFileSync(join(dir, 'site', 'en', 'claim', String(snap.claim.id), 'index.html'), 'utf8');
-    assert.deepEqual([...html.matchAll(/rules-0\.8\/#([A-Z]{2}-\d+)">/g)].map((m) => m[1]), ['ST-3', 'EV-1', 'OC-1']);
+    assert.deepEqual([...html.matchAll(/data-rule="([A-Z]{2}-\d+)">/g)].map((m) => m[1]), ['ST-3', 'EV-1', 'OC-1']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -902,6 +984,30 @@ test('a verdict whose rules version or rule id is not kept stops the build befor
       assert.equal(existsSync(join(dir, 'site')), false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('decision 0014: every item page links to the rules page of its version, and every rules page has a link in besides its language switch', () => {
+  // Every link of every page, resolved to a site path; a language switch (hreflang) does not count.
+  const inbound = new Map();
+  for (const [from, html] of files) {
+    if (!from.endsWith('.html')) continue;
+    for (const [tag, href] of html.matchAll(/<a\b[^>]*\bhref="([^"#:]+)[^"]*"[^>]*>/g)) {
+      if (/\bhreflang=/.test(tag)) continue;
+      const target = posix.normalize(posix.join(posix.dirname(from), href)).replace(/\/$/, '') + '/index.html';
+      if (!inbound.has(target)) inbound.set(target, new Set());
+      inbound.get(target).add(from);
+    }
+  }
+  const rulesPages = [...files.keys()].filter((p) => /^(en|fr)\/method\/rules-[^/]+\/index\.html$/.test(p));
+  assert.ok(rulesPages.length >= 2);
+  for (const p of rulesPages) assert.ok([...(inbound.get(p) || [])].some((from) => from !== p), `no link to ${p}`);
+  for (const lang of ['en', 'fr']) {
+    for (const item of JSON.parse(page(`${lang}/index.json`)).items) {
+      const version = currentSnapshot(item.id).verdict.rules_version;
+      const from = `${lang}/claim/${item.id}/index.html`;
+      assert.ok(inbound.get(`${lang}/method/rules-${version}/index.html`)?.has(from), `${from} → rules ${version}`);
     }
   }
 });

@@ -172,7 +172,7 @@ Left column, by state:
 | Came true / Partly / Did not come true | `summary_{lang}` | "Open question" if `open_question_{lang}` exists | chain |
 | To be assessed | `summary_{lang}` | **"What is missing"** (`h2`, serif 24) + `open_question_{lang}`, always open, directly after the summary | chain |
 | Unverifiable | `summary_{lang}` (the reason) | "Open question" if present | chain; with no evidence its step is "The wording itself · {Vague} · no deadline" |
-| Pending | `summary_{lang}` only if present; otherwise no Summary heading. Never Stitch's invented "Verification will begin…" | none | chain (said, deadline) |
+| Pending | `summary_{lang}` only if present; otherwise no Summary heading (superseded by site-v3 S4: the Summary is always shown, with the line "Not due yet, and no result to record yet." when there is no summary). Never Stitch's invented "Verification will begin…" | "Open question" if present (founder 2026-12-08: a good question matters as much as a conclusion, principle 1) | chain (said, deadline) |
 
 Full record rows: as today (`ev-{id}-{n}`, `src-{id}`), styled as Stitch's accordions. Rules box rows: Criteria,
 How this was decided (`decided-{id}`), History, as today, moved under the rules lines.

@@ -40,8 +40,8 @@ export const DOMAINS = ['economy', 'tax', 'employment', 'health', 'education', '
   'agriculture', 'digital', 'culture', 'other'];
 const NB = String.fromCharCode(160); // no-break space
 const NNB = String.fromCharCode(0x202f); // narrow no-break space (components.md "Jury line": before each French colon)
-// The jury line names the company, never the adapter or the model (components.md "Jury line",
-// principle 8). A provider not in this table stops the build.
+// The jury block names the company (components.md "Jury line", principle 8); the model shows only beside a company
+// that sits twice, and in the jury table (site-v3 I5, I16). A provider not in this table stops the build.
 const COMPANY = { anthropic: 'Anthropic', claude: 'Anthropic', openai: 'OpenAI', codex: 'OpenAI', gemini: 'Google', mistral: 'Mistral AI' };
 
 // The snapshot shapes this code can show (the snapshot's "format", db/schema.sql publishable).
@@ -58,24 +58,18 @@ const T = {
     verif: { measurable: 'Measurable', vague: 'Vague', hedged: 'Hedged' },
     m: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
     items: (n) => (n === 1 ? '1 item' : `${n} items`),
-    deadline: 'Deadline', inferred: 'inferred: end of term', stated: 'stated', as: 'as', due: 'due', transl: 'Translation',
-    none: 'No items in this period.', nothing: 'Nothing has been published yet.',
-    main: 'Main', topics: 'Topics', method: 'Method', timeline: 'Timeline', corrections: 'Corrections',
+    deadline: 'Deadline', inferred: 'inferred: end of term', stated: 'stated', as: 'as', transl: 'Translation',
+    none: 'No items.', nothing: 'Nothing has been published yet.',
+    main: 'Main', topics: 'Topics', method: 'Method', corrections: 'Corrections',
     requestCorrection: 'Request a correction', darkTheme: 'Dark theme',
     footerLine: 'Every verdict rests on original documents and is confirmed by a person before publication.', how: 'How',
     homeTitle: 'KANVERIFY — a chronicle of public promises',
     homeH1: 'A chronicle of public promises and predictions',
     tagline: 'A chronicle of what was promised or predicted in public, and what became of it.',
-    people: 'People and parties on record',
-    prevYear: 'Previous year', nextYear: 'Next year', fallingDue: 'Promises falling due',
-    changePeriod: 'Change the period or the dates used', placePromises: 'Place promises by', placeItems: 'Place items by',
-    byDeadline: 'their deadline', bySaid: 'the date they were made', show: 'Show', both: 'both', promises: 'promises', predictions: 'predictions',
-    from: 'From', to: 'To', thisYear: 'This year', allYears: 'All years', period: 'Period',
-    verdicts: 'Verdicts', tapVerdict: 'Tap a verdict to list its items.', verdictsMean: 'What the verdicts mean',
-    itemsH: 'Items', showAll: 'Show all', everyone: 'Everyone',
-    topic: 'Topic', country: 'Country', allCountries: 'All countries', order: 'Order', byName: 'by name', byItems: 'by number of items',
-    key: 'Key', oneScale: 'One scale for everyone: one unit of bar is one item.', noneTopic: 'No items on this topic: ',
-    sameAsTable: 'The same counts as a table', allFive: 'All six verdicts, zeros included',
+    people: 'People and parties',
+    verdictsMean: 'What the verdicts mean',
+    topic: 'Topic', country: 'Country', allCountries: 'All', order: 'Order', byName: 'By name', byItems: 'By number of items',
+    noneTopic: 'No items on this topic: ',
     itemNo: (id) => `Item ${id}`, by: (type, name, date) => `${type} by ${name}, ${date}`,
     translFrom: (name) => `Translation from ${name}`,
     original: (name) => `Original (${name})`,
@@ -105,13 +99,14 @@ const T = {
       divided: (d) => `Decided by a person on ${d}; the AI jury was divided.`,
       changed: (d) => `Changed by a person on ${d}; the AI jury voted otherwise.`,
       none: (d) => `Written by a person on ${d}, without an AI jury vote.`,
+      majority: (d) => `Not yet reviewed by a person. Published on ${d} on the AI jury’s majority.`, // B2: only after B1
     },
-    juryVotes: (list) => `AI jury: ${list}.`, juryMember: (name, vote) => `${name}: ${vote}`, howDecidedLink: 'How it was decided',
+    juryMember: (name, vote) => `${name}: ${vote}`, howDecidedLink: 'How it was decided',
     company: 'Company', model: 'Model', instructions: 'Instructions', vote: 'Vote',
     history: 'History', firstPublished: (d) => `First published ${d}`, updated: (n, d) => `Updated ${n === 1 ? 'once' : `${n} times`} since ${d}`,
     firstPub: 'first published', seeChange: 'see the change', withdrawnLabel: 'Withdrawn', publishedLabel: 'Published',
     mailSubject: (id) => `Item ${id}`,
-    withdrawnH1: 'This item was withdrawn', withdrawnOn: (d) => `Withdrawn on ${d}.`,
+    withdrawnH1: 'This item has been withdrawn from the archive.', withdrawnOn: (d) => `Withdrawn on ${d}`,
     histPublished: 'published', histWithdrawn: 'withdrawn', listedOn: 'listed on',
     correctionsIntro: 'Every change to a published item, newest first. The first publication of an item is not listed.',
     noCorrections: 'No corrections yet.', correctionsAsk: (a) => `To ask for a correction, write to ${a}. Please give the item number.`,
@@ -121,12 +116,7 @@ const T = {
     colon: ': ',
     // Round 4
     missingColon: 'What is missing:',
-    chainH: 'Based on, in date order',
-    saidIn: (kind, link) => `Said, in the ${link}`,
-    kindLower: { platform: 'platform', statement: 'statement' },
-    chainDeadline: (basis, type) => (basis === 'inferred' ? 'Deadline, inferred: end of term' : `Deadline, stated in the ${type === 'prediction' ? 'prediction' : 'promise'}`),
     noDate: 'No date', dateNotStated: 'Date not stated',
-    wordingChain: (verif, noDeadline) => `The wording itself · ${verif}${noDeadline ? ' · no deadline' : ''}`,
     fullRecordItem: (id) => `Full record, item ${id}`,
     asOf: (t) => `verdicts as of ${t}`,
     coverage: (n, m, name) =>
@@ -134,6 +124,59 @@ const T = {
     notScore: 'These are counts, not a score.',
     itemsBySource: 'Items, by where they were said',
     legifrance: 'Légifrance (official database)',
+    // Site v2 (design/site-v2.md §5). "updatedOn" is the spec's "updated": that key already names the History line.
+    updatedOn: (d) => `Updated ${d}`, added: (n) => (n === 1 ? '1 new item' : `${n} new items`),
+    correctionsArrow: 'Corrections →',
+    quietNote: 'Vague statements are kept and will be counted in a later phase.',
+    countsAria: 'Counts by verdict', balance: 'Status balance',
+    balanceSub: 'Left of the line: Unverifiable, Pending, To be assessed. Right of the line: Came true, Partly came true, Did not come true.',
+    groupBy: 'Group by', byTopic: 'People / Country → Theme', byCountry: 'Theme → Country',
+    recent: 'Recent', recentSub: 'Recently published and verified items.',
+    search: 'Search', searchHint: 'Person or topic...', kindLabel: 'Type', allKinds: 'All', allTopics: 'All topics',
+    shownOf: (k, n) => `${k} of ${n} items`, clearFilters: 'Clear filters',
+    saidOn: (d) => `Said ${d}`, publishedOn: (d) => `Published ${d}`,
+    reviewed: 'Reviewed by a person', notReviewed: 'Not yet reviewed by a person',
+    footerLineMajority: 'Every verdict rests on original documents. Items marked “Not yet reviewed by a person” were published on the AI jury’s majority; all others were confirmed by a person.',
+    filterVerdict: 'Filter by verdict', filterTopic: 'Filter by topic', allN: (n) => `All ${n}`,
+    barsHeading: 'Counts by person (shared scale)', countsOrder: (labels) => `Order of counts: ${labels.join(' · ')}.`,
+    itemsOnTopic: 'Items on this topic', summaryH: 'Summary', deadlineOn: (d) => `Deadline ${d}`,
+    juryTally: (k, n, verdict) => `AI jury: ${k} of ${n} say ${verdict}`, juryHeading: 'AI jury',
+    chainSaid: 'Said', chainConfirmed: 'Confirmed', chainPublished: 'Published', chainByPerson: 'Person',
+    chainMajority: 'AI jury majority', chainStated: 'Stated', chainInferred: 'Inferred: end of term',
+    mShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    otherLangName: 'Français',
+    // Site v3 (design/site-v3-stitch-fidelity.md): Stitch's words, our content.
+    backHome: '← Home', changeLog: 'Change log →', themeDark: 'Dark', themeLight: 'Light',
+    addedShort: (n) => `+${n} added`,
+    cLogged: 'Logged', cVerified: 'Verified', cToVerify: 'To be verified', // founder 2026-12-08 (Q1)
+    skShort: { person: 'Public figure', party: 'Party' }, skLong: { person: 'Public figure', party: 'Political party' },
+    balanceSubTopic: 'Left: to be verified · Right: verified (by theme).',
+    balanceSubCountry: 'Left: to be verified · Right: verified (by country).',
+    balanceSubPerson: 'Left: to be verified · Right: verified.',
+    coverageDocs: (n, m, titles, name) =>
+      `${n === 1 ? 'This item comes' : `These ${n} items come`} from ${m === 1 ? '1 document' : `${m} documents`} (${titles}). Anything ${name} said outside ${m === 1 ? 'this document' : 'these documents'} is not recorded here.`,
+    groupPublished: (d) => `Published ${d}`, groupBroadcast: (d) => `Broadcast ${d}`,
+    basedOnColon: 'Based on: ', andLast: ', and ', deadlineColon: (d) => `Deadline: ${d}`,
+    topicSub: (who, allPersons, n, countries) => [
+      who ? (allPersons ? (who === 1 ? '1 public figure' : `${who} public figures`) : (who === 1 ? '1 person or party' : `${who} people and parties`)) : null,
+      `${n === 1 ? '1 item' : `${n} items`} recorded${countries ? ` across ${countries}` : ''}`,
+    ].filter(Boolean).join(' · '),
+    itemsInTopic: (t) => `Recorded items in ${t}`, countsOrderShort: (labels) => `Order of counts: ${labels.join(' · ')}.`,
+    asOfShort: (d) => `as of ${d}`, deadlineShort: (d) => `deadline ${d}`, dueShort: (d) => `due ${d}`,
+    juryRatio: (k, n, v) => `${k} / ${n} ${v}`,
+    chainHeading: 'Based on, in date order', chainEvidence: 'Evidence', chainPassed: 'Passed', chainAwaiting: 'Awaiting',
+    chainStatedIn: (t) => `Stated in ${t}`,
+    pendingMeaning: 'Not due yet, and no result to record yet.',
+    evLine: (kind, publisher, title, date, locator) => `${kind}, ${publisher} — ${title} (${date ? `published ${date}, ` : ''}${locator}).`,
+    whereDoc: (title, locator) => `Document: ${title}, ${locator}.`,
+    whereMeta: (who, date, language) => `Speaker: ${who} · Date: ${date} · Original language: ${language}.`,
+    reviewer: 'Reviewer', verdictCol: 'Verdict', humanEditor: 'Human editor', confirmedOnShort: (d) => `Confirmed on ${d}`,
+    histFirst: (v) => `Verdict first published: ${v}`, histChanged: (a, b) => `Verdict changed by a person: ${a} → ${b}`,
+    histSame: (v) => `Verdict confirmed again by a person: ${v}`, histMajority: (v) => `Verdict published on the AI jury’s majority: ${v}`,
+    correctionsLead: (a) => `A plain dated record of changes and items withdrawn from the archive. To ask for a correction, write to ${a}. Please give the item number.`,
+    changedFromTo: (a, b) => `Verdict changed from ${a} to ${b}.`, republished: (v) => `Published again; verdict unchanged: ${v}.`,
+    republishedPlain: 'Published again.', itemWithdrawn: (id) => `Item ${id} (Withdrawn)`,
+    contents: 'Contents',
   },
   fr: {
     v: { unverifiable: 'Invérifiable', pending: 'En attente', to_evaluate: 'À évaluer', came_true: 'Réalisée', partly_came_true: 'Partiellement réalisée', not_came_true: 'Non réalisée' },
@@ -143,26 +186,20 @@ const T = {
     sk: { person: 'Personne', party: 'Parti', government: 'Gouvernement', institution: 'Institution' },
     verif: { measurable: 'Mesurable', vague: 'Imprécise', hedged: 'Assortie de réserves' },
     m: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
-    items: (n) => (n === 1 ? '1 fiche' : `${n} fiches`),
-    deadline: 'Échéance', inferred: `déduite${NB}: fin du mandat`, stated: 'fixée dans la promesse', as: 'en tant que', due: 'échéance', transl: 'Traduction',
-    none: 'Aucune fiche sur cette période.', nothing: 'Rien n’a encore été publié.',
-    main: 'Menu principal', topics: 'Thèmes', method: 'Méthode', timeline: 'Frise', corrections: 'Corrections',
+    items: (n) => (n === 1 ? '1 élément' : `${n} éléments`),
+    deadline: 'Échéance', inferred: `déduite${NB}: fin du mandat`, stated: 'fixée dans la promesse', as: 'en tant que', transl: 'Traduction',
+    none: 'Aucun élément.', nothing: 'Rien n’a encore été publié.',
+    main: 'Menu principal', topics: 'Thèmes', method: 'Méthode', corrections: 'Corrections',
     requestCorrection: 'Demander une correction', darkTheme: 'Thème sombre',
     footerLine: 'Chaque verdict repose sur des documents d’origine et est confirmé par une personne avant publication.', how: 'Comment',
     homeTitle: 'KANVERIFY — chronique des promesses publiques',
     homeH1: 'Chronique des promesses et prévisions publiques',
     tagline: 'Chronique de ce qui a été promis ou prédit publiquement, et de ce qu’il en est advenu.',
-    people: 'Personnes et partis enregistrés',
-    prevYear: 'Année précédente', nextYear: 'Année suivante', fallingDue: 'Promesses arrivant à échéance',
-    changePeriod: 'Changer la période ou les dates utilisées', placePromises: 'Placer les promesses selon', placeItems: 'Placer les fiches selon',
-    byDeadline: 'leur échéance', bySaid: 'la date où elles ont été formulées', show: 'Afficher', both: 'les deux', promises: 'les promesses', predictions: 'les prévisions',
-    from: 'Du', to: 'Au', thisYear: 'Cette année', allYears: 'Toutes les années', period: 'Période',
-    verdicts: 'Verdicts', tapVerdict: 'Touchez un verdict pour afficher ses fiches.', verdictsMean: 'Ce que signifient les verdicts',
-    itemsH: 'Fiches', showAll: 'Tout afficher', everyone: 'Tout le monde',
-    topic: 'Thème', country: 'Pays', allCountries: 'Tous les pays', order: 'Ordre', byName: 'par nom', byItems: 'par nombre de fiches',
-    key: 'Légende', oneScale: `Une seule échelle pour tous${NB}: une unité de barre correspond à une fiche.`, noneTopic: `Aucune fiche sur ce thème${NB}: `,
-    sameAsTable: 'Les mêmes nombres en tableau', allFive: 'Les six verdicts, zéros compris',
-    itemNo: (id) => `Fiche n°${NB}${id}`, by: (type, name, date) => `${type} de ${name}, ${date}`,
+    people: 'Personnes et partis',
+    verdictsMean: 'Ce que signifient les verdicts',
+    topic: 'Sujet', country: 'Pays', allCountries: 'Tous', order: 'Ordre', byName: 'Par nom', byItems: 'Par nombre d’éléments',
+    noneTopic: `Aucune fiche sur ce thème${NB}: `,
+    itemNo: (id) => `Élément ${id}`, by: (type, name, date) => `${type} de ${name}, ${date}`,
     translFrom: (name) => `Traduction ${/^[aeiouéèêâîôûy]/i.test(name) ? 'de l’' : 'du '}${name}`,
     original: (name) => `Original (${name})`,
     missing: 'Ce qui manque', openQuestion: 'Question en suspens',
@@ -174,12 +211,12 @@ const T = {
     rulesNewer: (link) => `Une version plus récente existe${NB}: ${link}. Chaque verdict garde la version selon laquelle il a été rendu.`,
     rulesVersion: (v) => `version ${v}`, rulesStandards: 'Principes de jugement', rulesRules: 'Règles',
     document: 'Document', location: 'Emplacement', address: 'Adresse d’origine', retrieved: 'Date de collecte', fingerprint: 'Empreinte (SHA-256)',
-    whereSaid: 'Source de la promesse', who: 'Qui', publishedBy: 'Publié par',
+    whereSaid: 'Où cela a été dit', who: 'Qui', publishedBy: 'Publié par',
     copies: `Nous conservons une copie de chaque fichier${NB}; les copies ne sont pas publiées. L’empreinte permet à chacun de vérifier qu’une copie en sa possession est bien le même fichier.`,
     criteria: 'Critères',
     basisStated: (type) => `L’échéance est fixée dans la ${type === 'prediction' ? 'prévision' : 'promesse'}.`,
     basisInferred: (d) => `La promesse ne donne pas de date. L’échéance est la fin du mandat brigué, le ${d}.`,
-    howDecided: 'Comment le verdict a été établi', confirmedShort: 'Confirmé par une personne',
+    howDecided: 'Comment cela a été décidé', confirmedShort: 'Confirmé par une personne',
     jurySummary: (n, unanimous) => `jury d’IA${NB}: ${n === 1 ? '1 vote' : `${n} votes`}${unanimous ? '' : ', non unanimes'}`,
     decidedHuman: 'Verdict rédigé par une personne.', decidedJury: 'Verdict proposé par le jury d’IA.',
     juryListed: 'Les premières évaluations du jury d’IA sont indiquées telles qu’enregistrées.', howJury: 'Fonctionnement du jury',
@@ -188,13 +225,14 @@ const T = {
       divided: (d) => `Tranché par une personne le ${d}${NNB}; le jury d’IA était partagé.`,
       changed: (d) => `Modifié par une personne le ${d}${NNB}; le jury d’IA avait voté autrement.`,
       none: (d) => `Rédigé par une personne le ${d}, sans vote du jury d’IA.`,
+      majority: (d) => `Pas encore relue par une personne. Publiée le ${d} sur la majorité du jury d’IA.`,
     },
-    juryVotes: (list) => `Jury d’IA${NNB}: ${list}.`, juryMember: (name, vote) => `${name}${NNB}: ${vote}`, howDecidedLink: 'Comment ce verdict a été rendu',
+    juryMember: (name, vote) => `${name}${NNB}: ${vote}`, howDecidedLink: 'Comment ce verdict a été rendu',
     company: 'Société', model: 'Modèle', instructions: 'Instructions', vote: 'Vote',
     history: 'Historique', firstPublished: (d) => `Première publication le ${d}`, updated: (n, d) => `Mise à jour ${n === 1 ? 'une fois' : `${n} fois`} depuis le ${d}`,
-    firstPub: 'première publication', seeChange: 'voir la modification', withdrawnLabel: 'Retirée', publishedLabel: 'Publiée',
+    firstPub: 'première publication', seeChange: 'voir la modification', withdrawnLabel: 'Retiré', publishedLabel: 'Publié',
     mailSubject: (id) => `Fiche ${id}`,
-    withdrawnH1: 'Cette fiche a été retirée', withdrawnOn: (d) => `Retirée le ${d}.`,
+    withdrawnH1: 'Cet élément a été retiré des archives.', withdrawnOn: (d) => `Retiré le ${d}`,
     histPublished: 'publiée le', histWithdrawn: 'retirée le', listedOn: 'répertoriée sur la page',
     correctionsIntro: 'Toutes les modifications des fiches publiées, de la plus récente à la plus ancienne. La première publication d’une fiche n’est pas listée.',
     noCorrections: 'Aucune correction pour l’instant.', correctionsAsk: (a) => `Pour demander une correction, écrivez à ${a}. Merci d’indiquer le numéro de la fiche.`,
@@ -204,19 +242,65 @@ const T = {
     colon: `${NB}: `,
     // Round 4
     missingColon: `Ce qui manque${NB}:`,
-    chainH: 'Fondé sur, dans l’ordre des dates',
-    saidIn: (kind, link) => `Formulée dans ${kind === 'statement' ? 'la' : 'le'} ${link}`,
-    kindLower: { platform: 'programme', statement: 'déclaration' },
-    chainDeadline: (basis, type) => (basis === 'inferred' ? `Échéance déduite${NB}: fin du mandat` : `Échéance fixée dans la ${type === 'prediction' ? 'prévision' : 'promesse'}`),
     noDate: 'Sans date', dateNotStated: 'Date non indiquée',
-    wordingChain: (verif, noDeadline) => `La formulation elle-même · ${verif}${noDeadline ? ' · pas d’échéance' : ''}`,
-    fullRecordItem: (id) => `Dossier complet, fiche n°${NB}${id}`,
+    fullRecordItem: (id) => `Fiche complète, élément ${id}`,
     asOf: (t) => `verdicts au ${t}`,
     coverage: (n, m, name) =>
       `${n === 1 ? 'Cette fiche provient' : `Ces ${n}${NB}fiches proviennent`} ${m === 1 ? 'd’un document, présenté' : `de ${m}${NB}documents, présentés`} ci-dessous avec les fiches tirées de ${m === 1 ? 'celui-ci' : 'chacun'}. Les propos ${/^[aeiouyhàâéèêîôû]/i.test(name) ? 'd’' : 'de '}${name} tenus hors de ${m === 1 ? 'ce document' : 'ces documents'} ne sont pas enregistrés ici.`,
-    notScore: 'Ce sont des décomptes, pas une note.',
+    notScore: 'Ce sont des décomptes, pas un score.',
     itemsBySource: 'Fiches, selon l’endroit où elles ont été formulées',
     legifrance: 'Légifrance (base officielle)',
+    updatedOn: (d) => `Mis à jour le ${d}`, added: (n) => (n === 1 ? '1 nouvelle fiche' : `${n} nouvelles fiches`),
+    correctionsArrow: 'Corrections →',
+    quietNote: 'Les déclarations trop vagues sont conservées et seront comptées dans une phase ultérieure.',
+    countsAria: 'Décomptes par verdict', balance: 'Équilibre des statuts',
+    balanceSub: `À gauche du trait${NB}: Invérifiable, En attente, À évaluer. À droite du trait${NB}: Réalisée, Partiellement réalisée, Non réalisée.`,
+    groupBy: 'Regrouper par', byTopic: 'Personne / Pays → Thème', byCountry: 'Thème → Pays',
+    recent: 'Récents', recentSub: 'Éléments récemment publiés et vérifiés.',
+    search: 'Rechercher', searchHint: 'Personne ou sujet...', kindLabel: 'Type', allKinds: 'Tous', allTopics: 'Tous les sujets',
+    shownOf: (k, n) => `${k} sur ${n} éléments`, clearFilters: 'Effacer les filtres',
+    saidOn: (d) => `Formulée le ${d}`, publishedOn: (d) => `Date de publication${NB}: ${d}`,
+    reviewed: 'Relue par une personne', notReviewed: 'Pas encore relue par une personne',
+    footerLineMajority: `Chaque verdict repose sur des documents d’origine. Les fiches marquées «${NB}Pas encore relue par une personne${NB}» ont été publiées sur la majorité du jury d’IA${NB}; toutes les autres ont été confirmées par une personne.`,
+    filterVerdict: 'Filtrer par verdict', filterTopic: 'Filtrer par thème', allN: (n) => `Tous ${n}`,
+    barsHeading: 'Décomptes par personne (échelle commune)', countsOrder: (labels) => `Ordre des décomptes${NB}: ${labels.join(' · ')}.`,
+    itemsOnTopic: 'Fiches sur ce thème', summaryH: 'Résumé', deadlineOn: (d) => `Échéance${NB}: ${d}`,
+    juryTally: (k, n, verdict) => `Jury IA${NB}: ${k} sur ${n} disent ${verdict}`, juryHeading: 'Jury IA',
+    chainSaid: 'Déclaré', chainConfirmed: 'Confirmé', chainPublished: 'Publié', chainByPerson: 'Personne',
+    chainMajority: 'Majorité du jury d’IA', chainStated: 'Énoncée', chainInferred: `Déduite${NB}: fin du mandat`,
+    mShort: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+    otherLangName: 'English',
+    backHome: '← Accueil', changeLog: 'Journal →', themeDark: 'Sombre', themeLight: 'Clair',
+    addedShort: (n) => `+${n} ajoutées`,
+    cLogged: 'Enregistrées', cVerified: 'Vérifiées', cToVerify: 'À vérifier',
+    skShort: { person: 'Personnalité', party: 'Parti' }, skLong: { person: 'Personnalité publique', party: 'Parti politique' },
+    balanceSubTopic: `Gauche${NB}: à vérifier · Droite${NB}: vérifiées (par thème).`,
+    balanceSubCountry: `Gauche${NB}: à vérifier · Droite${NB}: vérifiées (par pays).`,
+    balanceSubPerson: `Gauche${NB}: à vérifier · Droite${NB}: vérifiées.`,
+    coverageDocs: (n, m, titles, name) =>
+      `${n === 1 ? 'Cet élément provient' : `Ces ${n}${NB}éléments proviennent`} ${m === 1 ? 'd’un document' : `de ${m}${NB}documents`} (${titles}). Tout ce que ${name} a dit en dehors de ${m === 1 ? 'ce document' : 'ces documents'} n’est pas consigné ici.`,
+    groupPublished: (d) => `Publié le ${d}`, groupBroadcast: (d) => `Diffusé le ${d}`,
+    basedOnColon: `D’après${NB}: `, andLast: ', et ', deadlineColon: (d) => `Échéance${NB}: ${d}`,
+    topicSub: (who, allPersons, n, countries) => [
+      who ? (allPersons ? (who === 1 ? '1 personnalité' : `${who} personnalités`) : (who === 1 ? '1 personne ou parti' : `${who} personnes et partis`)) : null,
+      `${n === 1 ? '1 élément enregistré' : `${n} éléments enregistrés`}${countries ? ` en ${countries}` : ''}`,
+    ].filter(Boolean).join(' · '),
+    itemsInTopic: (t) => `Éléments enregistrés en ${t}`, countsOrderShort: (labels) => `Ordre${NB}: ${labels.join(' · ')}.`,
+    asOfShort: (d) => `au ${d}`, deadlineShort: (d) => `échéance ${d}`, dueShort: (d) => `échéance ${d}`,
+    juryRatio: (k, n, v) => `${k} / ${n} ${v}`,
+    chainHeading: 'Fondé sur, par ordre chronologique', chainEvidence: 'Preuve', chainPassed: 'Échue', chainAwaiting: 'En attente',
+    chainStatedIn: (t) => `Énoncée dans ${t}`,
+    pendingMeaning: 'Pas encore arrivée à échéance, et aucun résultat à enregistrer pour l’instant.',
+    evLine: (kind, publisher, title, date, locator) => `${kind}, ${publisher} — ${title} (${date ? `publié le ${date}, ` : ''}${locator}).`,
+    whereDoc: (title, locator) => `Document${NB}: ${title}, ${locator}.`,
+    whereMeta: (who, date, language) => `Auteur${NB}: ${who} · Date${NB}: ${date} · Langue d’origine${NB}: ${language}.`,
+    reviewer: 'Évaluateur', verdictCol: 'Verdict', humanEditor: 'Éditeur humain', confirmedOnShort: (d) => `Confirmé le ${d}`,
+    histFirst: (v) => `Verdict publié pour la première fois${NB}: ${v}`, histChanged: (a, b) => `Verdict modifié par une personne${NB}: ${a} → ${b}`,
+    histSame: (v) => `Verdict confirmé à nouveau par une personne${NB}: ${v}`, histMajority: (v) => `Verdict publié sur la majorité du jury d’IA${NB}: ${v}`,
+    correctionsLead: (a) => `Liste chronologique des modifications et des éléments retirés des archives. Pour demander une correction, écrivez à ${a}. Merci d’indiquer le numéro de l’élément.`,
+    changedFromTo: (a, b) => `Verdict modifié de ${a} en ${b}.`, republished: (v) => `Publié à nouveau${NB}; verdict inchangé${NB}: ${v}.`,
+    republishedPlain: 'Publié à nouveau.', itemWithdrawn: (id) => `Élément ${id} (retiré)`,
+    contents: 'Sommaire',
   },
 };
 
@@ -265,28 +349,42 @@ function publisherOf(source, lang) {
   return isLegifrance(source) ? T[lang].legifrance : source.publisher;
 }
 
-/** The verdict chip: one style for all six, its pattern as the icon (CSS, from data-v). */
-function chip(verdict, lang) {
-  return `<span class="verdict" data-v="${verdict}">${esc(T[lang].v[verdict])}</span>`;
+// Site v3 (design/site-v3-stitch-fidelity.md G11): Stitch's 14 px SVG squares, copied as drawn. Three looks: the
+// swatch (hue fill, dark stroke), the chip square (no fill, dark stroke) and the jury icon (no fill, text colour).
+const HUE = { unverifiable: '#D8D4CA', pending: '#F1EFEA', to_evaluate: '#E9D7A6', came_true: '#ABC7E3', partly_came_true: '#C8BFE2', not_came_true: '#DBC2B0' };
+const MOTIF = {
+  unverifiable: [[2, 4, 12, 4], [2, 7, 12, 7], [2, 10, 12, 10]],
+  pending: [],
+  to_evaluate: [[4, 4], [10, 4], [7, 7], [4, 10], [10, 10]],
+  came_true: [[2, 6, 6, 2], [2, 12, 12, 2], [8, 12, 12, 8]],
+  partly_came_true: [[4, 2, 4, 12], [7, 2, 7, 12], [10, 2, 10, 12]],
+  not_came_true: [[2, 2, 12, 12], [6, 2, 12, 8], [2, 6, 8, 12]],
+};
+function square(v, fill, ink) {
+  const marks = MOTIF[v].map((p) => (p.length === 2
+    ? `<circle cx="${p[0]}" cy="${p[1]}" r="1" fill="${ink}"/>`
+    : `<line x1="${p[0]}" y1="${p[1]}" x2="${p[2]}" y2="${p[3]}" stroke="${ink}" stroke-width="1"/>`)).join('');
+  return `<svg class="swatch" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="0.5" y="0.5" width="13" height="13" fill="${fill}" stroke="${ink}" stroke-width="1"/>${marks}</svg>`;
 }
 
-// The six chart patterns (design/mockups/stats.js), printed once per page that shows swatches
-// without JavaScript. The scripts reuse it (same id).
-const PAT = {
-  unverifiable: '<path d="M0,4 h8"/>',
-  pending: '',
-  to_evaluate: '<circle cx="4" cy="4" r="1.4" class="pat-dot"/>',
-  came_true: '<path d="M-1,1 l2,-2 M0,8 l8,-8 M7,9 l2,-2"/>',
-  partly_came_true: '<path d="M4,0 v8"/>',
-  not_came_true: '<path d="M-1,7 l2,2 M0,0 l8,8 M7,-1 l2,2"/>',
-};
-function patternDefs() {
-  return `<svg id="kv-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs>${VERDICTS.map(
-    (v) => `<pattern id="kv-p-${v}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" class="pat-bg pat-bg-${v}"/><g class="pat-ink">${PAT[v]}</g></pattern>`
-  ).join('')}</defs></svg>`;
-}
+/** A 14 px square in the verdict's hue and pattern. Always next to a written label. */
 function swatch(v) {
-  return `<svg class="swatch" viewBox="0 0 18 18" aria-hidden="true"><rect x="0.5" y="0.5" width="17" height="17" fill="url(#kv-p-${v})" class="seg"/></svg>`;
+  return square(v, HUE[v], '#1C1C1A');
+}
+
+/** The jury member's icon (I5): the pattern of its vote, drawn in the text colour, no hue. */
+function voteIcon(v) {
+  return square(v, 'none', 'currentColor');
+}
+
+/** The verdict chip (item page and method page): full hue, no border, the pattern square unfilled. */
+function chip(verdict, lang) {
+  return `<span class="verdict" data-v="${verdict}">${square(verdict, 'none', '#1C1C1A')}<span>${esc(T[lang].v[verdict])}</span></span>`;
+}
+
+/** The verdict tag on cards, rows, legends: swatch and muted label, 4 px apart. */
+function verdictTag(v, lang) {
+  return `<span class="vtag" data-v="${v}">${swatch(v)}<span>${esc(T[lang].v[v])}</span></span>`;
 }
 
 /** Our own text in two languages: shown only when both exist, so both sites say the same (principle 3). */
@@ -304,12 +402,6 @@ function translationOf(obj, originalLang, key, lang) {
 function fmt(d, lang) {
   const [y, m, day] = d.slice(0, 10).split('-').map(Number);
   return `${lang === 'fr' && day === 1 ? '1er' : day}${NB}${T[lang].m[m - 1]} ${y}`;
-}
-
-function monthLong(d, lang) {
-  const [y, m] = d.split('-').map(Number);
-  const s = `${T[lang].m[m - 1]} ${y}`;
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function lowerFirst(s) {
@@ -481,19 +573,74 @@ function counts(list) {
 }
 
 // ------------------------------------------------------------------ page parts
+//
+// Site v3 (design/site-v3-stitch-fidelity.md): the look of the founder's Stitch drafts, with our content and our
+// rules. Everything below reads the model built above and changes nothing in it.
 
 const subjectDir = (s) => `${s.id}-${s.slug}`;
+// Founder 2026-12-08 (site-v3 H22): the balance splits as the counters do. Left of the line, To be verified (read
+// left to right, To be assessed next to the line); right of it, Verified (Came true next to the line).
+const LEFT = ['pending', 'to_evaluate'];
+const RIGHT = ['came_true', 'partly_came_true', 'not_came_true', 'unverifiable'];
 
-function shell({ lang, path, title, body, view = null, attrs = '', current = null, home = false }) {
+/** Search text: lower case, accents removed (the page script folds the reader's words the same way). */
+const fold = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Short dates (Stitch): "3 Apr 2027", « 1er avr. 2027 ». */
+function fmtShort(d, lang) {
+  const [y, m, day] = d.slice(0, 10).split('-').map(Number);
+  return `${lang === 'fr' && day === 1 ? '1er' : day}${NB}${T[lang].mShort[m - 1]} ${y}`;
+}
+
+/**
+ * Review state of a ledger entry (D15). Only an explicit `reviewed: false` says "not reviewed". readLedger sets no
+ * such field before B1, which is true today: confirm() in src/ledger.js, the only writer, needs a person.
+ */
+const isReviewed = (entry) => entry.reviewed !== false;
+/** The claim (its ledger entries) an item was built from: the one whose current entry it is. */
+const claimIndex = new WeakMap();
+function claimOf(m, it) {
+  if (!claimIndex.has(m)) claimIndex.set(m, new Map([...m.claims.values()].map((c) => [c.current.id, c])));
+  return claimIndex.get(m).get(it.entryId);
+}
+const currentEntry = (m, it) => claimOf(m, it).current;
+
+/**
+ * v3 risk 6: Stitch has no review mark, and today every entry is confirmed by a person. An entry that is not
+ * reviewed says so in the card's type line and the row's bottom line, the slots the v3 spec names.
+ */
+function reviewNote(entry, lang) {
+  return isReviewed(entry) ? '' : ` · <span class="review">${T[lang].notReviewed}</span>`;
+}
+
+/** Header row 2 (G5): the newest ledger date, and how many items were first published that day and still are. */
+function freshness(m) {
+  let newest = '';
+  for (const c of m.claims.values()) for (const e of c.entries) if (e.date > newest) newest = e.date;
+  let added = 0;
+  for (const c of m.claims.values()) if (c.entries[0].date === newest && c.current.status === 'published') added++;
+  return { newest, added };
+}
+
+/** Subject kinds as Stitch words them: short in the home filter, long in the people list; others as recorded. */
+const kindShort = (k, lang) => T[lang].skShort[k] || T[lang].sk[k];
+const kindLong = (k, lang) => T[lang].skLong[k] || T[lang].sk[k];
+
+/**
+ * Every page but Language choice (G1–G9). `m` is the model; the method and rules pages are built without it, so their
+ * header shows no date. `home`: the Home page (tagline in the header, no "← Home", no footer rule). `log`: the
+ * corrections link reads "Change log →" (Home, Person, Topic, Item) instead of "Corrections →" (G6).
+ */
+function shell({ lang, path, title, body, view = null, attrs = '', m = null, home = false, log = false }) {
   const L = T[lang];
   const up = '../'.repeat(path.length);
   const other = lang === 'fr' ? 'en' : 'fr';
   const otherPath = [other, ...path.slice(1)].join('/') + '/';
-  const here = path.join('/') + '/';
-  const langLink = (l) =>
-    l === lang
-      ? `<li><a href="${up}${here}" aria-current="true">${l.toUpperCase()}</a></li>`
-      : `<li><a href="${up}${otherPath}" hreflang="${l}" lang="${l}">${l.toUpperCase()}</a></li>`;
+  let fresh = '';
+  if (m) {
+    const { newest, added } = freshness(m);
+    if (newest) fresh = `<time datetime="${newest}">${fmtShort(newest, lang)}</time>${added ? ` · ${L.addedShort(added)}` : ''}`;
+  }
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -504,20 +651,19 @@ function shell({ lang, path, title, body, view = null, attrs = '', current = nul
 <script src="${up}assets/site.js"></script>
 </head>
 <body data-root="${up}">
+<div class="frame">
 
 <header class="site-header">
-  <div class="wrap">
-    <a class="brand" href="${up}${lang}/"${current === 'home' ? ' aria-current="page"' : ''}>KANVERIFY</a>
-    <nav class="site-nav" aria-label="${esc(L.main)}">
-      <ul>
-        <li><a href="${up}${lang}/topic/${DOMAINS[0]}/"${current === 'topic' ? ' aria-current="page"' : ''}>${L.topics}</a></li>
-        <li><a href="${up}${lang}/method/"${current === 'method' ? ' aria-current="page"' : ''}>${L.method}</a></li>
-      </ul>
-    </nav>
-    <ul class="tools">
-      ${LANGS.map(langLink).join('\n      ')}
-      <li><button type="button" data-theme-toggle hidden aria-pressed="false">${L.darkTheme}</button></li>
-    </ul>
+  <div class="head-1">
+    <div class="head-brand"><a class="brand" href="${up}${lang}/"${home ? ' aria-current="page"' : ''}>KANVERIFY</a>${home ? '' : `<a class="back" href="${up}${lang}/">${L.backHome}</a>`}</div>
+    <div class="tools">
+      <a class="ctl lang" href="${up}${otherPath}" hreflang="${other}" lang="${other}"><span aria-hidden="true">${other.toUpperCase()}</span><span class="visually-hidden">${L.otherLangName}</span></a>
+      <button type="button" class="ctl" data-theme-toggle data-label-dark="${esc(L.themeDark)}" data-label-light="${esc(L.themeLight)}" hidden>${L.themeDark}</button>
+    </div>
+  </div>${home ? `\n  <p class="tagline">${L.tagline}</p>` : ''}
+  <div class="head-2">
+    <p>${fresh}</p>
+    <a href="${up}${lang}/corrections/">${log ? L.changeLog : L.correctionsArrow}</a>
   </div>
 </header>
 
@@ -525,17 +671,11 @@ function shell({ lang, path, title, body, view = null, attrs = '', current = nul
 ${body}
 </main>
 
-<footer class="site-footer">
-  <div class="wrap">
-    <ul>
-      <li><a href="${up}${lang}/">${L.timeline}</a></li>
-      <li><a href="${up}${lang}/topic/${DOMAINS[0]}/">${L.topics}</a></li>
-      <li><a href="${up}${lang}/method/">${L.method}</a></li>
-      <li><a href="${up}${lang}/corrections/">${L.corrections}</a></li>
-      <li><a href="mailto:${CORRECTIONS_EMAIL}">${L.requestCorrection}</a></li>
-    </ul>${home ? `\n    <p class="muted">${L.footerLine} <a href="${up}${lang}/method/">${L.how}</a></p>` : ''}
-  </div>
+<footer class="site-footer${home ? ' home' : ''}">
+  <p class="quiet">${L.quietNote} <a href="${up}${lang}/method/">${L.method}</a></p>
 </footer>
+
+</div>
 </body>
 </html>
 `;
@@ -545,74 +685,163 @@ function claimHref(up, lang, id) {
   return `${up}${lang}/claim/${id}/`;
 }
 
-// Rows, cards and groups mirror design/mockups/stats.js, so the page reads the same before and
-// after the scripts replace the printed lists. tag: 'p' in cards, 'span' inside a row's <summary>.
 // Founder, decision 0007 addendum: the page is entirely in the reader's language. Typography
 // (design/components.md, "Translated quote"): serif = their actual words only; the translation is sans.
-// A quote in the
-// other language shows its translation first and the original right under it, labelled, never hidden.
-// Without a translation the original is the main text, as before.
-function quoteLines(it, cls, lang, tag = 'p') {
+// A quote in the other language shows its translation first and the original right under it, labelled, never hidden
+// (v3 H17, P11: one accent rule over both, two lines each). Without a translation the original alone, in serif.
+function quoteLines(it, cls, lang) {
   const L = T[lang];
   const tr = it[lang];
-  if (!tr) return `<${tag} class="${cls}-quote" lang="${esc(it.lang)}">${esc(it.q)}</${tag}>`;
+  if (!tr) return `<span class="${cls}-quote" lang="${esc(it.lang)}">${esc(it.q)}</span>`;
   return (
-    `<${tag} class="${cls}-translated" lang="${lang}"><span class="visually-hidden">${L.transl}${L.colon}</span>${esc(tr)}</${tag}>` +
-    `<${tag} class="${cls}-original"><span class="label-inline">${esc(L.original(languageName(it.lang, lang)))}${L.colon}</span><span lang="${esc(it.lang)}">${esc(it.q)}</span></${tag}>`
+    `<span class="${cls}-quotes"><span class="${cls}-translated" lang="${lang}"><span class="visually-hidden">${L.transl}${L.colon}</span>${esc(tr)}</span>` +
+    `<span class="${cls}-original"><span class="label-inline">${esc(L.original(languageName(it.lang, lang)))}${L.colon}</span><span lang="${esc(it.lang)}">${esc(it.q)}</span></span></span>`
   );
 }
 
-/** Two lines of the verdict's basis under the chip; "What is missing" for to_evaluate; none for pending. */
-function summaryLine(it, cls, lang, tag = 'p') {
+/** "Deadline 13 May 2027, stated" (the reason of a Pending card or row without a summary). */
+function deadlineText(it, lang) {
+  const L = T[lang];
+  return `${L.deadline} ${fmt(it.deadline, lang)}, ${it.basis === 'inferred' ? L.inferred : L.stated}`;
+}
+
+/**
+ * The reason under a verdict tag, two muted lines (H18, H19, P10): what is missing for To be assessed, else the
+ * summary; a Pending item without a summary gives its deadline, or "No deadline", so the tag is never alone.
+ */
+function reasonLine(it, cls, lang) {
   const L = T[lang];
   const oq = it[`oq_${lang}`];
   const sum = it[`sum_${lang}`];
-  if (it.verdict === 'to_evaluate' && oq) return `<${tag} class="${cls}-summary"><span class="summary-label">${L.missingColon}</span> ${esc(oq)}</${tag}>`;
-  return sum ? `<${tag} class="${cls}-summary">${esc(sum)}</${tag}>` : '';
+  let text = null;
+  if (it.verdict === 'to_evaluate' && oq) text = oq;
+  else if (sum) text = sum;
+  else if (it.verdict === 'pending') text = it.deadline ? deadlineText(it, lang) : L.noDeadline;
+  return text ? `<span class="${cls}-summary">${esc(text)}</span>` : '';
 }
 
-/** An open row: the detail layer in place. Nothing here replaces the item page. */
-function rowBody(it, lang, up) {
+/** "A, p. 3, B and C": the last two joined by the page language's "and". */
+const joinAnd = (parts, lang) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')}${T[lang].andLast}${parts.at(-1)}`);
+
+/** An open row (P12): one "Based on" sentence, then deadline and confirmation left, the item link right. */
+function rowBody(it, lang, up, m) {
   const L = T[lang];
-  const out = [];
-  if (it.verdict === 'to_evaluate' && it[`sum_${lang}`]) out.push(`<p>${esc(it[`sum_${lang}`])}</p>`);
-  if (it.evidence.length) {
-    out.push(
-      `<p class="row-body-h">${L.basedOn}</p><ul class="row-basis">${it.evidence
-        .map(
-          (e) =>
-            `<li><span lang="${esc(e.lang)}">${esc(e.title)}</span> <span class="muted">· ${esc(lowerFirst(L.kind[e.kind]))}, ${isLegifrance(e) ? esc(L.legifrance) : `<span lang="${esc(e.lang)}">${esc(e.publisher)}</span>`}</span></li>`
-        )
-        .join('')}</ul>`
-    );
-  } else if (it.verif !== 'measurable') {
-    out.push(`<p class="row-body-h">${L.basedOn}</p><ul class="row-basis"><li>${L.wording} <span class="muted">· ${lowerFirst(L.verif[it.verif])}</span></li></ul>`);
+  const src = m.sources.get(it.src);
+  const parts = [`<span lang="${esc(src.lang)}">${esc(src.title)}</span>, ${esc(it.snap.claim.source_locator)}`];
+  for (const e of it.evidence) {
+    const pub = isLegifrance(e) ? esc(L.legifrance) : `<span lang="${esc(e.lang)}">${esc(e.publisher)}</span>`;
+    parts.push(`<span lang="${esc(e.lang)}">${esc(e.title)}</span> (${pub}${e.published_on ? `, ${fmtShort(e.published_on, lang)}` : ''})`);
   }
-  const deadline = it.deadline ? `${L.deadline} ${fmt(it.deadline, lang)}, ${it.basis === 'inferred' ? L.inferred : L.stated}` : L.noDeadline;
-  out.push(`<p class="muted">${deadline} · ${L.confirmedOn(fmt(it.confirmed, lang))}</p>`);
-  out.push(`<p><a href="${claimHref(up, lang, it.id)}">${L.fullRecordItem(it.id)}</a></p>`);
-  return `<div class="row-body">${out.join('')}</div>`;
+  if (!it.evidence.length && it.verif !== 'measurable') parts.push(`${L.wording} (${lowerFirst(L.verif[it.verif])})`);
+  // To be assessed shows what is missing closed; its summary, when there is one, is the panel's second line.
+  const extra = it.verdict === 'to_evaluate' && it[`oq_${lang}`] && it[`sum_${lang}`] ? `<p class="muted">${esc(it[`sum_${lang}`])}</p>` : '';
+  const deadline = it.deadline ? `${L.deadlineColon(fmt(it.deadline, lang))}${it.basis === 'inferred' ? ` (${L.inferred})` : ''}` : L.noDeadline;
+  const entry = currentEntry(m, it);
+  const by = isReviewed(entry) ? L.confirmedOn(fmt(it.confirmed, lang)) : `<span class="review">${L.notReviewed}</span>`;
+  return `<div class="row-body"><p>${L.basedOnColon}${joinAnd(parts, lang)}.</p>${extra}` +
+    `<div class="row-foot"><span class="muted">${deadline} · ${by}</span><a href="${claimHref(up, lang, it.id)}">${L.fullRecordItem(it.id)}</a></div></div>`;
 }
 
-/** A row is an accordion (native <details>, works without JavaScript). inGroup: under its source's heading. */
-function row(it, lang, up, subjects, showWho, inGroup = false) {
-  const L = T[lang];
-  const role = it[`role_${lang}`];
-  const meta = [chip(it.verdict, lang), `<span>${L.ty[it.type]}</span>`];
-  if (!inGroup) meta.push(`<span>${fmt(it.said, lang)}${role ? `, ${L.as} ${esc(role)}` : ''}</span>`);
-  if (it.deadline && !inGroup) meta.push(`<span>${L.deadline} ${fmt(it.deadline, lang)}, ${it.basis === 'inferred' ? L.inferred : L.stated}</span>`);
-  const who = showWho
-    ? `<span class="row-meta"><span class="row-who">${esc(subjects.get(it.s).name)}</span><span>${esc(L.d[it.domain])}</span></span>`
-    : '';
+/**
+ * A row (P9–P13, T7): a native <details>, works without JavaScript. Closed: who (topic page), the quote, the tag and
+ * the reason. data-* attributes are what the page script filters on. `open`: the first row of the page.
+ */
+function row(it, lang, up, m, showWho, open = false) {
+  const s = m.subjects.get(it.s);
+  const who = showWho ? `<span class="row-who">${esc(s.name)} · ${esc(countryName(s.country, lang))}</span>` : '';
   return (
-    `<li><details class="row" id="r-${it.id}"><summary>${who}${quoteLines(it, 'row', lang, 'span')}` +
-    `<span class="row-meta">${meta.join('')}</span>${summaryLine(it, 'row', lang, 'span')}</summary>${rowBody(it, lang, up)}</details></li>`
+    `<li data-verdict="${it.verdict}" data-domain="${it.domain}" data-country="${esc(s.country)}"><details class="row" id="r-${it.id}"${open ? ' open' : ''}><summary><span class="row-text">${who}${quoteLines(it, 'row', lang)}` +
+    `${verdictTag(it.verdict, lang)}${reasonLine(it, 'row', lang)}</span></summary>${rowBody(it, lang, up, m)}</details></li>`
   );
 }
 
-function rowsHtml(list, lang, up, subjects, showWho) {
+/** A home card (H15–H20): name and date, the quote, then tag, type line and reason pinned to the bottom. */
+function card(it, lang, up, m, hidden) {
+  const L = T[lang];
+  const s = m.subjects.get(it.s);
+  const words = fold([s.name, L.d[it.domain], it[lang] || '', it.q].join(' '));
+  return (
+    `<li id="c-${it.id}" data-country="${esc(s.country)}" data-kind="${s.kind}" data-domain="${it.domain}" data-q="${esc(words)}"${hidden ? ' hidden' : ''}>` +
+    `<a class="card" href="${claimHref(up, lang, it.id)}"><span class="card-head"><span class="card-who">${esc(s.name)}</span><time class="card-date" datetime="${it.said}">${fmtShort(it.said, lang)}</time></span>` +
+    `${quoteLines(it, 'card', lang)}<span class="card-foot">${verdictTag(it.verdict, lang)}<span class="card-sub">` +
+    `<span class="card-meta">${L.ty[it.type]} · ${esc(L.d[it.domain])}${reviewNote(currentEntry(m, it), lang)}</span>${reasonLine(it, 'card', lang)}</span></span></a></li>`
+  );
+}
+
+/**
+ * The three counters (H2, H3; founder 2026-12-08): Logged = every item; Verified = came true, partly, did not, and
+ * unverifiable; To be verified = pending and to be assessed. So Logged = Verified + To be verified. From counts().
+ */
+function threeCounts(c) {
+  return {
+    logged: c.total,
+    verified: c.came_true + c.partly_came_true + c.not_came_true + c.unverifiable,
+    toVerify: c.pending + c.to_evaluate,
+  };
+}
+
+function counters(c, lang) {
+  const L = T[lang];
+  const k = threeCounts(c);
+  const cell = (key, n, label) => `<div class="counter" data-count="${key}"><span class="n">${n}</span><span>${label}</span></div>`;
+  return `<div class="counters" role="group" aria-label="${esc(L.countsAria)}">${cell('logged', k.logged, L.cLogged)}${cell('verified', k.verified, L.cVerified)}${cell('to-verify', k.toVerify, L.cToVerify)}</div>`;
+}
+
+/** Six counts as text (topic bars, and hidden on the other charts): figures for the eye, the sentence for a screen reader. */
+function countsText(c, lang) {
+  const L = T[lang];
+  return `<span class="ctext"><span aria-hidden="true">${VERDICTS.map((v) => c[v]).join(' · ')}</span>` +
+    `<span class="visually-hidden">${VERDICTS.map((v) => `${esc(L.v[v])} ${c[v]}`).join(', ')}</span></span>`;
+}
+
+const halfTotal = (c, side) => side.reduce((n, v) => n + c[v], 0);
+
+/** H11: "{left total} / {right total}" for the eye; the six counts stay as text for a screen reader. */
+function ratioText(c, lang) {
+  const L = T[lang];
+  return `<span class="ctext"><span aria-hidden="true">${halfTotal(c, LEFT)} / ${halfTotal(c, RIGHT)}</span>` +
+    `<span class="visually-hidden">${VERDICTS.map((v) => `${esc(L.v[v])} ${c[v]}`).join(', ')}</span></span>`;
+}
+
+/** The legend between two rules (H9, H22): Home in two groups (left and right of the line), Topic one row of six. */
+function legend(lang, split) {
+  const tags = (vs) => `<div class="legend-g">${vs.map((v) => verdictTag(v, lang)).join('')}</div>`;
+  return split ? `<div class="legend">${tags(LEFT)}${tags(RIGHT)}</div>` : `<div class="legend">${tags(VERDICTS)}</div>`;
+}
+
+/** One diverging bar (G14). S: the largest half-total of any row in the same chart. */
+function bar(c, S) {
+  const seg = (v) => (c[v] ? `<span class="seg pat-${v}" style="width:${Number(((c[v] / S) * 100).toFixed(3))}%"></span>` : '');
+  return `<span class="bar" aria-hidden="true"><span class="half half-l">${LEFT.map(seg).join('')}</span><span class="half half-r">${RIGHT.map(seg).join('')}</span></span>`;
+}
+
+/**
+ * Balance rows on one scale (H11, P4, T4). kind: "ratio" (Home: label · bar · ratio), "stack" (Person: label and
+ * ratio, bar under), "six" (Topic: label · bar · six counts). rows: [{ label (HTML), c, attrs }].
+ */
+function balance(rows, lang, kind) {
+  const S = Math.max(1, ...rows.map((r) => Math.max(halfTotal(r.c, LEFT), halfTotal(r.c, RIGHT))));
+  return `<ul class="brows brows-${kind}">${rows.map(
+    (r) => `<li class="brow"${r.attrs || ''}><span class="blabel">${r.label}</span>${kind === 'six' ? countsText(r.c, lang) : ratioText(r.c, lang)}${bar(r.c, S)}</li>`
+  ).join('')}</ul>`;
+}
+
+/** Items grouped by a key, one balance row per key with at least one item, sorted by label. */
+function balanceBy(list, keyOf, labelOf, lang, kind) {
+  const by = new Map();
+  for (const it of list) {
+    const k = keyOf(it);
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(it);
+  }
+  const rows = [...by].map(([k, items]) => ({ text: labelOf(k), label: labelOf(k, true), c: counts(items) }));
+  rows.sort((a, b) => a.text.localeCompare(b.text, lang));
+  return balance(rows, lang, kind);
+}
+
+function rowsHtml(list, lang, up, m, showWho) {
   return list.length
-    ? list.map((it) => row(it, lang, up, subjects, showWho)).join('\n')
+    ? list.map((it, i) => row(it, lang, up, m, showWho, i === 0)).join('\n')
     : `<li><p class="empty">${T[lang].none}</p></li>`;
 }
 
@@ -621,7 +850,7 @@ const groupKey = (it) => `${it.src}|${it.role_fr || ''}`;
 
 /**
  * Person page: one group per (origin.id, role), groups by their earliest said_on then key, rows
- * inside by said_on then id; six counts per group. Returns [{ key, items, counts }] for tests too.
+ * inside by said_on then id. Returns [{ key, items, counts }] for tests too.
  */
 function groupItems(list) {
   const g = new Map();
@@ -634,143 +863,95 @@ function groupItems(list) {
   return groups.sort((a, b) => bySaid(a.items[0], b.items[0]) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-function countList(c, lang) {
-  return `<ul class="gcounts">${VERDICTS.map(
-    (v) => `<li data-verdict="${v}">${swatch(v)}<span>${esc(T[lang].v[v])}</span><span class="n">${c[v]}</span></li>`
-  ).join('')}</ul>`;
-}
-
+/** P8: per source document, the serif title left, "Published {date} · {n} items" right; the page's first row open. */
 function groupsHtml(list, lang, up, m) {
   const L = T[lang];
   if (!list.length) return `<p class="empty">${L.none}</p>`;
+  let first = true;
   return groupItems(list)
     .map(({ key, items, counts: c }) => {
-      const first = items[0];
-      const src = m.sources.get(first.src);
-      const role = first[`role_${lang}`];
-      const meta = [L.kind[src.kind], src.published_on ? fmt(src.published_on, lang) : null, role ? esc(role) : null].filter(Boolean).join(' · ');
+      const src = m.sources.get(items[0].src);
+      // A recording is "broadcast"; anything else "published". The record holds no "delivered" (a speech).
+      const verb = /^(audio|video)\//.test(src.media_type || '') ? L.groupBroadcast : L.groupPublished;
+      const meta = [src.published_on ? verb(`<time datetime="${src.published_on}">${fmtShort(src.published_on, lang)}</time>`) : null,
+        `<span class="gcount" data-n="${c.total}">${L.items(c.total)}</span>`].filter(Boolean);
+      const rows = items.map((it) => {
+        const r = row(it, lang, up, m, false, first);
+        first = false;
+        return r;
+      }).join('');
       return (
-        `<section class="group" data-group="${esc(key)}"><h3 lang="${esc(src.lang)}">${esc(src.title)}</h3>` +
-        `<p class="muted">${meta}</p><p class="muted">${L.items(c.total)}</p>${countList(c, lang)}` +
-        `<ul class="rows">${items.map((it) => row(it, lang, up, m.subjects, false, true)).join('')}</ul></section>`
+        `<section class="group" data-group="${esc(key)}"><div class="group-head"><h2 class="serif-h" lang="${esc(src.lang)}">${esc(src.title)}</h2>` +
+        `<p class="muted">${meta.join(' · ')}</p></div><ul class="rows">${rows}</ul></section>`
       );
     })
     .join('\n');
 }
 
-function periodLayer(lang) {
-  const L = T[lang];
-  return `<section class="tl layers" id="tl" hidden aria-label="${L.period}">
-        <details class="layer">
-          <summary><span class="t">${L.period}</span><span class="s tl-title" aria-live="polite"></span></summary>
-          <div class="tl-head">
-            <button type="button" class="tl-step" data-step="-1" aria-label="${L.prevYear}">‹</button>
-            <span class="tl-sub"></span>
-            <button type="button" class="tl-step" data-step="1" aria-label="${L.nextYear}">›</button>
-          </div>
-          <div class="tl-svg"></div>
-          <p class="tl-note"></p>
-          <fieldset class="toggle">
-            <legend>${L.placeItems}</legend>
-            <label><input type="radio" name="basis" value="said"> ${L.bySaid}</label>
-            <label><input type="radio" name="basis" value="deadline"> ${L.byDeadline}</label>
-          </fieldset>
-          <fieldset class="toggle"><legend>${L.show}</legend><label><input type="radio" name="type" value="all"> ${L.both}</label><label><input type="radio" name="type" value="promise"> ${L.promises}</label><label><input type="radio" name="type" value="prediction"> ${L.predictions}</label></fieldset>
-          <div class="range">
-            <label>${L.from} <input type="range" name="from" id="r-from"> <output class="out-from" for="r-from"></output></label>
-            <label>${L.to} <input type="range" name="to" id="r-to"> <output class="out-to" for="r-to"></output></label>
-          </div>
-          <div class="presets"><button type="button" data-preset="all">${L.allYears}</button><button type="button" data-preset="year">${L.thisYear}</button></div>
-        </details>
-      </section>`;
-}
+const options = (pairs) => pairs.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('');
 
 // ------------------------------------------------------------------ pages
 
-function homePage(lang, m, today) {
+/** Home (H1–H21). */
+function homePage(lang, m) {
   const L = T[lang];
   const up = '../';
-  const year = today.slice(0, 4);
-  const inYear = m.items
-    .filter((it) => it.deadline && it.deadline.slice(0, 4) === year)
-    .sort((a, b) => (a.deadline < b.deadline ? -1 : a.deadline > b.deadline ? 1 : a.id - b.id));
-  let cards = '';
-  if (!inYear.length) cards = `<p class="empty">${L.none}</p>`;
-  else {
-    let cur = null;
-    const out = [];
-    for (const it of inYear) {
-      const month = it.deadline.slice(0, 7);
-      if (month !== cur) {
-        if (cur !== null) out.push('</ol>');
-        out.push(`<h3 class="month">${esc(monthLong(month, lang))}</h3><ol class="cards">`);
-        cur = month;
-      }
-      out.push(
-        `<li id="c-${it.id}"><a class="card" href="${claimHref(up, lang, it.id)}">` +
-          `<p class="card-meta"><span class="row-who">${esc(m.subjects.get(it.s).name)}</span><span>${L.due} ${fmt(it.deadline, lang)}</span></p>` +
-          quoteLines(it, 'card', lang) +
-          `<p class="card-meta">${chip(it.verdict, lang)}<span>${L.ty[it.type]}</span></p>${summaryLine(it, 'card', lang)}</a></li>`
-      );
-    }
-    out.push('</ol>');
-    cards = out.join('\n');
-  }
+  const firstDate = (it) => claimOf(m, it).entries[0].date;
+  // Newest first publication first; a corrected item does not move up.
+  const recent = [...m.items].sort((a, b) => (firstDate(a) < firstDate(b) ? 1 : firstDate(a) > firstDate(b) ? -1 : b.id - a.id));
+  const subjectOf = (it) => m.subjects.get(it.s);
+  const valuesOf = (values, labelOf) => [...new Set(values)].map((v) => [v, labelOf(v)]).sort((a, b) => a[1].localeCompare(b[1], lang));
+  const countries = valuesOf(m.items.map((it) => subjectOf(it).country), (c) => countryName(c, lang));
+  const kinds = valuesOf(m.items.map((it) => subjectOf(it).kind), (k) => kindShort(k, lang));
+  const topics = valuesOf(m.items.map((it) => it.domain), (d) => L.d[d]);
   const subjects = [...m.subjects.values()].sort((a, b) => a.name.localeCompare(b.name, lang) || a.id - b.id);
   const people = subjects.length
     ? `<ul class="subjects">\n${subjects
         .map((s) => {
           const n = m.items.filter((it) => it.s === s.id).length;
-          return `    <li><a href="${up}${lang}/subject/${subjectDir(s)}/"><span>${esc(s.name)} <span class="muted">· ${L.sk[s.kind]} · ${esc(countryName(s.country, lang))}</span></span><span class="n">${L.items(n)}</span></a></li>`;
+          return `    <li><a href="${up}${lang}/subject/${subjectDir(s)}/">${esc(s.name)} · ${esc(kindLong(s.kind, lang))} · ${esc(countryName(s.country, lang))} · ${L.items(n)}</a></li>`;
         })
         .join('\n')}\n  </ul>`
     : `<p class="empty">${L.nothing}</p>`;
-  const body = `<div class="wrap">
+  const byTopic = balanceBy(m.items, (it) => it.domain, (d, html) => (html ? `<a href="${up}${lang}/topic/${d}/">${esc(L.d[d])}</a>` : L.d[d]), lang, 'ratio');
+  const byCountry = balanceBy(m.items, (it) => subjectOf(it).country, (c, html) => (html ? esc(countryName(c, lang)) : countryName(c, lang)), lang, 'ratio');
+  const body = `<div class="page">
   <h1 class="visually-hidden">${L.homeH1}</h1>
-  <p class="tagline">${L.tagline}</p>
 
-  <section class="tl" id="tl" hidden aria-labelledby="tl-title">
-    <div class="tl-head">
-      <button type="button" class="tl-step" data-step="-1" aria-label="${L.prevYear}">‹</button>
-      <h2 class="tl-title" id="tl-title" aria-live="polite">${year}</h2>
-      <button type="button" class="tl-step" data-step="1" aria-label="${L.nextYear}">›</button>
+  ${counters(counts(m.items), lang)}
+
+  <form class="filters" id="filters" role="search" data-of="${esc(L.shownOf('{k}', '{n}'))}">
+    <label class="field f-search"><span class="field-l">${L.search}</span><input type="search" name="q" placeholder="${esc(L.searchHint)}" autocomplete="off"></label>
+    <label class="field"><span class="field-l">${L.country}</span><select name="country"><option value="">${L.allCountries}</option>${options(countries)}</select></label>
+    <label class="field"><span class="field-l">${L.kindLabel}</span><select name="kind"><option value="">${L.allKinds}</option>${options(kinds)}</select></label>
+    <label class="field f-topic"><span class="field-l">${L.topic}</span><select name="domain"><option value="">${L.allTopics}</option>${options(topics)}</select></label>
+  </form>
+  <p class="visually-hidden" id="shown" aria-live="polite"></p>
+
+  <section class="balance-sec" aria-labelledby="h-balance">
+    <div class="sec-head">
+      <div class="sec-title"><h2 id="h-balance">${L.balance}</h2><p class="muted" id="balance-sub" data-sub-domain="${esc(L.balanceSubTopic)}" data-sub-country="${esc(L.balanceSubCountry)}">${L.balanceSubTopic}</p></div>
+      <div class="group-by" role="group" aria-label="${esc(L.groupBy)}"><button type="button" data-group-by="domain" aria-pressed="true">${esc(L.byTopic)}</button><button type="button" data-group-by="country" aria-pressed="false">${esc(L.byCountry)}</button></div>
     </div>
-    <p class="tl-sub">${L.fallingDue}</p>
-    <div class="tl-svg"></div>
-    <p class="tl-note"></p>
-    <details>
-      <summary>${L.changePeriod}</summary>
-      <fieldset class="toggle">
-        <legend>${L.placePromises}</legend>
-        <label><input type="radio" name="basis" value="deadline"> ${L.byDeadline}</label>
-        <label><input type="radio" name="basis" value="said"> ${L.bySaid}</label>
-      </fieldset>
-      <fieldset class="toggle"><legend>${L.show}</legend><label><input type="radio" name="type" value="all"> ${L.both}</label><label><input type="radio" name="type" value="promise"> ${L.promises}</label><label><input type="radio" name="type" value="prediction"> ${L.predictions}</label></fieldset>
-      <div class="range">
-        <label>${L.from} <input type="range" name="from" id="r-from"> <output class="out-from" for="r-from"></output></label>
-        <label>${L.to} <input type="range" name="to" id="r-to"> <output class="out-to" for="r-to"></output></label>
-      </div>
-      <div class="presets"><button type="button" data-preset="year">${L.thisYear}</button><button type="button" data-preset="all">${L.allYears}</button></div>
-    </details>
+    ${legend(lang, true)}
+    <div data-grouping="domain">${byTopic}</div>
+    <div data-grouping="country" hidden>${byCountry}</div>
   </section>
 
-  <div id="cards" aria-live="polite">
-${cards}
-  </div>
+  <section class="recent-sec" aria-labelledby="h-recent">
+    <div class="sec-head baseline"><h2 id="h-recent">${L.recent}</h2><p class="muted">${L.recentSub}</p></div>
+    ${recent.length ? `<ol class="cards" id="cards">\n${recent.map((it, i) => card(it, lang, up, m, i >= 6)).join('\n')}\n    </ol>` : `<p class="empty">${L.nothing}</p>`}
+  </section>
 
-  <h2>${L.people}</h2>
-  ${people}
+  <section class="people-sec" aria-labelledby="h-people">
+    <h2 id="h-people">${L.people}</h2>
+    ${people}
+  </section>
 </div>`;
-  return shell({ lang, path: [lang], title: L.homeTitle, body, view: 'home', current: 'home', home: true });
+  return shell({ lang, path: [lang], title: L.homeTitle, body, view: 'home', m, home: true, log: true });
 }
 
-function legendHtml(c, lang) {
-  const L = T[lang];
-  return `<ul class="legend">${VERDICTS.map(
-    (v) => `<li data-verdict="${v}"><span class="legend-l">${esc(L.v[v])}</span> <span class="n">${c[v]}</span></li>`
-  ).join('')}</ul>`;
-}
-
+/** Person (P1–P13). */
 function subjectPage(lang, m, s) {
   const L = T[lang];
   const path = [lang, 'subject', subjectDir(s)];
@@ -780,46 +961,53 @@ function subjectPage(lang, m, s) {
   const byDomain = new Map();
   for (const it of mine) byDomain.set(it.domain, (byDomain.get(it.domain) || 0) + 1);
   const doms = [...byDomain.keys()].sort((a, b) => L.d[a].localeCompare(L.d[b], lang));
-  const wd = s.wikidata_id ? ` · <a href="https://www.wikidata.org/wiki/${esc(s.wikidata_id)}">Wikidata ${esc(s.wikidata_id)}</a>` : '';
   const asOf = mine.reduce((d, it) => (it.confirmed > d ? it.confirmed : d), '');
   const documents = new Set(mine.map((it) => it.src)).size;
-  const body = `${patternDefs()}
-<div class="wrap">
-  <h1>${esc(s.name)}</h1>
-  <p class="muted">${L.sk[s.kind]} · ${esc(countryName(s.country, lang))} · ${L.items(mine.length)} · ${L.asOf(`<time datetime="${asOf}">${fmt(asOf, lang)}</time>`)}${wd}</p>
-  <p class="prose">${esc(L.coverage(mine.length, documents, s.name))}</p>
+  // P3: the documents' titles, each once, in the order of the groups below.
+  const titles = [];
+  for (const g of groupItems(mine)) {
+    const src = m.sources.get(g.items[0].src);
+    const t = `<span lang="${esc(src.lang)}">${esc(src.title)}</span>`;
+    if (!titles.includes(t)) titles.push(t);
+  }
+  const vButtons = VERDICTS.map(
+    (v) => `<button type="button" class="fbtn" data-verdict="${v}" aria-pressed="false"${c[v] ? '' : ' disabled'}><span class="fbtn-l">${swatch(v)}<span>${esc(L.v[v])}</span></span><span class="n">${c[v]}</span></button>`
+  ).join('');
+  const tButtons = [`<button type="button" class="chip-btn" data-domain="" aria-pressed="true">${esc(L.allN(mine.length))}</button>`]
+    .concat(doms.map((d) => `<button type="button" class="chip-btn" data-domain="${d}" aria-pressed="false">${esc(L.d[d])} <span class="n">${byDomain.get(d)}</span></button>`))
+    .join('');
+  const body = `<div class="page">
+  <section class="identity" aria-labelledby="h-name">
+    <h1 id="h-name">${esc(s.name)}</h1>
+    <p class="muted">${L.sk[s.kind]} · ${esc(countryName(s.country, lang))} · ${L.items(mine.length)} · ${L.asOf(`<time datetime="${asOf}">${fmt(asOf, lang)}</time>`)}</p>
+    <p class="prose">${L.coverageDocs(mine.length, documents, titles.join(', '), esc(s.name))}</p>
+  </section>
 
-  <div class="split">
-    <div>
-      <section aria-labelledby="h-verdicts">
-        <h2 id="h-verdicts">${L.verdicts}</h2>
-        <div class="stats">
-          <div class="donut" id="donut"></div>
-          <div id="legend">${legendHtml(c, lang)}</div>
-        </div>
-        <p class="muted">${L.notScore} ${L.tapVerdict} <a href="${up}${lang}/method/#verdicts">${L.verdictsMean}</a></p>
-      </section>
+  ${counters(c, lang)}
 
-      <section aria-labelledby="h-topics">
+  <div class="person-grid">
+    <aside class="side">
+      <div class="side-top">
+        <div class="sec-title"><h2 id="h-balance">${L.balance}</h2><p class="muted">${L.balanceSubPerson}</p></div>
+        ${balanceBy(mine, (it) => it.domain, (d) => esc(L.d[d]), lang, 'stack')}
+        <div class="vfilters" id="vfilters" role="group" aria-label="${esc(L.filterVerdict)}">${vButtons}</div>
+        <p class="muted">${L.notScore}</p>
+      </div>
+      <section class="tfilters" id="tfilters" aria-labelledby="h-topics">
         <h2 id="h-topics">${L.topics}</h2>
-        <ul class="topics" id="topics">${doms
-          .map((d) => `<li><a href="${up}${lang}/topic/${d}/"><span>${esc(L.d[d])}</span> <span class="n">${byDomain.get(d)}</span></a></li>`)
-          .join('')}</ul>
+        <div class="chips" role="group" aria-label="${esc(L.filterTopic)}">${tButtons}</div>
       </section>
+    </aside>
 
-      ${periodLayer(lang)}
-    </div>
-
-    <section aria-labelledby="h-items">
-      <h2 id="h-items">${L.itemsBySource}</h2>
-      <p><span id="filter-state" class="muted" aria-live="polite">${L.items(mine.length)}</span> <button type="button" class="linkbtn" id="reset" hidden>${L.showAll}</button></p>
-      <div id="rows">
+    <section class="main-col" aria-labelledby="h-items">
+      <h2 id="h-items" class="visually-hidden">${L.itemsBySource}</h2>
+      <div id="rows" data-of="${esc(L.shownOf('{k}', '{n}'))}">
 ${groupsHtml(mine, lang, up, m)}
       </div>
     </section>
   </div>
 </div>`;
-  return shell({ lang, path, title: `${s.name} — KANVERIFY`, body, view: 'subject', attrs: ` data-subject="${s.id}"` });
+  return shell({ lang, path, title: `${s.name} — KANVERIFY`, body, view: 'subject', attrs: ` data-subject="${s.id}"`, m, log: true });
 }
 
 function redirectPage(lang, s) {
@@ -840,107 +1028,94 @@ function redirectPage(lang, s) {
 `;
 }
 
+/** Topic (T1–T8). */
 function topicPage(lang, m, domain) {
   const L = T[lang];
   const path = [lang, 'topic', domain];
   const up = '../'.repeat(path.length);
   const inTopic = m.items.filter((it) => it.domain === domain);
   const domainCount = (d) => m.items.filter((it) => it.domain === d).length;
-  const sortedDomains = [...DOMAINS].sort((a, b) => L.d[a].localeCompare(L.d[b], lang));
-  const options = sortedDomains
-    .map((d) => `<option value="${d}"${d === domain ? ' selected' : ''}>${esc(L.d[d])} (${domainCount(d)})</option>`)
+  const chips = [...DOMAINS]
+    .filter((d) => d === domain || domainCount(d) > 0)
+    .sort((a, b) => domainCount(b) - domainCount(a) || L.d[a].localeCompare(L.d[b], lang)) // T2: most items first, as in Stitch
+    .map((d) => `<li><a href="${up}${lang}/topic/${d}/"${d === domain ? ' aria-current="page"' : ''}>${esc(L.d[d])} <span class="n">${domainCount(d)}</span></a></li>`)
     .join('');
-  const links = sortedDomains
-    .map((d) => `<li><a href="${up}${lang}/topic/${d}/"${d === domain ? ' aria-current="page"' : ''}>${esc(L.d[d])}</a> <span class="n">${domainCount(d)}</span></li>`)
-    .join('');
-  const countries = [...new Set([...m.subjects.values()].map((s) => s.country))]
-    .map((c) => [c, countryName(c, lang)])
-    .sort((a, b) => a[1].localeCompare(b[1], lang));
   const byName = (a, b) => a.name.localeCompare(b.name, lang) || a.id - b.id;
-  const all = [...m.subjects.values()].sort(byName);
-  const withItems = all
+  const withItems = [...m.subjects.values()].sort(byName)
     .map((s) => ({ s, c: counts(inTopic.filter((it) => it.s === s.id)) }))
     .filter((p) => p.c.total > 0);
-  const without = all.filter((s) => !inTopic.some((it) => it.s === s.id));
-  const countsText = (c) => VERDICTS.map((v) => `${L.v[v]}${NB}${c[v]}`).join(' · ');
-  const people = withItems
-    .map(
-      (p) =>
-        `<li data-subject="${p.s.id}"><span><span class="who">${esc(p.s.name)}</span> <span class="muted">· ${esc(countryName(p.s.country, lang))}</span></span> <span class="n">${L.items(p.c.total)}</span> <span class="ctext">${esc(countsText(p.c))}</span></li>`
-    )
-    .join('');
-  const table =
-    `<table><thead><tr><th scope="col"></th>${VERDICTS.map((v) => `<th scope="col">${esc(L.v[v])}</th>`).join('')}</tr></thead><tbody>` +
-    withItems
-      .map((p) => `<tr><th scope="row">${esc(p.s.name)}</th>${VERDICTS.map((v) => `<td class="num">${p.c[v]}</td>`).join('')}</tr>`)
-      .join('') +
-    '</tbody></table>';
+  const countries = [...new Set(withItems.map((p) => p.s.country))]
+    .map((c) => [c, countryName(c, lang)])
+    .sort((a, b) => a[1].localeCompare(b[1], lang));
+  const across = new Intl.ListFormat(lang, { type: 'conjunction' }).format(countries.map(([, n]) => n));
+  const sub = L.topicSub(withItems.length, withItems.every((p) => p.s.kind === 'person'), inTopic.length, across);
+  const bars = withItems.length
+    ? balance(withItems.map((p, i) => ({
+        c: p.c,
+        attrs: ` data-country="${esc(p.s.country)}" data-items="${p.c.total}" data-i="${i}"`,
+        label: `<a href="${up}${lang}/subject/${subjectDir(p.s)}/">${esc(p.s.name)} · ${esc(countryName(p.s.country, lang))}</a>`,
+      })), lang, 'six')
+    : '';
   const listed = [...inTopic].sort((a, b) => {
     const sa = m.subjects.get(a.s);
     const sb = m.subjects.get(b.s);
     return byName(sa, sb) || (a.said < b.said ? -1 : a.said > b.said ? 1 : a.id - b.id);
   });
-  const body = `<div class="wrap">
-  <h1>${L.topics}</h1>
+  const body = `<div class="page">
+  <section class="title-block" aria-labelledby="h-topic">
+    <div class="sec-title"><h1 id="h-topic">${esc(L.d[domain])}</h1><p class="muted">${esc(sub)}</p></div>
+    ${counters(counts(inTopic), lang)}
+  </section>
 
-  <div class="split">
-    <div>
-      <div class="controls">
-        <label class="field">${L.topic} <select id="topic">${options}</select></label>
-        <label class="field">${L.country}
-          <select id="country"><option value="">${L.allCountries}</option>${countries.map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('')}</select>
-        </label>
-        <fieldset class="toggle">
-          <legend>${L.order}</legend>
-          <label><input type="radio" name="sort" value="name" checked> ${L.byName}</label>
-          <label><input type="radio" name="sort" value="items"> ${L.byItems}</label>
-        </fieldset>
-      </div>
-      <noscript><ul class="topic-links">${links}</ul></noscript>
-
-      <ul class="keylist" id="key" aria-label="${L.key}"></ul>
-      <ul class="people" id="people">${people}</ul>
-      <p class="muted">${L.oneScale} <span id="nobody">${without.length ? esc(L.noneTopic + without.map((s) => s.name).join(', ') + '.') : ''}</span></p>
-
-      <div class="layers">
-        <details class="layer">
-          <summary><span class="t">${L.sameAsTable}</span><span class="s">${L.allFive}</span></summary>
-          <div class="table-scroll" id="table">${table}</div>
-        </details>
-        ${periodLayer(lang)}
-      </div>
+  <section class="topic-nav" aria-label="${esc(L.topics)}">
+    <nav aria-label="${esc(L.topics)}"><ul class="chips">${chips}</ul></nav>
+    <div class="controls" id="controls">
+      <label class="field"><span class="field-l">${L.country}</span><select id="country"><option value="">${L.allCountries}</option>${options(countries)}</select></label>
+      <label class="field"><span class="field-l">${L.order}</span><select id="order"><option value="name">${L.byName}</option><option value="items">${L.byItems}</option></select></label>
     </div>
+  </section>
 
-    <section aria-labelledby="h-items">
-      <h2 id="h-items">${L.itemsH}</h2>
-      <p><span id="filter-state" class="muted" aria-live="polite">${L.items(inTopic.length)} · ${esc(L.d[domain])}</span> <button type="button" class="linkbtn" id="reset" hidden>${L.everyone}</button></p>
-      <ul class="rows" id="rows">
-${rowsHtml(listed, lang, up, m.subjects, true)}
-      </ul>
-    </section>
-  </div>
+  <section class="bars-sec" aria-labelledby="h-bars">
+    <div class="sec-title"><h2 id="h-bars">${L.barsHeading}</h2><p class="muted">${esc(L.countsOrderShort(VERDICTS.map((v) => L.v[v])))}</p></div>
+    ${legend(lang, false)}
+    ${bars}
+  </section>
+
+  <section class="items-sec" aria-labelledby="h-items">
+    <h2 id="h-items" class="serif-h">${esc(L.itemsInTopic(L.d[domain]))}</h2>
+    <ul class="rows" id="rows">
+${rowsHtml(listed, lang, up, m, true)}
+    </ul>
+  </section>
 </div>`;
-  return shell({ lang, path, title: `${L.d[domain]} — ${L.topics} — KANVERIFY`, body, view: 'topic', attrs: ` data-domain="${domain}"`, current: 'topic' });
+  return shell({ lang, path, title: `${L.d[domain]} — ${L.topics} — KANVERIFY`, body, view: 'topic', attrs: ` data-domain="${domain}"`, m, log: true });
 }
 
-/** Label of a ledger entry in history and on Corrections: a verdict only when its snapshot may be shown. */
-function entryLabel(e, lang) {
-  const L = T[lang];
-  if (e.status === 'withdrawn') return esc(L.withdrawnLabel);
-  if (e.snap) return chip(e.snap.verdict.verdict, lang);
-  return esc(L.publishedLabel);
-}
-
+/** The item page's quote block (I3): the translation group first, then the labelled original, 16 px apart. */
 function quoteBlock(text, textLang, translation, lang) {
   const L = T[lang];
-  if (!translation) return `<blockquote class="quote" lang="${esc(textLang)}"><p>${esc(text)}</p></blockquote>`;
-  return (
-    `<div class="translated" lang="${lang}"><span class="label">${L.transl}</span><p>${esc(translation)}</p></div>` +
-    `
-<div class="original"><span class="label">${esc(L.original(languageName(textLang, lang)))}</span><p lang="${esc(textLang)}">${esc(text)}</p></div>`
-  );
+  const original = `<div class="q-group"><span class="label">${esc(L.original(languageName(textLang, lang)))}</span><blockquote class="quote" lang="${esc(textLang)}"><p>${esc(text)}</p></blockquote></div>`;
+  if (!translation) return original;
+  return `<div class="q-group translated" lang="${lang}"><span class="label">${L.transl}</span><p>${esc(translation)}</p></div>${original}`;
 }
 
+/** An accordion of Full record and the rules box (I12, I15): title and sign; the panel under its left rule. */
+function layer(id, title, panel, open = false) {
+  return `<details class="layer"${id ? ` id="${id}"` : ''}${open ? ' open' : ''}>
+          <summary><span class="t">${title}</span></summary>
+          <div class="panel">${panel}</div>
+        </details>`;
+}
+
+/** Address, retrieval date and fingerprint of a document, as muted lines (I12, I13; principle 2). */
+function docLines(doc, lang) {
+  const L = T[lang];
+  return `<p class="muted">${L.address}${L.colon}${urlCell(doc.url)}</p>` +
+    `<p class="muted">${L.retrieved}${L.colon}${fmt(doc.retrieved_on, lang)}</p>` +
+    `<p class="muted">${L.fingerprint}${L.colon}<span class="mono">${esc(doc.sha256)}</span></p>`;
+}
+
+/** Item (I1–I19, S1–S6), all states, and the withdrawn page (W1–W4). */
 function claimPage(lang, m, claim) {
   const L = T[lang];
   const path = [lang, 'claim', String(claim.id)];
@@ -949,21 +1124,14 @@ function claimPage(lang, m, claim) {
   const correctionsHref = `${up}${lang}/corrections/`;
 
   if (cur.status !== 'published') {
-    const parts = claim.entries.map((e, i) => {
-      const w = e.status === 'withdrawn' ? L.histWithdrawn : L.histPublished;
-      const s = `${w} ${fmt(e.date, lang)}`;
-      return i === 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-    });
-    const body = `<article class="wrap prose">
-  <p class="muted">${L.itemNo(claim.id)}</p>
+    const body = `<article class="page withdrawn">
+  <p class="muted">${L.itemNo(claim.id)} · ${L.withdrawnLabel}</p>
   <h1>${L.withdrawnH1}</h1>
-  <div class="notice">
-    <p><strong>${L.withdrawnOn(fmt(cur.date, lang))}</strong></p>
-    <p>${esc(cur.note[lang])}</p>
-  </div>
-  <p class="muted">${parts.join(' · ')} · ${L.listedOn} <a href="${correctionsHref}#entry-${cur.id}">${L.corrections}</a></p>
+  <p class="muted">${L.withdrawnOn(fmt(cur.date, lang))}</p>
+  <p class="note">${esc(cur.note[lang])}</p>
+  <p><a class="strong" href="${correctionsHref}#entry-${cur.id}">${L.correctionsArrow}</a></p>
 </article>`;
-    return shell({ lang, path, title: `${L.itemNo(claim.id)} — KANVERIFY`, body });
+    return shell({ lang, path, title: `${L.itemNo(claim.id)} — KANVERIFY`, body, m, log: true }); // Stitch 339: "Change log →"
   }
 
   const s = cur.snap;
@@ -976,148 +1144,166 @@ function claimPage(lang, m, claim) {
   const role = pair(c, 'speaker_role', lang);
   const criteria = pair(c, 'criteria', lang);
   const evidence = s.evidence || [];
+  const reviewed = isReviewed(cur);
   // Only the votes of the round the verdict rests on (record format 11: verdict.based_on_round).
   // Earlier rounds stay in the snapshot but are not shown or counted as this verdict's jury; a
   // verdict that rests on no round (written from the wording alone) shows no jury.
   const jury = (s.jury || []).filter((j) => Number.isInteger(v.based_on_round) && j.round === v.based_on_round);
-  const juryLine = juryLineHtml(lang, c.id, cur, v, jury, up);
+  const juryBlock = juryLineHtml(lang, c.id, cur, v, jury);
 
-  // "Based on, in date order": said → evidence by published_on → deadline → confirmed, sorted by
-  // date (ties in that order). Undated entries come after the dated ones, marked as such.
+  // I4: the date after the chip, by verdict.
+  const dl = c.deadline ? `<time datetime="${c.deadline}">${fmtShort(c.deadline, lang)}</time>` : null;
+  const when = !dl || v.verdict === 'unverifiable' ? ''
+    : v.verdict === 'to_evaluate' ? L.deadlineShort(dl) : v.verdict === 'pending' ? L.dueShort(dl) : L.asOfShort(dl);
+
+  // "Based on, in date order" (I9–I11, S2, S3, S5).
   const o = s.origin;
-  const chain = [];
-  chain.push({ date: c.said_on, rank: 0, html: L.saidIn(o.kind, `<a href="#src-${c.id}">${esc(L.kindLower[o.kind] ?? lowerFirst(L.kind[o.kind]))}, ${esc(c.source_locator)}</a>`) });
-  // Evidence is numbered 1…n. A public reversal by the speaker can only be cited under not_came_true,
-  // where it is evidence like any other (record format 12, RN-1 row 5).
-  evidence.forEach((e, i) => {
-    const kind = esc(lowerFirst(L.kind[e.kind])) +
-      (isLegifrance(e) ? `, ${esc(L.legifrance)}` : e.kind === 'media' || e.kind === 'dataset_study' ? `, <span lang="${esc(e.lang)}">${esc(e.publisher)}</span>` : '');
-    chain.push({ date: e.published_on || null, rank: 1, undated: L.dateNotStated, html: `<a href="#ev-${c.id}-${i + 1}" lang="${esc(e.lang)}">${esc(e.title)}</a> · ${kind}` });
-  });
-  if (c.deadline) chain.push({ date: c.deadline, rank: 2, html: esc(L.chainDeadline(c.deadline_basis, c.type)) });
+  let basis;
   if (!evidence.length && c.verifiability !== 'measurable') {
-    chain.push({ date: null, rank: 2, undated: L.noDate, html: esc(L.wordingChain(lowerFirst(L.verif[c.verifiability]), !c.deadline)) });
+    // S3: the wording itself, one text line, no chain.
+    const wording = L.wording.charAt(0).toUpperCase() + L.wording.slice(1);
+    basis = `<p>${esc(`${wording} · ${L.verif[c.verifiability]}${c.deadline ? '' : ` · ${lowerFirst(L.noDeadline)}`}`)}</p>`;
+  } else if (v.verdict === 'pending' && !evidence.length && c.deadline) {
+    // S5: one vertical step, the deadline.
+    const detail = c.deadline_basis === 'inferred' ? L.chainInferred : L.chainStatedIn(`<span lang="${esc(o.lang)}">${esc(o.title)}</span>`);
+    basis = `<div class="chain-one"><span class="dot" aria-hidden="true"></span><span class="step-l">${L.deadline}</span><span class="step-d">${dl} · ${detail}</span></div>`;
+  } else {
+    // The chain: said → evidence by published_on → deadline → confirmed, sorted by date (ties in that order);
+    // undated evidence after the dated steps. To be assessed ends at the deadline, then "Evidence: Awaiting" when
+    // there is none (S2). Labels are plain; the anchors are in Full record.
+    const chain = [];
+    chain.push({ date: c.said_on, rank: 0, label: L.chainSaid, detail: `${L.kind[o.kind]}, ${c.source_locator}` });
+    evidence.forEach((e, i) => {
+      chain.push({
+        date: e.published_on || null, rank: 1, undated: L.dateNotStated, label: evidence.length > 1 ? L.evidence(i + 1) : L.chainEvidence,
+        detail: publisherOf(e, lang), detailLang: isLegifrance(e) ? null : e.lang,
+      });
+    });
+    // The build machine's date: buildSite passes no "today" to item pages, and its call is left as it is (decision 0022).
+    const passed = v.verdict === 'to_evaluate' && c.deadline && c.deadline < localToday();
+    if (c.deadline) chain.push({ date: c.deadline, rank: 2, label: L.deadline, detail: passed ? L.chainPassed : c.deadline_basis === 'inferred' ? L.chainInferred : L.chainStated });
+    if (v.verdict !== 'to_evaluate') {
+      chain.push({ date: cur.date, rank: 3, label: reviewed ? L.chainConfirmed : L.chainPublished, detail: reviewed ? L.chainByPerson : L.chainMajority });
+    }
+    const ordered = chain.filter((x) => x.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.rank - b.rank));
+    ordered.push(...chain.filter((x) => !x.date));
+    if (v.verdict === 'to_evaluate' && !evidence.length) ordered.push({ label: L.chainEvidence, undated: L.chainAwaiting, waiting: true });
+    const steps = ordered.map((x, i) => {
+      const when = x.date ? `<time class="step-d" datetime="${x.date}">${fmtShort(x.date, lang)}</time>` : `<span class="step-d">${x.undated}</span>`;
+      const detail = x.detail ? `<span class="step-x"${x.detailLang ? ` lang="${esc(x.detailLang)}"` : ''}>${esc(x.detail)}</span>` : '';
+      const line = i < ordered.length - 1 ? '<span class="line"></span>' : '';
+      return `<li${x.waiting ? ' class="waiting"' : ''}><span class="mark" aria-hidden="true"><span class="dot"></span>${line}</span><span class="step-l">${esc(x.label)}</span>${when}${detail}</li>`;
+    });
+    basis = `<ol class="chain" style="grid-template-columns:repeat(${ordered.length}, minmax(0, 1fr))">
+        ${steps.join('\n        ')}
+      </ol>`;
   }
-  chain.push({ date: cur.date, rank: 3, html: L.confirmedShort });
-  const ordered = [...chain.filter((x) => x.date)].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.rank - b.rank));
-  // Undated entries: the wording itself sits before the confirmation (as in the mockup); evidence
-  // without a date goes after every dated entry.
-  const wording = chain.filter((x) => !x.date && x.rank === 2);
-  const confirmedAt = ordered.findIndex((x) => x.rank === 3);
-  ordered.splice(confirmedAt, 0, ...wording);
-  ordered.push(...chain.filter((x) => !x.date && x.rank === 1));
-  const chainHtml = ordered
-    .map((x) =>
-      x.date
-        ? `<li><span class="when"><time datetime="${x.date}">${fmt(x.date, lang)}</time></span><span>${x.html}</span></li>`
-        : `<li class="open"><span class="when">${x.undated}</span><span>${x.html}</span></li>`
-    )
-    .join('\n        ');
 
-  let questionBlock = '';
-  if (v.verdict === 'to_evaluate' && openQ) questionBlock = `\n      <h2>${L.missing}</h2>\n      <p>${esc(openQ)}</p>`;
-  else if (openQ) questionBlock = `\n      <h2>${L.openQuestion}</h2>\n      <p>${esc(openQ)}</p>`;
+  // Left column (S1, S4): What is missing opens To be assessed, its summary muted under it; otherwise the summary,
+  // Pending always (our method's meaning when there is none). An open question shows on any other verdict,
+  // Pending included (founder 2026-12-08).
+  let lead = '';
+  if (v.verdict === 'to_evaluate' && openQ) {
+    lead = `\n      <section class="item-sec"><h2 class="serif-h">${L.missing}</h2><p>${esc(openQ)}</p>${summary ? `<p class="muted">${esc(summary)}</p>` : ''}</section>`;
+  } else {
+    const text = summary || (v.verdict === 'pending' ? L.pendingMeaning : null);
+    if (text) lead += `\n      <section class="item-sec"><h2 class="serif-h">${L.summaryH}</h2><p>${esc(text)}</p></section>`;
+    if (openQ) lead += `\n      <section class="item-sec"><h2>${L.openQuestion}</h2><p>${esc(openQ)}</p></section>`;
+  }
 
-  const layers = [];
-  // One layer per piece of evidence ("Evidence n").
-  const docLayer = (e, id, title, first, intro) => {
-    const sum = [first, esc(publisherOf(e, lang)), e.published_on ? fmt(e.published_on, lang) : null].filter(Boolean).join(' · ');
-    return `<details class="layer" id="${id}">
-          <summary><span class="t">${title}</span><span class="s">${sum}</span></summary>${intro ? `
-          <p class="muted">${intro}</p>` : ''}
-          ${quoteBlock(e.excerpt, e.lang, translationOf(e, e.lang, 'excerpt', lang), lang)}
-          <dl class="meta">
-            <div><dt>${L.document}</dt><dd lang="${esc(e.lang)}">${esc(e.title)}</dd></div>${isLegifrance(e) ? `
-            <div><dt>${L.publishedBy}</dt><dd>${esc(L.legifrance)}</dd></div>` : ''}
-            <div><dt>${L.location}</dt><dd>${esc(e.locator)}</dd></div>
-            <div><dt>${L.address}</dt><dd>${urlCell(e.url)}</dd></div>
-            <div><dt>${L.retrieved}</dt><dd>${fmt(e.retrieved_on, lang)}</dd></div>
-            <div><dt>${L.fingerprint}</dt><dd class="mono">${esc(e.sha256)}</dd></div>
-          </dl>
-        </details>`;
-  };
-  evidence.forEach((e, i) => layers.push(docLayer(e, `ev-${c.id}-${i + 1}`, L.evidence(i + 1), L.kind[e.kind])));
-  layers.push(`<details class="layer" id="src-${c.id}">
-          <summary><span class="t">${L.whereSaid}</span><span class="s">${L.kind[o.kind]} · ${esc(c.source_locator)}</span></summary>
-          <dl class="meta">
-            <div><dt>${L.who}</dt><dd>${esc(subject.name)}${role ? `, ${esc(role)}` : ''}</dd></div>
-            <div><dt>${L.document}</dt><dd lang="${esc(o.lang)}">${esc(o.title)}</dd></div>
-            <div><dt>${L.publishedBy}</dt><dd>${esc(o.publisher)}${o.published_on ? `, ${fmt(o.published_on, lang)}` : ''}</dd></div>
-            <div><dt>${L.location}</dt><dd>${esc(c.source_locator)}</dd></div>
-            <div><dt>${L.address}</dt><dd>${urlCell(o.url)}</dd></div>
-            <div><dt>${L.retrieved}</dt><dd>${fmt(o.retrieved_on, lang)}</dd></div>
-            <div><dt>${L.fingerprint}</dt><dd class="mono">${esc(o.sha256)}</dd></div>
-          </dl>
-          <p class="muted">${L.copies}</p>
-        </details>`);
+  // Full record (I12, I13): one layer per piece of evidence, the first open, then where it was said.
+  const layers = evidence.map((e, i) => {
+    const pub = isLegifrance(e) ? esc(L.legifrance) : `<span lang="${esc(e.lang)}">${esc(e.publisher)}</span>`;
+    const line = L.evLine(esc(L.kind[e.kind]), pub, `<span lang="${esc(e.lang)}">${esc(e.title)}</span>`, e.published_on ? fmt(e.published_on, lang) : null, esc(e.locator));
+    const tr = translationOf(e, e.lang, 'excerpt', lang);
+    const origLabel = `<span class="label-inline">${esc(L.original(languageName(e.lang, lang)))}${L.colon}</span>`;
+    const excerpt = tr
+      ? `<p class="muted"><span class="label-inline">${L.transl}${L.colon}</span><span lang="${lang}">${esc(tr)}</span></p><p class="muted">${origLabel}<span lang="${esc(e.lang)}">${esc(e.excerpt)}</span></p>`
+      : `<p class="muted">${e.lang !== lang ? origLabel : ''}<span lang="${esc(e.lang)}">${esc(e.excerpt)}</span></p>`;
+    return layer(`ev-${c.id}-${i + 1}`, L.evidence(i + 1), `<p>${line}</p>${excerpt}${docLines(e, lang)}`, i === 0);
+  });
+  layers.push(layer(`src-${c.id}`, L.whereSaid,
+    `<p>${L.whereDoc(`<span lang="${esc(o.lang)}">${esc(o.title)}</span>`, esc(c.source_locator))}</p>` +
+    `<p class="muted">${L.whereMeta(`${esc(subject.name)}${role ? `, ${esc(role)}` : ''}`, fmt(c.said_on, lang), esc(languageName(c.lang, lang)))}</p>` +
+    `<p class="muted">${L.publishedBy}${L.colon}${esc(o.publisher)}${o.published_on ? `, ${fmt(o.published_on, lang)}` : ''}</p>` +
+    `${docLines(o, lang)}<p class="muted">${L.copies}</p>`));
+
+  // Rules box accordions (I15–I18, S6): only those whose content exists.
+  const rows = [];
   if (criteria || c.deadline) {
-    const basisLine = c.deadline
-      ? `\n          <p class="muted">${c.deadline_basis === 'inferred' ? L.basisInferred(fmt(c.deadline, lang)) : L.basisStated(c.type)}</p>`
-      : '';
-    layers.push(`<details class="layer">
-          <summary><span class="t">${L.criteria}</span><span class="s">${L.verif[c.verifiability]}${c.deadline ? ` · ${L.deadline.toLowerCase()} ${c.deadline_basis === 'inferred' ? L.inferred : L.stated}` : ''}</span></summary>${criteria ? `\n          <p>${esc(criteria)}</p>` : ''}${basisLine}
-        </details>`);
+    const basisLine = c.deadline ? `<p class="muted">${c.deadline_basis === 'inferred' ? L.basisInferred(fmt(c.deadline, lang)) : L.basisStated(c.type)}</p>` : '';
+    rows.push(layer(null, L.criteria, `${criteria ? `<p>${esc(criteria)}</p>` : ''}<p class="muted">${L.verif[c.verifiability]}</p>${basisLine}`));
   }
-  const unanimous = jury.every((j) => j.verdict === jury[0]?.verdict);
-  const jurySum = jury.length ? ` · ${L.jurySummary(jury.length, unanimous)}` : '';
-  const juryTable = jury.length
-    ? `\n          <div class="table-scroll"><table>
-            <thead><tr><th scope="col">${L.company}</th><th scope="col">${L.model}</th><th scope="col">${L.instructions}</th><th scope="col">${L.vote}</th></tr></thead>
+  if (jury.length) {
+    // I16: Stitch's three columns; a vote's reasoning is never published (db/schema.sql), so the third is the model.
+    const human = reviewed ? `\n              <tr><td>${L.humanEditor}</td><td>${esc(L.v[v.verdict])}</td><td class="muted">${L.confirmedOnShort(fmt(cur.date, lang))}</td></tr>` : '';
+    rows.push(layer(`decided-${c.id}`, L.howDecided, `<div class="table-scroll"><table>
+            <thead><tr><th scope="col">${L.reviewer}</th><th scope="col">${L.verdictCol}</th><th scope="col">${L.model}</th></tr></thead>
             <tbody>
-              ${jury.map((j) => `<tr><td>${esc(j.provider)}</td><td class="mono">${esc(j.model)}</td><td class="mono">${esc(j.prompt_version)}</td><td>${esc(L.v[j.verdict])}</td></tr>`).join('\n              ')}
+              ${jury.map((j) => `<tr><td>${esc(COMPANY[j.provider])}</td><td>${esc(L.v[j.verdict])}</td><td class="muted"><span class="mono">${esc(j.model)}</span> · <span class="mono">${esc(j.prompt_version)}</span></td></tr>`).join('\n              ')}${human}
             </tbody>
-          </table></div>`
-    : '';
-  layers.push(`<details class="layer" id="decided-${c.id}">
-          <summary><span class="t">${L.howDecided}</span><span class="s">${L.confirmedShort}${jurySum}</span></summary>
-          <p><strong>${L.confirmedOn(fmt(cur.date, lang))}.</strong> ${v.decided_by === 'jury' ? L.decidedJury : L.decidedHuman}${jury.length ? ` ${L.juryListed}` : ''} <a href="${up}${lang}/method/#jury">${L.howJury}</a></p>${juryTable}
-        </details>`);
+          </table></div>`));
+  }
+  // I18: one plain line per ledger entry, the last in ink.
   const hist = claim.entries;
-  const histSum = hist.length === 1 ? L.firstPublished(fmt(hist[0].date, lang)) : L.updated(hist.length - 1, fmt(hist[0].date, lang));
-  layers.push(`<details class="layer">
-          <summary><span class="t">${L.history}</span><span class="s">${histSum}</span></summary>
-          <ol class="history">
-            ${hist
-              .map(
-                (e, i) =>
-                  `<li><span>${fmt(e.date, lang)}</span> ${entryLabel(e, lang)} ${i === 0 ? `<span class="muted">${L.firstPub}</span>` : `<a href="${correctionsHref}#entry-${e.id}">${L.seeChange}</a>`}</li>`
-              )
-              .join('\n            ')}
-          </ol>
-        </details>`);
+  const histLines = hist.map((e, i) => {
+    const prev = hist[i - 1];
+    let sentence = L.publishedLabel;
+    if (e.status === 'withdrawn') sentence = L.withdrawnLabel;
+    else if (e.snap) {
+      const now = L.v[e.snap.verdict.verdict];
+      if (!isReviewed(e)) sentence = L.histMajority(now);
+      else if (prev?.snap && prev.snap.verdict.verdict !== e.snap.verdict.verdict) sentence = L.histChanged(L.v[prev.snap.verdict.verdict], now);
+      else sentence = i === 0 ? L.histFirst(now) : L.histSame(now);
+    }
+    return `<p${i < hist.length - 1 ? ' class="muted"' : ''}><time datetime="${e.date}">${fmt(e.date, lang)}</time> · ${esc(sentence)}</p>`;
+  });
+  rows.push(layer(null, L.history, histLines.join('')));
 
-  const body = `<article class="wrap">
-  <div class="split item-split">
-    <div class="summary-layer">
-      <p class="muted">${L.itemNo(c.id)} · ${L.ty[c.type]} · <a href="${up}${lang}/topic/${c.domain}/">${esc(L.d[c.domain])}</a></p>
-      <h1><a href="${subjectHref}">${esc(subject.name)}</a>, ${fmt(c.said_on, lang)}</h1>
-      ${quoteBlock(c.quote_original, c.lang, translationOf(c, c.lang, 'quote', lang), lang)}
-      <p class="verdict-line">${chip(v.verdict, lang)}</p>
-      ${juryLine}${summary ? `\n      <p>${esc(summary)}</p>` : ''}${questionBlock}
-      <h2>${L.chainH}</h2>
-      <ol class="chain">
-        ${chainHtml}
-      </ol>${rulesBlock(v, lang, up)}
+  const body = `<article class="page item">
+  <section class="item-head" aria-labelledby="h-item">
+    <p class="muted">${L.itemNo(c.id)} · ${L.ty[c.type]} · ${esc(L.d[c.domain])}</p>
+    <h1 id="h-item"><a href="${subjectHref}">${esc(subject.name)}</a><span>, ${fmt(c.said_on, lang)}</span></h1>
+    <div class="quote-block">${quoteBlock(c.quote_original, c.lang, translationOf(c, c.lang, 'quote', lang), lang)}</div>
+    <div class="verdict-area">
+      <p class="verdict-line">${chip(v.verdict, lang)}${when ? `<span class="muted">${when}</span>` : ''}</p>
+      ${juryBlock}
+    </div>
+  </section>
+
+  <div class="item-grid">
+    <div class="item-main">${lead}
+      <section class="item-sec based"><h2>${L.chainHeading}</h2>
+      ${basis}
+      </section>
     </div>
 
-    <div class="detail-layer">
-      <h2>${L.fullRecord}</h2>
+    <section class="item-record" aria-labelledby="h-record">
+      <h2 id="h-record" class="serif-h">${L.fullRecord}</h2>
       <div class="layers">
         ${layers.join('\n        ')}
       </div>
-      <p><a href="mailto:${CORRECTIONS_EMAIL}?subject=${encodeURIComponent(L.mailSubject(c.id))}">${L.requestCorrection}</a> <span class="muted">(${L.itemNo(c.id)})</span></p>
-    </div>
+    </section>
   </div>
+
+  <section class="rules-box">${rulesBlock(v, lang, up)}
+    <div class="layers">
+        ${rows.join('\n        ')}
+    </div>
+  </section>
 </article>`;
-  return shell({ lang, path, title: `${L.by(L.ty[c.type], subject.name, fmt(c.said_on, lang))} — KANVERIFY`, body });
+  return shell({ lang, path, title: `${L.by(L.ty[c.type], subject.name, fmt(c.said_on, lang))} — KANVERIFY`, body, m, log: true });
 }
 
 /**
- * The jury line under the verdict (components.md "Jury line"): what the person did, found by
- * comparing the published verdict with the counted votes, then each company and its vote, A–Z.
- * Stops the build on a provider not in COMPANY, or on decided_by = 'jury' with no vote for the verdict.
+ * The jury block under the verdict (I5, I6). A jury that voted as one: one line, "AI jury", each member's icon and
+ * company, then "k / n {verdict}". A divided jury: the tally (votes equal to the published verdict; "AI jury" alone
+ * when none is), the members, a member that voted otherwise in muted ink. Each vote is written as text for a screen
+ * reader. Then the person line, found by comparing the published verdict with the counted votes. Without a counted
+ * vote: the person line only. Stops the build on a provider not in COMPANY, or on decided_by = 'jury' with no vote
+ * for the verdict.
  */
-function juryLineHtml(lang, claimId, cur, v, jury, up) {
+function juryLineHtml(lang, claimId, cur, v, jury) {
   const L = T[lang];
   for (const j of jury) {
     if (!Object.hasOwn(COMPANY, j.provider)) {
@@ -1130,45 +1316,53 @@ function juryLineHtml(lang, claimId, cur, v, jury, up) {
   }
   const date = fmt(cur.date, lang);
   const kase = !jury.length ? 'none' : agree === jury.length ? 'confirmed' : agree === 0 ? 'changed' : 'divided';
-  let text = L.juryPerson[kase](date);
-  if (jury.length) {
-    const perCompany = new Map();
-    for (const j of jury) perCompany.set(COMPANY[j.provider], (perCompany.get(COMPANY[j.provider]) || 0) + 1);
-    const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-    const members = jury
-      .map((j) => ({ name: COMPANY[j.provider], model: String(j.model ?? ''), vote: L.v[j.verdict] }))
-      .sort((a, b) => cmp(a.name, b.name) || cmp(a.model, b.model));
-    const list = members
-      .map((x) => L.juryMember(perCompany.get(x.name) > 1 ? `${esc(x.name)} (<span class="mono">${esc(x.model)}</span>)` : esc(x.name), esc(x.vote)))
-      .join(' · ');
-    text += ` ${L.juryVotes(list)}`;
+  const person = `<p class="jury-line">${isReviewed(cur) ? L.juryPerson[kase](date) : L.juryPerson.majority(date)}</p>`;
+  if (!jury.length) return `<div class="jury">${person}</div>`;
+  const asOne = jury.every((j) => j.verdict === jury[0].verdict);
+  const perCompany = new Map();
+  for (const j of jury) perCompany.set(COMPANY[j.provider], (perCompany.get(COMPANY[j.provider]) || 0) + 1);
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const members = jury
+    .map((j) => ({ name: COMPANY[j.provider], model: String(j.model ?? ''), verdict: j.verdict }))
+    .sort((a, b) => cmp(a.name, b.name) || cmp(a.model, b.model))
+    .map((x) => {
+      const name = perCompany.get(x.name) > 1 ? `${esc(x.name)} (<span class="mono">${esc(x.model)}</span>)` : esc(x.name);
+      const dissent = !asOne && x.verdict !== v.verdict;
+      return `<li data-v="${x.verdict}"${dissent ? ' class="dissent"' : ''}>${voteIcon(x.verdict)}<span>${name}</span><span class="visually-hidden">${L.juryMember('', esc(L.v[x.verdict]))}</span></li>`;
+    });
+  if (asOne) {
+    return `<div class="jury">
+      <div class="jury-row"><span class="jury-h">${L.juryHeading}</span><ul class="jury-members">${members.join('')}</ul><span class="muted">${esc(L.juryRatio(jury.length, jury.length, L.v[jury[0].verdict]))}</span></div>
+      ${person}
+    </div>`;
   }
-  return `<p class="jury-line">${text}
-        <a href="#decided-${claimId}">${L.howDecidedLink}</a> · <a href="${up}${lang}/method/#jury">${L.howJury}</a></p>`;
+  return `<div class="jury">
+      <p class="jury-tally">${agree ? esc(L.juryTally(agree, jury.length, L.v[v.verdict])) : L.juryHeading}</p>
+      <ul class="jury-members">${members.join('')}</ul>
+      ${person}
+    </div>`;
 }
 
-/** The page the rules line links to (`<lang>/method/rules-<version>/`). */
-function rulesHref(up, lang, version, id) {
-  return `${up}${lang}/method/rules-${version}/#${id}`;
+/** A version's rules page (`<lang>/method/rules-<version>/`), at one rule when an id is given. */
+function rulesHref(up, lang, version, id = null) {
+  return `${up}${lang}/method/rules-${version}/${id ? `#${id}` : ''}`;
 }
 
 /**
- * Decision 0014 (design/components.md "Rules applied and the rules page"): last in the summary layer, after the
- * chain, the rules the verdict was judged by: one line each, the sentence in the page's language, then the id as the
- * link to its rule in that version. In the standard's order, each once. A version or an id the kept standard of that
- * version does not hold stops the build (src/standard.js; confirm() refuses them too).
+ * Decision 0014, v3 I14: at the top of the rules box, "Rules applied, version N", a link to that version's rules page
+ * (decision 0014: the rules a verdict was judged by stay reachable), and the rules the verdict was judged by, one muted sentence each in the page's language, in the standard's order, each once. A version or an id the
+ * kept standard of that version does not hold stops the build (src/standard.js; confirm() refuses them too).
  */
 function rulesBlock(v, lang, up) {
   const ids = Array.isArray(v.rules_applied) ? v.rules_applied : [];
   if (!ids.length) return '';
   const standard = loadStandard(v.rules_version);
   for (const id of ids) if (!standard.rules.has(id)) throw new Error(`rule ${id} is not in the verdict standard ${v.rules_version}`);
-  const items = [...standard.rules.values()].filter((r) => ids.includes(r.id))
-    .map((r) => `<li>${esc(r[lang])} <a href="${rulesHref(up, lang, standard.version, r.id)}">${esc(r.id)}</a></li>`);
-  return `\n      <p class="muted">${esc(T[lang].rulesApplied(standard.version))}</p>
-      <ul class="rules-applied">
-        ${items.join('\n        ')}
-      </ul>`;
+  const lines = [...standard.rules.values()].filter((r) => ids.includes(r.id)).map((r) => `<p class="muted" data-rule="${esc(r.id)}">${esc(r[lang])}</p>`);
+  return `\n    <div class="rules-head">
+      <h2><a href="${rulesHref(up, lang, standard.version)}">${esc(T[lang].rulesApplied(standard.version))}</a></h2>
+      ${lines.join('\n      ')}
+    </div>`;
 }
 
 /** The rules of one version: standards, then rules, each with its id as anchor; a note when a newer version exists. */
@@ -1184,17 +1378,18 @@ ${rules.map((r) => `    <div class="rule" id="${esc(r.id)}"><dt>${esc(r.id)}</dt
   const all = [...standard.rules.values()];
   const newer = version === current ? ''
     : `\n  <p class="muted">${L.rulesNewer(built.has(current) ? `<a href="${up}${lang}/method/rules-${current}/">${esc(L.rulesVersion(current))}</a>` : esc(L.rulesVersion(current)))}</p>`;
-  const body = `<div class="wrap prose">
-  <h1>${esc(L.rulesTitle(version))}</h1>
-  <p>${L.rulesIntro(esc(version))}</p>${newer}
-  <h2>${L.rulesStandards}</h2>
-  ${dl(all.filter((r) => r.id.startsWith('ST-')))}
-  <h2>${L.rulesRules}</h2>
-  ${dl(all.filter((r) => !r.id.startsWith('ST-')))}
+  const body = `<div class="page prose method">
+  <div class="m-head"><h1>${esc(L.rulesTitle(version))}</h1>
+  <p>${L.rulesIntro(esc(version))}</p>${newer}</div>
+  <section class="m-sec"><h2>${L.rulesStandards}</h2>
+  ${dl(all.filter((r) => r.id.startsWith('ST-')))}</section>
+  <section class="m-sec"><h2>${L.rulesRules}</h2>
+  ${dl(all.filter((r) => !r.id.startsWith('ST-')))}</section>
 </div>`;
-  return shell({ lang, path, title: `${L.rulesTitle(version)} — KANVERIFY`, body, current: 'method' });
+  return shell({ lang, path, title: `${L.rulesTitle(version)} — KANVERIFY`, body });
 }
 
+/** Corrections (C1–C4): newest first; short date, the item, one sentence. */
 function correctionsPage(lang, m) {
   const L = T[lang];
   const path = [lang, 'corrections'];
@@ -1206,37 +1401,53 @@ function correctionsPage(lang, m) {
     });
   }
   changes.sort((a, b) => b.e.id - a.e.id);
+  const what = ({ e, before }) => {
+    if (e.status === 'withdrawn') return esc(e.note[lang]);
+    const a = before.snap ? before.snap.verdict.verdict : null;
+    const b = e.snap ? e.snap.verdict.verdict : null;
+    if (a && b && a !== b) return esc(L.changedFromTo(L.v[a], L.v[b]));
+    if (a && b) return esc(L.republished(L.v[b]));
+    return esc(L.republishedPlain);
+  };
   const list = changes.length
-    ? `<ol class="history">\n${changes
-        .map(
-          ({ e, before }) =>
-            `  <li id="entry-${e.id}"><span>${fmt(e.date, lang)}</span> <a href="${claimHref(up, lang, e.claimId)}">${L.itemNo(e.claimId)}${L.colon}${entryLabel(before, lang)} → ${entryLabel(e, lang)}</a>${e.status === 'withdrawn' ? `<p>${esc(e.note[lang])}</p>` : ''}</li>`
-        )
+    ? `<ol class="corrections">\n${changes
+        .map((x) => `  <li id="entry-${x.e.id}"><time datetime="${x.e.date}">${fmtShort(x.e.date, lang)}</time><div><a href="${claimHref(up, lang, x.e.claimId)}">${x.e.status === 'withdrawn' ? L.itemWithdrawn(x.e.claimId) : L.itemNo(x.e.claimId)}</a><p>${what(x)}</p></div></li>`)
         .join('\n')}\n</ol>`
     : `<p class="empty">${L.noCorrections}</p>`;
-  const body = `<div class="wrap prose">
-  <h1>${L.corrections}</h1>
-  <p>${L.correctionsIntro}</p>
+  const body = `<div class="page column">
+  <section class="page-head">
+    <h1>${L.corrections}</h1>
+    <p class="muted">${L.correctionsLead(`<a href="mailto:${CORRECTIONS_EMAIL}">${CORRECTIONS_EMAIL}</a>`)}</p>
+  </section>
   ${list}
-  <p>${L.correctionsAsk(`<a href="mailto:${CORRECTIONS_EMAIL}">${CORRECTIONS_EMAIL}</a>`)}</p>
 </div>`;
-  return shell({ lang, path, title: `${L.corrections} — KANVERIFY`, body });
+  return shell({ lang, path, title: `${L.corrections} — KANVERIFY`, body, m });
 }
 
+/**
+ * Method (M1–M5): our text (design/mockups/method.{lang}.html), in Stitch's arrangement: the title and lead in one
+ * block, "Contents" over the list, each section under a rule (numbered by the stylesheet), chips as on item pages.
+ */
 function methodPage(lang) {
   const html = readFileSync(join(MOCKUPS, `method.${lang}.html`), 'utf8');
   const main = html.match(/<main[^>]*>([\s\S]*?)<\/main>/);
   if (!main) throw new Error(`design/mockups/method.${lang}.html has no <main>`);
   const up = '../../';
-  const body = main[1]
+  const text = main[1]
     .replaceAll(`href="home.${lang}.html"`, `href="${up}${lang}/"`)
     .replaceAll(`href="topic.${lang}.html"`, `href="${up}${lang}/topic/${DOMAINS[0]}/"`)
     .replaceAll(`href="method.${lang}.html"`, `href="${up}${lang}/method/"`)
-    .replaceAll('corrections@example.org', CORRECTIONS_EMAIL);
-  return shell({ lang, path: [lang, 'method'], title: `${T[lang].method} — KANVERIFY`, body: `<div class="wrap prose">${body}</div>`, current: 'method' });
+    .replaceAll('corrections@example.org', CORRECTIONS_EMAIL)
+    .replace(/<span class="verdict" data-v="([a-z_]+)">[^<]*<\/span>/g, (_, v) => chip(v, lang));
+  const at = text.indexOf('<h2');
+  const intro = (at < 0 ? text : text.slice(0, at))
+    .replace(/<h1>[\s\S]*?<\/h1>\s*<p>[\s\S]*?<\/p>/, (head) => `<div class="m-head">${head}</div>`)
+    .replace(/<nav [^>]*>/, (nav) => `${nav}\n    <h2 class="toc-h">${T[lang].contents}</h2>`);
+  const sections = at < 0 ? '' : text.slice(at).split(/(?=<h2 )/).map((sec) => `  <section class="m-sec">\n  ${sec.trim()}\n  </section>`).join('\n');
+  return shell({ lang, path: [lang, 'method'], title: `${T[lang].method} — KANVERIFY`, body: `<div class="page prose method">${intro}${sections}\n</div>` });
 }
 
-/** ia.md section 3: brand, one line in each language, two links. No script, no redirect, no cookie. */
+/** Language choice (L1, L2): the wordmark and the two links. No script, no redirect, no cookie. */
 function rootPage() {
   return `<!doctype html>
 <html lang="fr">
@@ -1247,19 +1458,24 @@ function rootPage() {
 <link rel="stylesheet" href="assets/kanverify.css">
 </head>
 <body>
-<main class="wrap prose">
-  <h1>KANVERIFY</h1>
-  <p>${T.fr.rootLine}</p>
-  <p lang="en">${T.en.rootLine}</p>
-  <ul class="subjects">
-    <li><a href="fr/" hreflang="fr" lang="fr"><span>Français</span></a></li>
-    <li><a href="en/" hreflang="en" lang="en"><span>English</span></a></li>
-  </ul>
+<main class="choose">
+  <h1 class="brand">KANVERIFY</h1>
+  <nav class="langs" aria-label="${T.fr.chooseLang} / ${T.en.chooseLang}">
+    <a href="fr/" hreflang="fr" lang="fr">Français</a>
+    <a href="en/" hreflang="en" lang="en">English</a>
+  </nav>
 </main>
 </body>
 </html>
 `;
 }
+
+
+/**
+ * For the tests only (design/site-v2.md §6 check 7): the model and the pages, so a test can set one entry's review
+ * state to false before B1 adds it to the ledger. The build does not use this.
+ */
+export const forTests = Object.freeze({ model, homePage, subjectPage, topicPage, claimPage, correctionsPage });
 
 /**
  * index.json for one language (ia.md section 2), nothing else: no excerpt, URL, hash, jury,
@@ -1304,8 +1520,9 @@ function checkOutDir(outDir) {
  * Writes the French and English sites into outDir. Reads the ledger only.
  * @param {import('node:sqlite').DatabaseSync} db
  * @param {string} outDir
- * @param {{ today?: string, rename?: typeof renameSync }} [options] today: YYYY-MM-DD, decides the home
- *   page's default year; rename: for tests that simulate a failed swap
+ * @param {{ today?: string, rename?: typeof renameSync }} [options] today: YYYY-MM-DD, passed to the home page,
+ *   which no longer uses it (item pages read the build machine's date for "Passed"); rename: for tests that
+ *   simulate a failed swap
  * @returns {{ files: string[], items: number, claims: number, subjects: number }}
  */
 export function buildSite(db, outDir, { today = localToday(), rename = renameSync } = {}) {
@@ -1329,7 +1546,7 @@ export function buildSite(db, outDir, { today = localToday(), rename = renameSyn
 
   try {
     write(MARKER, 'Built by src/site.js. This folder is replaced on every build.' + String.fromCharCode(10));
-    write('assets/kanverify.css', readFileSync(join(MOCKUPS, 'kanverify.css')));
+    write('assets/kanverify.css', readFileSync(join(ASSETS, 'site.css')));
     write('assets/site.js', readFileSync(join(MOCKUPS, 'theme.js'), 'utf8') + String.fromCharCode(10) + readFileSync(join(ASSETS, 'views.js'), 'utf8'));
     write('index.html', rootPage());
       for (const lang of LANGS) {
