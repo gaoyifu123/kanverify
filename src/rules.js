@@ -165,7 +165,7 @@ export function twoIndependent(sources) {
  * is still inside the deadline (DL-1). On or before it: came_true (EA-1), pending, unverifiable on a vague
  * or hedged claim (VG-1), not_came_true when a renunciation of row 5 is cited (RN-1), and not_came_true on
  * a promise to keep a state when rules_applied names SK-1 and a cited source is an official document
- * showing the lapse (SK-1); nothing else (DL-3). Under SK-1, came_true waits for the deadline: the period
+ * showing the lapse (SK-1, promises only); nothing else (DL-3). Under SK-1, came_true waits for the deadline: the period
  * is not over. After it: never pending (DL-4). Whether the document really shows an enacted lapse is the
  * judges' and the founder's call; the program checks only that one is cited. Returns the problem, or null.
  * @param {{deadline: string|null, verifiability: string, type?: string}} claim
@@ -177,7 +177,8 @@ export function twoIndependent(sources) {
 export function deadlineProblem(claim, verdict, today, renounced, { rulesApplied = null, cited = [] } = {}) {
   if (!claim.deadline) return null;
   const before = today <= claim.deadline;
-  const keep = Array.isArray(rulesApplied) && rulesApplied.includes('SK-1');
+  const named = Array.isArray(rulesApplied) && rulesApplied.includes('SK-1');
+  const keep = named && claim.type === 'promise';
   if (before && keep && verdict === 'came_true') {
     return `deadline ${claim.deadline} not over (not reached until the day after it): a promise to keep a state cannot come true before its deadline (SK-1)`;
   }
@@ -186,6 +187,7 @@ export function deadlineProblem(claim, verdict, today, renounced, { rulesApplied
     || (verdict === 'unverifiable' && claim.verifiability === 'measurable');
   if (before && waits && !(verdict === 'not_came_true' && (renounced || lapse))) {
     const how = verdict !== 'not_came_true' ? ''
+      : named && !keep ? `; SK-1 applies to promises only, not to a ${claim.type ?? 'claim'}`
       : keep ? '; under SK-1, not_came_true before the deadline needs an official document showing the lapse cited among the evidence'
         : REVERSAL_TYPES.includes(claim.type) ? '; before the deadline, not_came_true needs a public reversal by the speaker, dated on or before today, cited among the evidence (RN-1 row 5), or, on a promise to keep a state, SK-1 named and an official document showing the lapse cited' : '';
     return `deadline ${claim.deadline} not over (not reached until the day after it), but verdict is ${verdict} (DL-3)${how}`;

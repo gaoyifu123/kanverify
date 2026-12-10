@@ -953,7 +953,7 @@ test('each verdict shows the rules it was judged by after the chain, sentence th
   assert.ok(rules.includes('These are the rules of version 0.10, in plain words. A rule is never changed in place'));
   assert.ok(rules.indexOf('<h2>Standards</h2>') < rules.indexOf('<div class="rule" id="ST-1"><dt>ST-1</dt>'));
   assert.ok(rules.indexOf('<h2>Rules</h2>') < rules.indexOf('<div class="rule" id="VG-1"><dt>VG-1</dt>'));
-  for (const id of ['ST-1', 'ST-3', 'VG-1', 'VG-3', 'DL-2', 'EA-1', 'RN-1', 'EV-1', 'OC-1']) assert.ok(rules.includes(`<div class="rule" id="${id}">`), id);
+  for (const id of ['ST-1', 'ST-3', 'VG-1', 'VG-3', 'DL-2', 'EA-1', 'RN-1', 'SK-1', 'EV-1', 'OC-1']) assert.ok(rules.includes(`<div class="rule" id="${id}">`), id);
   assert.doesNotMatch(rules, /A newer version exists/);
   const frRules = page('fr/method/rules-0.10/index.html');
   assert.ok(frRules.includes('Règles de verdict, version 0.10') && frRules.includes('<h2>Principes de jugement</h2>'));
@@ -1008,6 +1008,27 @@ test('decision 0014: every item page links to the rules page of its version, and
       const version = currentSnapshot(item.id).verdict.rules_version;
       const from = `${lang}/claim/${item.id}/index.html`;
       assert.ok(inbound.get(`${lang}/method/rules-${version}/index.html`)?.has(from), `${from} → rules ${version}`);
+    }
+  }
+});
+
+test('a verdict confirmed before the deadline shows the date it was confirmed, not "as of" the deadline (SK-1, EA-1)', () => {
+  for (const [verdict, rules] of [['not_came_true', ['SK-1', 'EV-1']], ['came_true', ['EA-1', 'EV-1']]]) {
+    const snap = currentSnapshot(ids.cameTrue);
+    snap.verdict.verdict = verdict;
+    snap.verdict.rules_applied = rules;
+    assert.ok(snap.claim.deadline > '2026-11-22', 'fakeLedger confirms on 2026-11-22, before the deadline');
+    const dir = mkdtempSync(join(tmpdir(), 'kv-early-'));
+    try {
+      buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
+      for (const [lang, asOf] of [['en', 'as of'], ['fr', 'au']]) {
+        const html = readFileSync(join(dir, 'site', lang, 'claim', String(snap.claim.id), 'index.html'), 'utf8');
+        const line = between(html, '<p class="verdict-line">', '</p>');
+        assert.match(line, new RegExp(`<span class="muted">${asOf} <time datetime="2026-11-22">`), `${verdict} ${lang}`);
+        assert.doesNotMatch(line, new RegExp(snap.claim.deadline), `${verdict} ${lang}`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   }
 });

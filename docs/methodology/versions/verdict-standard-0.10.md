@@ -2,12 +2,13 @@
 
 Version 0.10 (2026-12-10)
 
-0.10 (decision 0030, founder, 2026-12-10, at the desk on claim 169): new rule SK-1. A promise to keep a state (that
-something will not change, will not be cut or reduced, or will not get worse) is kept only if the state holds on every
-day from the day it was made to its deadline: one lapse, shown by a cited official document, makes it "did not come
+0.10 (decision 0030, founder, 2026-12-10, at the desk on claim 169; wording settled after Fable review, before
+release): new rule SK-1, promises only. A promise to keep a state (that something will not change, will not be cut or
+reduced, or will not get worse) is kept only if the state holds on every day from the day it was made to its deadline:
+one lapse, a change in force on some day of that period, shown by a cited official document, makes it "did not come
 true", before or after the deadline, and undoing the change later does not restore it. Before the deadline such a
-promise cannot "come true". DL-2, DL-3 and EA-1 keep their ids and point to SK-1: DL-2 and EA-1 do not apply to a
-promise to keep a state; DL-3 adds "did not come true" under SK-1.
+promise cannot "come true". DL-2, DL-3, EA-1 and OC-2 keep their ids and point to SK-1: DL-2 and EA-1 do not apply to a
+promise to keep a state; DL-3 adds "did not come true" under SK-1; a lapse is never "partly came true".
 
 0.9 (decision 0028, founder, 2026-12-08, "A，按原话实质"): new rule OC-4. "Fully met" (OC-1) is read on the substance of
 what the claim itself says: details the criteria add to spell it out are not extra conditions; a claim without
@@ -94,12 +95,12 @@ the rule in plain words in English and in French. The sections after it give the
 | DL-4 | After the deadline a verdict is never “pending”: without enough evidence it is “to be assessed”, saying what is missing. | Après l’échéance, jamais « en attente » : faute de preuves suffisantes, « à évaluer », en disant ce qui manque. |
 | EA-1 | “Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline; not for a promise to keep a state (SK-1). | « Réalisée » peut être donné avant l’échéance dès que les preuves montrent les critères entièrement remplis ; ce verdict est provisoire et réexaminé à l’échéance ; sauf pour une promesse de maintenir un état (SK-1). |
 | RN-1 | A promise its speaker explicitly, precisely and publicly reversed between the day it was made and its deadline did not come true, unless it was already fully met before; a postponement or a changed figure is a separate claim. | Une promesse sur laquelle son auteur est explicitement et publiquement revenu, de façon précise, entre le jour où il l’a faite et son échéance n’est pas réalisée, sauf si elle l’était déjà entièrement ; un report ou un chiffre modifié est une affirmation distincte. |
-| SK-1 | A promise to keep a state (no change, no cut, no worsening) is kept only if the state holds every day until the deadline: once an official document shows a change in force that breaks it, it did not come true, before or after the deadline, even if the change is later undone; before the deadline it cannot come true. | Une promesse de maintenir un état (pas de changement, pas de baisse, pas de dégradation) n’est tenue que si l’état se maintient chaque jour jusqu’à l’échéance : dès qu’un document officiel montre un changement en vigueur qui la rompt, elle n’est pas réalisée, avant ou après l’échéance, même si le changement est ensuite annulé ; avant l’échéance, elle ne peut pas être réalisée. |
+| SK-1 | Promises only: a promise to keep a state (no change, no cut, no worsening) is kept only if the state holds every day until the deadline: once an official document shows a change that took effect between the day the promise was made and the deadline, for at least some of those it covers, it did not come true, before or after the deadline, even if the change is later undone; a change enacted but not yet in force is not yet a lapse; before the deadline the promise cannot come true. | Promesses seulement : une promesse de maintenir un état (pas de changement, pas de baisse, pas de dégradation) n’est tenue que si l’état se maintient chaque jour jusqu’à l’échéance : dès qu’un document officiel montre un changement entré en vigueur entre le jour de la promesse et l’échéance, pour une partie au moins de ceux qu’elle couvre, elle n’est pas réalisée, avant ou après l’échéance, même si le changement est ensuite annulé ; un changement adopté mais pas encore en vigueur n’est pas encore une rupture ; avant l’échéance, la promesse ne peut pas être réalisée. |
 | EV-1 | An outcome needs one official document, or two independent sources from different publishers. | Un résultat demande un document officiel, ou deux sources indépendantes d’éditeurs différents. |
 | EV-2 | Statements are leads, never evidence, whoever made them; an official body assessing its own work is a statement. | Les déclarations sont des pistes, jamais des preuves, quel qu’en soit l’auteur ; un organisme public qui évalue son propre travail fait une déclaration. |
 | EV-3 | Silence is not evidence: “did not come true” needs a passage that shows the criteria not met (RN-1 aside). | Le silence n’est pas une preuve : « non réalisée » demande un passage qui montre les critères non remplis (sauf RN-1). |
 | OC-1 | “Came true” means every criterion fully met, read as in OC-4; a bundle of measures needs every measure. | « Réalisée » veut dire tous les critères entièrement remplis, au sens d’OC-4 ; un ensemble de mesures les demande toutes. |
-| OC-2 | “Partly came true”, after the deadline: a result on the measure that falls short of the whole, with the figures. | « Partiellement réalisée », après l’échéance : un résultat sur la mesure, inférieur au tout, chiffres à l’appui. |
+| OC-2 | “Partly came true”, after the deadline: a result on the measure that falls short of the whole, with the figures; never when a state the promise keeps lapsed (SK-1). | « Partiellement réalisée », après l’échéance : un résultat sur la mesure, inférieur au tout, chiffres à l’appui ; jamais quand un état que la promesse maintient a été rompu (SK-1). |
 | OC-3 | Steps toward a result (a bill tabled, money announced) are not a result. | Des étapes vers un résultat (un projet de loi déposé, des crédits annoncés) ne sont pas un résultat. |
 | OC-4 | “Fully met” is read on the substance of what the claim says: details the criteria add to spell it out are not extra conditions; a claim without figures is met when what it says is done in substance, not every detail the criteria add; every measure, group or figure the quote names is still needed. | « Entièrement remplis » se lit sur la substance de ce que dit l’affirmation : les précisions ajoutées par les critères ne sont pas des conditions de plus ; une affirmation sans chiffres est remplie quand ce qu’elle dit est fait en substance, sans exiger chaque précision des critères ; chaque mesure, groupe ou chiffre que la citation nomme reste nécessaire. |
 
@@ -246,26 +247,34 @@ What follows from the table, for the programs:
 
 ## 5a. A promise to keep a state (SK-1)
 
-Decision 0030 (founder, 2026-12-10; ST-3, ST-1). A promise to **reach** something (from not done to done) is judged on
-the state at the deadline (DL-2) and may come true early (EA-1). A promise to **keep** something (it will not change,
-will not be cut or reduced, will not get worse) is a promise about every day of the period, the mirror of EA-1:
-broken once = broken.
+Decision 0030 (founder, 2026-12-10; ST-3, ST-1; wording after Fable review). A promise to **reach** something (from
+not done to done) is judged on the state at the deadline (DL-2) and may come true early (EA-1). A promise to **keep**
+something (it will not change, will not be cut or reduced, will not get worse) is a promise about every day of the
+period, the mirror of EA-1: broken once = broken.
 
-- **Which promises.** Read from the quote with common sense (ST-3): "no cuts", "no changes", "keep", "protect … with
-  no cuts", "maintain", "will not rise". The criteria say so in their wording and name the state to keep (for example
-  "benefits under current law"); only a change in that state counts, not a statistical wobble in some indicator.
-  Reading a promise as "keep" or "reach" is a judgement; borderline cases go in the pack's gaps for the founder.
-- **A lapse.** As soon as a cited official document (EV-1) shows the state not held, a law, rule or measure in force
-  that changes, cuts or worsens what was promised, the verdict is "did not come true", before or after the deadline.
-  A narrow cut counts; the summary states its scope. It is final: undoing the change later does not restore the
-  promise; the summary mentions the undoing only if a cited document shows it.
-- **Evidence.** Silence is not evidence (EV-3): a passage must show the lapse. A bill tabled or announced is not a
-  lapse (OC-3); the change must have been enacted or be in force.
+- **Promises only.** A prediction is judged against the outcome by the other rules, whatever its wording.
+- **Which promises.** Read from the quote and the criteria together, with common sense (ST-3): "no cuts", "no
+  changes", "keep", "protect … with no cuts", "maintain", a promise that taxes "will not rise". The criteria say so in
+  their wording and name the state to keep (for example "benefits under current law"); only a change in that state
+  counts, not a statistical wobble in some indicator. Reading a promise as "keep" or "reach" is a judgement;
+  borderline cases go in the pack's gaps for the founder.
+- **A lapse** is a change that has actually taken effect (is in force) on some day between the day the promise was
+  made and the deadline, for at least some of the people or things the promise covers: a law, rule or measure that
+  changes, cuts or worsens what was promised, shown by a cited official document (EV-1). Then the verdict is "did not
+  come true", before or after the deadline. A narrow cut counts; the summary states its scope. It is final: undoing
+  the change later does not restore the promise; the summary mentions the undoing only if a cited document shows it.
+- **Not a lapse.** A bill tabled or announced (OC-3). A change enacted but not yet in force: not yet a lapse; before
+  the deadline the verdict stays "pending" and the summary says when the change takes effect. A change enacted and
+  repealed before it took effect. A change already in force before the promise was made: it is the state the promise
+  found, not a lapse of it. Silence (EV-3): a passage must show the change and that it is in force.
+- **Bundles and mixed sentences.** A lapse on any state the promise names makes the whole claim "did not come true",
+  never "partly came true" (OC-2). When a claim mixes a part to keep and a part to reach, a lapse on the part to keep
+  decides "did not come true"; otherwise the part to reach is judged by the other rules.
 - **Before the deadline** such a promise cannot "come true" (EA-1 does not apply): without a lapse shown, it is
   "pending". **At the deadline**, with no lapse shown, it is "came true" when the evidence shows the state held to the
   deadline, otherwise "to be assessed" (DL-4).
-- Judges name SK-1 in `rules_applied` whenever it decided the verdict. No column records the kind of promise
-  (principle 5): it is in the criteria and in `rules_applied`.
+- Judges name SK-1 in `rules_applied` whenever they judge the claim a promise to keep a state. No column records the
+  kind of promise (principle 5): it is in the criteria and in `rules_applied`.
 
 ## 6. The six verdicts (decision 0008 and its revision)
 
@@ -283,7 +292,8 @@ Promises and predictions share one set of verdicts.
 - **OC-1.** A sentence that bundles several measures is "came true" only when every measure is done; some of them is
   "partly came true" (founder, 2026-11-22).
 - **OC-2.** "Partly came true" needs a result on the measure the criteria use, short of the whole (64 of 65; 94% of
-  100%; two of three bundled measures), after the deadline. The summary gives the figures. Never rounded up.
+  100%; two of three bundled measures), after the deadline. The summary gives the figures. Never rounded up. Never
+  when a state the promise keeps lapsed: that is "did not come true" (SK-1, section 5a).
 - **OC-3.** The result is judged, not the effort: a bill tabled and not passed is not "came true".
 - **OC-4** (ST-3; decision 0028, founder, 2026-12-08). The criteria spell out the claim; they do not add to it.
   "Fully met" is judged on the substance of the quote, read plainly. A detail the criteria add is not a separate
@@ -342,7 +352,7 @@ Anyone can ask for a correction. How the recorded person's reply is published is
 | VG-3 | schema: a prediction's deadline is never `inferred` (claims row check); extraction marks a prediction without a time range `vague` | whether the range is clear |
 | DL-1, DL-3, DL-4 | `deadlineProblem`, used by `confirm()` and the vote checks | whether evidence is enough |
 | DL-2 | — | which passage shows the state at the deadline |
-| SK-1 | `deadlineProblem` (src/rules.js): before the deadline, "did not come true" with SK-1 named needs a cited official document; "came true" with SK-1 named is refused before the deadline | whether the promise is one to keep a state; whether the cited document shows an enacted or in-force lapse of the state the criteria name |
+| SK-1 | `deadlineProblem` (src/rules.js), promises only: before the deadline, "did not come true" with SK-1 named needs a cited official document; "came true" with SK-1 named is refused before the deadline. After the deadline the deadline rule adds nothing: the EV-1 check of `outcome_has_evidence` applies as to any "did not come true" | whether the promise is one to keep a state; whether the cited document shows a change in force during the period on the state the criteria name |
 | EA-1 | `deadlineProblem` lets "came true" through before the deadline; `confirm()` requires EA-1 among the rules of a "came true" confirmed on or before the deadline; the desk brings an early "came true" back after the deadline and keeps C off until a round judged after the deadline is adopted (src/desk.js) | whether the criteria are fully met |
 | RN-1 | schema `evidence_is_primary` and `outcome_has_evidence` (row 5 only; type on the list; date said ≤ R ≤ deadline); `futureEvidence` (R ≤ today); `deadlineProblem` (row 5 before the deadline); `confirm()` (a cited reversal needs RN-1 in `rules_applied`); `checkPack` (row 3, and a reversal on a claim of a listed type is always excerpted); vote check `renunciationProblems` (rows 4 and 5: only "came true" or "did not come true", row 5 cites it, RN-1 named) | rows 4 against 5 (met before R?), rows 5 against 8 and 9 (an explicit, precise reversal of the same claim?) |
 | ST-1, ST-2, ST-3 | through the rules that come from them | ST-3: how every passage and claim is read |

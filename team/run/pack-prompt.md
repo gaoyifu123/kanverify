@@ -176,6 +176,12 @@ the deadline and the latest state after it, conditions, exceptions, scope, and
 anything that shows the criteria not met. A passage that shows only steps toward a result (a bill tabled, money
 announced) is excerpted if it is all a source says on the measure.
 
+For a promise to keep a state (its criteria say the state named stays as it was on every day to the deadline;
+verdict-standard.md SK-1), excerpt **every change in force during the period** on that state, from the day the
+promise was made to the deadline, for anyone it covers, even if the change was later undone, with the passage that
+says when it took effect; and any passage undoing it. A change enacted but not yet in force is excerpted with its date
+of effect.
+
 5b. The order is fixed, not chosen: sources in the order of `header.given_sources`, and inside a source in the order of
 the document. No excerpt repeats or overlaps another. Never choose or trim excerpts to make a verdict more or less
 likely.

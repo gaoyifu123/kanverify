@@ -27,19 +27,26 @@ of EA-1: broken once = broken.
 
 ## Decision
 
-1. **SK-1.** A promise to keep a state (that something will not change, will not be cut or reduced, or will not get
-   worse) is kept only if the state holds on every day from the day it was made to its deadline. As soon as a cited
-   official document (EV-1) shows the state not held (a law, rule or measure in force that changes, cuts or worsens
-   what was promised), the verdict is "did not come true", before or after the deadline. It is **final**: undoing the
+1. **SK-1** (promises only). A promise to keep a state (that something will not change, will not be cut or reduced,
+   or will not get worse) is kept only if the state holds on every day from the day it was made to its deadline. As
+   soon as a cited official document (EV-1) shows the state not held (a law, rule or measure that changes, cuts or
+   worsens what was promised and has actually taken effect on some day between the day the promise was made and the
+   deadline, for at least some of the people or things it covers), the verdict is "did not come true", before or
+   after the deadline. It is **final**: undoing the
    change later does not restore the promise; the summary mentions the undoing only if a cited document shows it.
 2. Silence is still not evidence (EV-3): "did not come true" under SK-1 needs a passage that shows the lapse. A bill
-   tabled or announced is not a lapse (OC-3); the change must have been enacted or in force.
+   tabled or announced is not a lapse (OC-3). The change must be in force: one enacted but not yet in force is not yet
+   a lapse (the verdict stays "pending" and the summary says when it takes effect); one enacted and repealed before it
+   took effect is no lapse; one in force before the promise was made is the state the promise found, not a lapse of it.
+   A lapse on any state the promise names makes the whole claim "did not come true", never "partly came true"; in a
+   claim that mixes a part to keep and a part to reach, a lapse on the part to keep decides, otherwise the part to
+   reach is judged by the other rules.
 3. Before the deadline a promise to keep a state cannot "come true": the period is not over (EA-1 does not apply). At
    the deadline, with no lapse shown, it is "came true" when the evidence shows the state held to the deadline,
    otherwise "to be assessed" (DL-4).
 4. Whether a promise is one to keep a state is read from the quote (ST-3, common sense): "no cuts", "no changes",
-   "keep", "protect … with no cuts", "maintain", "will not rise". The criteria say so in their wording, and the judge
-   names SK-1 in `rules_applied` when it applies.
+   "keep", "protect … with no cuts", "maintain", a promise that taxes "will not rise". The criteria say so in their
+   wording, and the judge names SK-1 in `rules_applied` when it applies.
 5. No new column or table (principle 5): the kind of promise is in the criteria and in the judge's `rules_applied`;
    the deadline check in `src/rules.js` accepts "did not come true" before the deadline when SK-1 is named and a
    non-renunciation official document is cited.
@@ -47,6 +54,12 @@ of EA-1: broken once = broken.
    retirement age), both Trump. Claim 168 ("Keep the U.S. dollar as the world's reserve currency") is a state too; it
    waits for phase 2 (founder, 2026-12-10) and falls under SK-1 when it is judged. Vague ones (for example 190) stay in
    phase 2 (0021).
+
+**Amended after Fable review (2026-12-10, before release; coordinator's rulings on the founder's words "它确实发生过变坏",
+it actually got worse).** SK-1 applies to promises only (a prediction is judged against the outcome); "in force" is
+spelled out in points 1 and 2; a lapse is never "partly came true". The program refuses SK-1 on a prediction. The site
+shows a verdict confirmed before the deadline as of the day it was confirmed, not as of the deadline. The extraction
+prompt names the third kind of promise (extract-0.4) and the pack prompt asks for every change in force in the period.
 
 ## Objections and risks (principle 6)
 

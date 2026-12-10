@@ -1,8 +1,8 @@
 # Run group · jury member
 
-Version 0.8 (2026-11-23). Cut to role and boundaries after Fable review 1 (finding 14). The verdict rules live in one
-place, `docs/methodology/verdict-standard.md` (0.8, each rule with an id); the prompt `team/run/judge-prompt.md`
-(judge-0.8) is derived from it and names the version it is written for.
+Version 0.9 (2026-12-10). Cut to role and boundaries after Fable review 1 (finding 14). The verdict rules live in one
+place, `docs/methodology/verdict-standard.md` (0.10, each rule with an id); the prompt `team/run/judge-prompt.md`
+(judge-0.10) is derived from it and names the version it is written for. 0.9: version references only.
 Earlier versions (0.1–0.5, in Chinese) repeated the rules here; see the history in the prompt's notes.
 
 ## Role

@@ -993,3 +993,20 @@ test('SK-1 (decision 0030): confirm() takes not_came_true before the deadline on
   // came_true before the deadline is refused under SK-1.
   assert.throws(() => confirmOn(db, make('came_true', [law], {}, ['SK-1', 'EA-1', 'EV-1']), 'founder', { today: BEFORE }), /cannot come true before its deadline \(SK-1\)/);
 });
+
+test('SK-1 after review: confirm() refuses media-only, malformed rules and predictions before the deadline', () => {
+  const { db, platform, law, make } = rnSetup();
+  const media = ['A', 'B'].map((p, i) => addSource(db, 'media', { publisher: `Publisher ${p}`, url: `https://example.org/media/${p}`, sha256: String(i + 1).repeat(64) }));
+  // Two independent sources meet EV-1 but are not an official document showing the lapse.
+  assert.throws(() => confirmOn(db, make('not_came_true', media, {}, ['SK-1', 'EV-1']), 'founder', { today: BEFORE }), /not over.*\(DL-3\).*official document/);
+  // A rules list that does not hold the id "SK-1" as a string does not name SK-1.
+  for (const rules of [[['SK-1']], [1]]) {
+    const claim = make('not_came_true', [law]);
+    db.prepare('UPDATE verdicts SET rules_applied = ? WHERE claim_id = ?').run(JSON.stringify(rules), claim);
+    assert.ok(blockersOn(db, claim, { today: BEFORE }).some((x) => /not over.*\(DL-3\)/.test(x)), JSON.stringify(rules));
+  }
+  // Promises only (S1): a prediction naming SK-1 waits for its deadline.
+  const pred = make('not_came_true', [law], { type: 'prediction', deadline_basis: 'stated' }, ['SK-1', 'EV-1']);
+  assert.throws(() => confirmOn(db, pred, 'founder', { today: BEFORE }), /not over.*\(DL-3\).*SK-1 applies to promises only/);
+  assert.ok(platform);
+});

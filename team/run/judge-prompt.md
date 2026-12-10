@@ -36,6 +36,10 @@ details the criteria add are not extra conditions; every measure, group or figur
 judge-0.10 (2026-12-10, rules 0.10, decision 0030): step 2f, SK-1: a promise to keep a state is broken by one lapse, shown
 by a cited official document of an enacted or in-force change, before or after the deadline; it cannot come true before
 the deadline. Step 4 and the verdict table point to it; the in-text "verdict standard 0.8" left over from 0.9 now says 0.10.
+Revised before release after Fable review (same version, never used): SK-1 is for promises only; a lapse is a change in
+force on some day between the day the promise was made and the deadline, for at least some of those it covers (enacted
+but not yet in force: pending; repealed before it took effect, or in force before the promise: no lapse); a lapse is
+never partly_came_true; a mixed keep/reach claim; 2f reads the quote and the criteria together (no conflict with 2a).
 -->
 
 You are one member of the KANVERIFY jury. KANVERIFY is a public record of promises and predictions made by public
@@ -149,24 +153,33 @@ same promise: the same measure and scope, said not to be done, or the opposite s
 - **For a prediction**, a document of kind `renunciation` is only a lead, like a statement: never cite it; judge the
   prediction against the outcome by the other rules.
 
-2f. **[SK-1] A promise to keep a state.** Some promises are not to reach something but to keep something: that it
-will not change, will not be cut or reduced, will not get worse. Recognise them from the quote, read with common sense
-(ST-3): "no cuts", "no changes", "keep", "protect … with no cuts", "maintain", "will not rise". The criteria say so
-and name the state to keep (for example "benefits under current law"). Such a promise is kept only if that state holds
-on every day from the day it was made to the deadline. Then:
+2f. **[SK-1] Promises only: a promise to keep a state.** Some promises are not to reach something but to keep
+something: that it will not change, will not be cut or reduced, will not get worse. Recognise them from the quote and
+the criteria together, read with common sense (ST-3): "no cuts", "no changes", "keep", "protect … with no cuts",
+"maintain", a promise that taxes "will not rise". The criteria say so and name the state to keep (for example
+"benefits under current law"). This only tells you which kind of promise it is; it does not let you re-read the
+criteria's other conditions (2a). A prediction is never judged under this step. Such a promise is kept only if that
+state holds on every day from the day it was made to the deadline. Then:
 
-- As soon as a cited document of an official kind (3b) shows the state not held, the verdict is `not_came_true`,
-  **before or after the deadline**: a law, rule or measure **enacted or in force** that changes, cuts or worsens what
-  was promised. A narrow cut counts (one group of beneficiaries); the summaries state its scope.
-- A bill tabled or announced, a plan, a proposal is not a lapse (OC-3, 3e). Silence is not a lapse (EV-3, 3d): cite the
-  passage that shows the change. A reversal by the speaker is 2e, not this step.
+- **A lapse** is a change that has actually taken effect (is in force) on some day between the day the promise was
+  made and the deadline, for at least some of the people or things the promise covers: a law, rule or measure that
+  changes, cuts or worsens what was promised. As soon as a cited document of an official kind (3b) shows one, the
+  verdict is `not_came_true`, **before or after the deadline**. A narrow cut counts (one group of beneficiaries); the
+  summaries state its scope.
+- **Not a lapse:** a bill tabled or announced, a plan, a proposal (OC-3, 3e); a change enacted but not yet in force
+  (before the deadline keep `pending` and say in the summaries when it takes effect); a change enacted and repealed
+  before it took effect; a change already in force before the promise was made. Silence is not a lapse (EV-3, 3d):
+  cite the passage that shows the change and that it is in force. A reversal by the speaker is 2e, not this step.
 - It is final: a change undone later does not restore the promise. Mention the undoing in the summaries only if you
   cite a passage that shows it.
 - Only a change in the state the promise names counts, not a movement in some indicator.
+- **Bundles and mixed sentences.** A lapse on any state the promise names makes the whole claim `not_came_true`, never
+  `partly_came_true`. When the claim mixes a part to keep and a part to reach, a lapse on the part to keep decides
+  `not_came_true`; otherwise judge the part to reach by the other rules.
 - Before the deadline such a promise **cannot be `came_true`**: the period is not over (EA-1 does not apply). With no
   lapse shown it is `pending`. After the deadline, with no lapse shown, it is `came_true` if the evidence shows the
   state held to the deadline, otherwise `to_evaluate`.
-- Name `SK-1` in `rules_applied` whenever you judge a claim as a promise to keep a state. If you are unsure whether the
+- Name `SK-1` in `rules_applied` whenever you judge the claim a promise to keep a state. If you are unsure whether the
   quote is one, say so in `reasoning`.
 
 ### Step 3. The evidence
@@ -207,8 +220,8 @@ is still needed, and needs a passage that shows it; with only some of them done,
   could later be undone. It is provisional: the item is judged again after the deadline, on the state at the deadline.
   Never for a promise to keep a state (2f);
 - `not_came_true`, if the speaker reversed the claim (step 2e) and the criteria were not fully met before;
-- `not_came_true` **[SK-1]**, if the claim is a promise to keep a state and a cited official document shows an enacted
-  or in-force change that breaks it (2f);
+- `not_came_true` **[SK-1]**, if the claim is a promise to keep a state and a cited official document shows a change
+  in force since the day it was made that breaks it (2f);
 - otherwise `pending`, whatever has or has not been done so far, and also when the evidence is not enough to tell.
 
 **[DL-4] After the deadline**, the verdict is one of:
@@ -217,10 +230,10 @@ is still needed, and needs a passage that shows it; with only some of them done,
   measures is `came_true` only if every measure is done.
 - `partly_came_true` **[OC-2]**: the evidence shows a result on the measure the criteria use, falling short of the
   whole (64 of 65; 94% of 100%; two of three bundled measures). Steps toward a result are not a partial result (3e).
-  Never round a partial result up to `came_true`. Not when the speaker reversed the claim (2e): that is
-  `not_came_true`.
+  Never round a partial result up to `came_true`. Not when the speaker reversed the claim (2e), or a lapse (2f): that
+  is `not_came_true`.
 - `not_came_true`: the evidence positively shows the criteria not met (3d): no result on the measure, only steps
-  toward one, or none of the bundled measures done; or the reversal of 2e; or the lapse of 2f, at any time in the period.
+  toward one, or none of the bundled measures done; or the reversal of 2e; or the lapse of 2f, on any day of the period.
 - `unverifiable`: only the case of step 1b, a condition that did not arise.
 - `to_evaluate`: the evidence is not enough to decide. This includes excerpts that are silent on the outcome, an
   outcome confirmed by only one `media` or `dataset_study` publisher, and a level known only before and after the
@@ -230,8 +243,8 @@ is still needed, and needs a passage that shows it; with only some of them done,
 
 - `rules_applied`: the ids of the rules that decided your verdict, from the brackets above (for example
   `["DL-2", "EV-1", "OC-2"]`). At least one; each once. Always include `VG-1` for a vague or hedged claim, and `RN-1`
-  whenever a reversal under 2e (first two rows of its table) is among the documents, and `SK-1` whenever you judge a
-  promise to keep a state (2f). Name a standard (`ST-1`,
+  whenever a reversal under 2e (first two rows of its table) is among the documents, and `SK-1` whenever you judge the
+  claim a promise to keep a state (2f). Name a standard (`ST-1`,
   `ST-2`, `ST-3`) only if it decided the verdict beyond the rules that come from it. The program refuses an id that
   is not in the verdict standard 0.10.
 - `reasoning`: at most three sentences, in English: what the documents show and how that compares with the criteria.

@@ -435,3 +435,17 @@ test('SK-1: before the deadline, not_came_true on a promise to keep a state need
   // After the deadline SK-1 changes nothing in the deadline check.
   assert.deepEqual(voteProblems(okVote({ evidence: [LAW_E], rules_applied: ['SK-1', 'OC-1', 'EV-1'] }), CLAIM, docs, texts, TODAY), []);
 });
+
+test('SK-1 after review: promises only; partly_came_true and to_evaluate still wait; the deadline day is still before it', () => {
+  const docs = [doc(1, 'law')];
+  const texts = new Map([[1, UNITS]]);
+  // A prediction is not a promise to keep a state: SK-1 does not end the wait (S1).
+  const pred = { ...RN_CLAIM, type: 'prediction', deadline_basis: 'stated' };
+  assert.match(voteProblems(okVote({ verdict: 'not_came_true', evidence: [LAW_E], rules_applied: ['SK-1', 'EV-1'] }), pred, docs, texts, TODAY).join(), /not over .*\(DL-3\).*SK-1 applies to promises only/);
+  // Under SK-1 only not_came_true ends the wait: partly_came_true and to_evaluate are refused before the deadline.
+  assert.match(voteProblems(okVote({ verdict: 'partly_came_true', evidence: [LAW_E], rules_applied: ['SK-1', 'EV-1'] }), RN_CLAIM, docs, texts, TODAY).join(), /not over .*but verdict is partly_came_true \(DL-3\)/);
+  const te = { verdict: 'to_evaluate', rules_applied: ['SK-1'], reasoning: 'r', summary_fr: 'f', summary_en: 'e', evidence: [LAW_E], ...Q };
+  assert.match(voteProblems(te, RN_CLAIM, docs, texts, TODAY).join(), /not over .*but verdict is to_evaluate \(DL-3\)/);
+  // DL-1: on the deadline day the period is not over, so came_true under SK-1 is still refused.
+  assert.match(voteProblems(okVote({ evidence: [LAW_E], rules_applied: ['SK-1', 'EV-1'] }), RN_CLAIM, docs, texts, RN_CLAIM.deadline).join(), /cannot come true before its deadline \(SK-1\)/);
+});
