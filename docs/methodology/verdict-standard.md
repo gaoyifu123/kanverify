@@ -302,7 +302,13 @@ Promises and predictions share one set of verdicts.
   and no excerpt says so. A claim without figures is met when what it says is done in substance, not every detail the
   criteria add. Every measure, group or figure the quote itself names is still needed and needs a passage that shows
   it (EV-1); with only some done, "EDF and RATP" with only RATP, the verdict after the deadline is "partly came true"
-  (OC-2). OC-4 never lets a judge supply a fact no excerpt shows.
+  (OC-2). A contrast the criteria add is such a detail too: the quote "un numéro unique avec une personne au bout du
+  fil" is met by a line on which callers reach a person after a voice menu, though the criteria add "rather than an
+  automated menu"; a line with only an automated menu does not meet it. The quote is read as it is worded, not through a
+  plan or target it does not name (ST-1): "continuer à développer 20 biomédicaments" is not judged on a government
+  target of 20 produced in the country by 2030; a passage showing at least 20 in development there meets it. A count
+  must count what the quote names, and where the quote promises a finished result, work in progress is a step (OC-3).
+  OC-4 never lets a judge supply a fact no excerpt shows.
 - **EV-1, EV-2, EV-3:** what counts as evidence is source-rule.md. A verdict about an outcome ("came true", "partly
   came true", "did not come true", and "unverifiable" on a measurable claim) needs one official document or two
   independent sources from different publishers (EV-1), or, for "did not come true", RN-1 row 5.
