@@ -206,7 +206,7 @@ A new *family* (e.g. a new OpenAI name that does not start with `gpt-`) needs on
 | openai, codex | `^gpt-(\d{1,2})(?!\d)` | GPT {n} | OpenAI Blossom | OpenAI |
 | anthropic, claude | `^claude-(opus\|sonnet\|haiku)-(\d{1,2})(?!\d)` | Opus {n} / Sonnet {n} / Haiku {n} | Claude mark | Anthropic |
 | anthropic, claude | `^claude-(\d{1,2})(?:-\d{1,2})?-(opus\|sonnet\|haiku)` (older order, `claude-3-5-sonnet`) | same | Claude mark | Anthropic |
-| mistral | `^mistral-(?:large\|medium\|small)-(\d{1,2})(?!\d)` | Mistral {n} | Mistral icon | Mistral AI |
+| mistral | `^mistral-(?:large\|medium\|small)-(\d{1,2})(?![\d.])` | Mistral {n} | Mistral icon | Mistral AI |
 | gemini | `^gemini-(\d{1,2})(?!\d)` | Gemini {n} | Gemini mark | Google |
 
 - `{n}` = the major version as an integer: `gpt-6.2-sol` → GPT 6; `claude-opus-5-5` → Opus 5; `Mistral Large 4` →
@@ -214,6 +214,11 @@ A new *family* (e.g. a new OpenAI name that does not start with `gpt-`) needs on
   in the table's third column.
 - The number is one or two digits not followed by another digit, so date-stamped ids (`mistral-large-2411`) and
   aliases (`mistral-large-latest`) never produce a fake version; they fall to the fallback.
+- **Mistral only (code review, 2026-12-10):** a Mistral number followed by `.` and digits is a date name, not a
+  version (`Mistral Large 24.11`, `mistral-large-24.11` = November 2024), so it falls to the maker-name fallback
+  ("Mistral AI"), never "Mistral 24". Hence `(?![\d.])` on the Mistral line only: for OpenAI and Google a dot after
+  the major is a point version (`gpt-6.2-sol` → GPT 6). A future dotted Mistral version (`Mistral Large 4.1`) also
+  shows "Mistral AI" until someone adds a line; the fallback is the safe side.
 - Family words are written as the maker writes them: GPT upper case, Opus / Sonnet / Haiku / Mistral / Gemini with
   a capital. One space before the number. Same string in French and English (proper names, not translated).
 - **Fallback, known provider, no matching line:** show the maker's name from the company table (e.g. "OpenAI") with
@@ -224,7 +229,8 @@ A new *family* (e.g. a new OpenAI name that does not start with `gpt-`) needs on
   `claude-opus-5-1` via `claude`): add the full model id after the name in mono, as today: `Opus 5 (claude-opus-5-1)`.
   If the full ids are also identical, the build stops: the jury rule is "different models" (team/README.md), and the
   line could not tell the two votes apart.
-- **Order:** A–Z by display name, then by full model id. Today that reads GPT 6 · Mistral 4 · Opus 5. Never by
+- **Order:** A–Z by display name, **case-insensitive** (so Gemini before GPT), then by full model id. Today that
+  reads GPT 6 · Mistral 4 · Opus 5; with Gemini, Gemini 3 · GPT 6 · Mistral 4 · Opus 5. Never by
   agreement, never the maker first because of who they are.
 
 ### Anatomy and look
