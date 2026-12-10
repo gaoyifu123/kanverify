@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { confirm, withdraw } from '../src/ledger.js';
 import { buildSite } from '../src/site.js';
-import { MAKERS } from './makers-fixture.js';
 import { addClaim, addEvidence, addSource, addVerdict, addVote, freshDb } from './helpers.js';
 
 const AFTER_DEADLINE = { today: '2027-06-01' };
@@ -47,7 +46,7 @@ export function siteV2Fixture() {
 
   // Came true, jury of 4, 3 : 1.
   ({ claim: ids.came4 } = outcome(db, { subject: 3, domain: 'energy', verdict: 'came_true',
-    votes: [['anthropic', 'came_true'], ['openai', 'came_true'], ['claude', 'came_true', 'claude-sonnet-5'], ['mistral', 'pending', 'le-chat']],
+    votes: [['anthropic', 'came_true'], ['openai', 'came_true'], ['gemini', 'came_true'], ['mistral', 'pending', 'le-chat']],
     quote: { lang: 'en', quote_original: 'We will build ten wind farms.', quote_fr: 'Nous construirons dix parcs éoliens.', quote_en: null } }));
   confirm(db, ids.came4, WHO, AFTER_DEADLINE);
 
@@ -92,7 +91,7 @@ export function siteV2Fixture() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = resolve(process.argv[2] || 'site-preview');
   const { db } = siteV2Fixture();
-  const r = buildSite(db, out, { makersDir: MAKERS });
+  const r = buildSite(db, out);
   db.close();
   console.log(`Built ${r.files.length} files into ${out}: ${r.items} published items, ${r.claims} item pages, ${r.subjects} subjects.`);
 }

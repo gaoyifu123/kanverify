@@ -322,7 +322,7 @@ blockquote.quote { font-family: var(--serif); }
 
 /* The juror's maker mark (components.md "Juror names and logos"): the maker's file as supplied, 16 px, cropped to the
    drawn mark by its viewBox only; the clear space comes back as an 8 px gap to the name. Never tinted, never greyed
-   (not even for a dissenting member). One copy per theme where the maker supplies two. */
+   (not even for a dissenting member). Two copies, one shown per theme: the black mark light, the white mark dark. */
 .maker { display: inline-block; flex: none; width: 16px; height: 16px; }
 .maker-dark { display: none; }
 .jury-members li .maker { margin-right: var(--s1); }

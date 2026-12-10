@@ -2,13 +2,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSite } from '../src/site.js';
-import { jurorLabel, pngBounds } from '../src/site-makers.js';
+import { jurorLabel } from '../src/site-makers.js';
 import { siteV2Fixture } from './site-fixture.js';
-import { MAKERS, makersFixture, pngFixture, sha256 } from './makers-fixture.js';
+import { REAL_MAKERS, makersFixture, putSvg, sha256 } from './makers-fixture.js';
 
 const NNB = String.fromCharCode(0x202f);
 const TODAY = '2026-12-10';
@@ -40,6 +40,7 @@ test('display name: a date-stamped id, an alias or an unknown family of a known 
     ['openai', 'gpt-123', 'OpenAI'],
     ['openai', 'o9-preview', 'OpenAI'],
     ['anthropic', 'claude-opus', 'Anthropic'],
+    ['gemini', 'gemini-pro', 'Google'],
   ]) {
     assert.deepEqual(jurorLabel(provider, model), { maker, name: maker, fallback: true }, `${provider} ${model}`);
   }
@@ -47,11 +48,6 @@ test('display name: a date-stamped id, an alias or an unknown family of a known 
 
 test('display name: an unknown provider stops', () => {
   assert.throws(() => jurorLabel('fake', 'gpt-6'), /unknown jury provider "fake"/);
-});
-
-test('pngBounds: the drawn mark of an RGBA PNG, from its non-transparent pixels', () => {
-  assert.deepEqual(pngBounds(pngFixture(100, 90, [7, 12, 30, 65])), { width: 100, height: 90, bounds: [7, 12, 30, 65] });
-  assert.throws(() => pngBounds(Buffer.from('<!DOCTYPE html>')), /not a PNG/);
 });
 
 // ---------------------------------------------------------------- the site
@@ -75,14 +71,13 @@ function snap(verdict, votes) {
 
 const TODAYS_JURY = [['openai', 'came_true', 'gpt-6.2-sol'], ['anthropic', 'came_true', 'claude-opus-5-5'], ['mistral', 'not_came_true', 'Mistral Large 4']];
 
-function build(s, makersDir = MAKERS) {
+function build(s, makersDir = undefined) {
   const dir = mkdtempSync(join(tmpdir(), 'kv-jurors-'));
   try {
     buildSite(fakeLedger(s), join(dir, 'site'), { today: TODAY, makersDir });
     const read = (p) => readFileSync(join(dir, 'site', ...p.split('/')), 'utf8');
     const page = (lang) => read(`${lang}/claim/${s.claim.id}/index.html`);
-    const copied = ['Icon-Mistral-Black.png', 'Icon-Mistral-White.png'].filter((f) => existsSync(join(dir, 'site', 'assets', 'makers', f)));
-    return { en: page('en'), fr: page('fr'), assets: (f) => copied.includes(f) };
+    return { en: page('en'), fr: page('fr'), assets: readdirSync(join(dir, 'site', 'assets')) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -97,43 +92,44 @@ function members(html) {
 
 test('jury block: logo · model name · vote pattern, A–Z by name, the maker as the logo\'s accessible name, FR and EN', () => {
   const { en, fr } = build(snap('came_true', TODAYS_JURY));
+  const both = (maker) => [maker, maker]; // the light theme's copy and the dark theme's
   assert.deepEqual(members(en), [
-    [['OpenAI', 'OpenAI'], 'GPT 6', 'came_true', ': Came true'],
-    [['Mistral AI', 'Mistral AI'], 'Mistral 4', 'not_came_true', ': Did not come true'],
-    [['Anthropic'], 'Opus 5', 'came_true', ': Came true'],
+    [both('OpenAI'), 'GPT 6', 'came_true', ': Came true'],
+    [both('Mistral AI'), 'Mistral 4', 'not_came_true', ': Did not come true'],
+    [both('Anthropic'), 'Opus 5', 'came_true', ': Came true'],
   ]);
   assert.deepEqual(members(fr), [
-    [['OpenAI', 'OpenAI'], 'GPT 6', 'came_true', `${NNB}: Réalisée`],
-    [['Mistral AI', 'Mistral AI'], 'Mistral 4', 'not_came_true', `${NNB}: Non réalisée`],
-    [['Anthropic'], 'Opus 5', 'came_true', `${NNB}: Réalisée`],
+    [both('OpenAI'), 'GPT 6', 'came_true', `${NNB}: Réalisée`],
+    [both('Mistral AI'), 'Mistral 4', 'not_came_true', `${NNB}: Non réalisée`],
+    [both('Anthropic'), 'Opus 5', 'came_true', `${NNB}: Réalisée`],
   ]);
   // The maker's name is not visible text in the block any more, and no model id is on the line.
   const block = en.match(/<div class="jury">[\s\S]*?<p class="jury-line">/)[0].replace(/<svg[\s\S]*?<\/svg>/g, '');
   assert.doesNotMatch(block, /OpenAI|Anthropic|Mistral AI|gpt-6\.2|claude-opus|Large/);
 });
 
-test('jury block: the marks as supplied, cropped only by the viewBox; one copy per theme where the maker supplies two', () => {
-  const { en } = build(snap('came_true', TODAYS_JURY));
+test('jury block: a Gemini vote shows "Gemini N" with Google\'s mark', () => {
+  const { en } = build(snap('came_true', [['gemini', 'came_true', 'gemini-4-pro'], ['openai', 'came_true', 'gpt-6.2-sol']]));
+  assert.deepEqual(members(en).map((m) => [m[0][0], m[1]]), [['OpenAI', 'GPT 6'], ['Google', 'Gemini 4']]);
+});
+
+test('jury block: each mark as supplied, black in the light theme and white in the dark, cropped only by the viewBox', () => {
+  const { en, assets } = build(snap('came_true', [...TODAYS_JURY, ['gemini', 'came_true', 'gemini-4-pro']]));
   const ul = en.match(/<ul class="jury-members">([\s\S]*?)<\/ul>/)[1];
   const marks = [...ul.matchAll(/<svg class="(maker[^"]*)" width="16" height="16" viewBox="([^"]+)" role="img" aria-label="([^"]+)"><title>[^<]+<\/title>([\s\S]*?)<\/svg>/g)]
     .map((m) => ({ cls: m[1], viewBox: m[2], maker: m[3], body: m[4] }));
-  assert.deepEqual(marks.map((x) => [x.maker, x.cls, x.viewBox]), [
-    ['OpenAI', 'maker maker-light', '180 180 356 356'],
-    ['OpenAI', 'maker maker-dark', '180 180 356 356'],
-    ['Mistral AI', 'maker maker-light', '10 10 60 80'],
-    ['Mistral AI', 'maker maker-dark', '10 10 60 80'],
-    ['Anthropic', 'maker', '0.4 0.2 93.6 93.6'],
-  ]);
-  const file = (f) => readFileSync(join(MAKERS, f), 'utf8');
-  const pathOf = (svg) => svg.match(/<path [^>]*\/>/)[0];
-  assert.equal(marks[0].body, pathOf(file('OAI_OpenAI-Blossom_Black.svg')));
-  assert.equal(marks[1].body, pathOf(file('OAI_OpenAI-Blossom_White.svg')));
-  assert.equal(marks[4].body, pathOf(file('Claude Spark - Clay.svg')));
-  assert.match(marks[4].body, /fill="#D97757"/);
-  // Mistral: the official PNG, copied into the site's assets, never loaded from Mistral's server.
-  assert.equal(marks[2].body, '<image href="../../../assets/makers/Icon-Mistral-Black.png" width="100" height="100"/>');
-  assert.equal(marks[3].body, '<image href="../../../assets/makers/Icon-Mistral-White.png" width="100" height="100"/>');
-  assert.doesNotMatch(en, /mistral\.ai|openai\.com|claude\.com|anthropic\.com/);
+  const notes = JSON.parse(readFileSync(join(REAL_MAKERS, 'makers.json'), 'utf8'));
+  const expected = [];
+  for (const maker of ['OpenAI', 'Google', 'Mistral AI', 'Anthropic']) { // GPT 6 · Gemini 4 · Mistral 4 · Opus 5
+    for (const [theme, colour] of [['light', '#000'], ['dark', '#fff']]) {
+      const note = notes[maker][theme];
+      const d = readFileSync(join(REAL_MAKERS, note.file), 'utf8').match(/<path[^>]* d="([^"]+)"/)[1];
+      expected.push({ cls: `maker maker-${theme}`, viewBox: note.bounds.join(' '), maker, body: `<path d="${d}" fill="${colour}"/>` });
+    }
+  }
+  assert.deepEqual(marks, expected);
+  assert.deepEqual(assets.sort(), ['kanverify.css', 'site.js'], 'no image file: every mark is inlined');
+  assert.doesNotMatch(en, /<img|<image|href="https?:\/\/[^"]*(openai|mistral|claude|anthropic|google)/);
 });
 
 test('jury table: the first cell is the same logo and model name; the third keeps the full recorded id', () => {
@@ -171,58 +167,64 @@ test('two members with the same name show their full ids; identical full ids sto
     /two jury members with the same model "claude-opus-5-5"/);
 });
 
-test('all or none: a missing logo file, a maker without a logo (Google), or an unknown provider stops the build', () => {
-  const missing = makersFixture((notes, dir) => unlinkSync(join(dir, 'Icon-Mistral-White.png')));
-  assert.throws(() => build(snap('came_true', TODAYS_JURY), missing), /Juror logo missing: .*Icon-Mistral-White\.png \(Mistral AI, dark\)/);
+test('all or none: a missing logo file, a maker without a logo, or an unknown provider stops the build', () => {
+  const missing = makersFixture((notes, dir) => unlinkSync(join(dir, notes['Mistral AI'].dark.file)));
+  assert.throws(() => build(snap('came_true', TODAYS_JURY), missing), /Juror logo missing: .*mistral-white\.svg \(Mistral AI, dark\)/);
   // Missing even when no Mistral vote is on the site: every juror shows a logo, or none does.
   assert.throws(() => build(snap('came_true', [['openai', 'came_true', 'gpt-6.2-sol']]), missing), /Juror logo missing/);
-  assert.throws(() => build(snap('came_true', [['openai', 'came_true', 'gpt-6.2-sol'], ['gemini', 'came_true', 'gemini-4-pro']])),
+  const noGoogle = makersFixture((notes) => { delete notes.Google; });
+  assert.throws(() => build(snap('came_true', [['openai', 'came_true', 'gpt-6.2-sol'], ['gemini', 'came_true', 'gemini-4-pro']]), noGoogle),
     /no logo for Google/);
   assert.throws(() => build(snap('came_true', [['openai', 'came_true', 'gpt-6.2-sol'], ['fake', 'came_true', 'x']])), /unknown jury provider "fake"/);
 });
 
-test('the real makers folder: every file present, unchanged (sha256) and dated, or the build says what is missing', () => {
-  const notes = JSON.parse(readFileSync(new URL('../src/site-assets/makers/makers.json', import.meta.url), 'utf8'));
-  const dir = new URL('../src/site-assets/makers/', import.meta.url);
+test('the real makers folder: four makers, a black and a white file each, present, unchanged (sha256), dated and sourced', () => {
+  const notes = JSON.parse(readFileSync(join(REAL_MAKERS, 'makers.json'), 'utf8'));
+  assert.deepEqual(Object.keys(notes).filter((k) => k !== 'about').sort(), ['Anthropic', 'Google', 'Mistral AI', 'OpenAI']);
   for (const [maker, files] of Object.entries(notes)) {
     if (maker === 'about') continue;
+    assert.deepEqual(Object.keys(files).sort(), ['dark', 'light'], maker);
     for (const [theme, note] of Object.entries(files)) {
-      assert.match(note.source, /^https:\/\//, `${maker} ${theme}`);
-      if (!existsSync(new URL(note.file, dir))) continue; // the Mistral PNGs, until they are placed (the build stops)
-      assert.match(note.fetched, /^\d{4}-\d{2}-\d{2}$/, `${maker} ${theme}`);
-      assert.equal(sha256(readFileSync(new URL(note.file, dir))), note.sha256, `${maker} ${theme}: the file is the official file, unchanged`);
+      assert.equal(note.source, 'supplied by the founder, 2026-12-10', `${maker} ${theme}`);
+      assert.match(note.originalName, /\.svg$/, `${maker} ${theme}`);
+      assert.match(note.date, /^\d{4}-\d{2}-\d{2}$/, `${maker} ${theme}`);
+      assert.ok(existsSync(join(REAL_MAKERS, note.file)), `${maker} ${theme}`);
+      assert.equal(sha256(readFileSync(join(REAL_MAKERS, note.file))), note.sha256, `${maker} ${theme}: the file as supplied, unchanged`);
     }
   }
 });
 
-test('a logo file that is not plain path markup, has changed, has no fetch date, or draws under 64 px stops the build', () => {
+test('a logo file that is not plain path markup, is the wrong colour for its theme, has changed or has no date stops the build', () => {
   const jury = snap('came_true', TODAYS_JURY);
-  const withScript = makersFixture((notes, dir) => {
-    const svg = '<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><path d="M0 0H10V10Z" fill="black"/></svg>';
-    writeFileSync(join(dir, 'OAI_OpenAI-Blossom_Black.svg'), svg);
-    notes.OpenAI.light.sha256 = sha256(Buffer.from(svg));
-  });
-  assert.throws(() => build(jury, withScript), /OAI_OpenAI-Blossom_Black\.svg is not plain path markup/);
-  const onEvent = makersFixture((notes, dir) => {
-    const svg = '<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"><path d="M0 0H10V10Z" fill="black" onload="alert(1)"/></svg>';
-    writeFileSync(join(dir, 'OAI_OpenAI-Blossom_Black.svg'), svg);
-    notes.OpenAI.light.sha256 = sha256(Buffer.from(svg));
-  });
-  assert.throws(() => build(jury, onEvent), /is not plain path markup/);
-  const changed = makersFixture((notes) => { notes.Anthropic.both.sha256 = '0'.repeat(64); });
-  assert.throws(() => build(jury, changed), /Claude Spark - Clay\.svg does not match its sha256/);
-  const undated = makersFixture((notes) => { notes['Mistral AI'].light.fetched = null; });
-  assert.throws(() => build(jury, undated), /Icon-Mistral-Black\.png has no fetch date/);
-  const small = makersFixture((notes, dir) => {
-    const png = pngFixture(64, 64, [2, 2, 60, 60]);
-    writeFileSync(join(dir, 'Icon-Mistral-Black.png'), png);
-    notes['Mistral AI'].light.sha256 = sha256(png);
-  });
-  assert.throws(() => build(jury, small), /Icon-Mistral-Black\.png: the drawn mark is 60 px tall, under 64 px/);
+  const svg = (inner, root = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"${root}>${inner}</svg>`;
+  const cases = [
+    [svg('<script>alert(1)</script><path d="M0 0H10V10Z"/>'), 'light', /openai-black\.svg is not plain path markup/],
+    [svg('<path d="M0 0H10V10Z" onload="alert(1)"/>'), 'light', /is not plain path markup/],
+    [svg('<foreignObject></foreignObject><path d="M0 0H10V10Z"/>'), 'light', /is not plain path markup/],
+    [svg('<path d="M0 0H10V10Z" style="fill:url(#g)"/>'), 'light', /is not plain path markup/],
+    [svg('<title><a href="x">t</a></title><path d="M0 0H10V10Z"/>'), 'light', /is not plain path markup/],
+    [svg('<path d="M0 0H10V10Z" fill="#fff"/>'), 'light', /openai-black\.svg draws in #fff, not black/],
+    [svg('<path d="M0 0H10V10Z"/>'), 'dark', /openai-white\.svg draws in #000, not white/],
+    [svg('<path d="M0 0H10V10Z" fill="#D97757"/>'), 'light', /draws in #D97757, not black/],
+  ];
+  for (const [content, theme, message] of cases) {
+    assert.throws(() => build(jury, makersFixture((notes, dir) => putSvg(notes, dir, 'OpenAI', theme, content))), message, content);
+  }
+  const changed = makersFixture((notes) => { notes.Anthropic.light.sha256 = '0'.repeat(64); });
+  assert.throws(() => build(jury, changed), /claude-black\.svg does not match its sha256/);
+  const undated = makersFixture((notes) => { notes['Mistral AI'].light.date = null; });
+  assert.throws(() => build(jury, undated), /mistral-black\.svg has no date/);
 });
 
-test('the Mistral PNGs are copied into the site\'s assets', () => {
-  const { assets } = build(snap('came_true', TODAYS_JURY));
-  assert.ok(assets('Icon-Mistral-Black.png'));
-  assert.ok(assets('Icon-Mistral-White.png'));
+test('the colour a browser would draw: path style, then a valid path fill, then the root fill, then black', () => {
+  const jury = snap('came_true', TODAYS_JURY);
+  const svg = (inner, root = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"${root}>${inner}</svg>`;
+  for (const [content, colour] of [
+    [svg('<path d="M0 0H10V10Z" style="fill:#fff"/>'), '#fff'],
+    [svg('<path fill="#ffffff000" d="M0 0H10V10Z"/>', ' fill="#fff"'), '#fff'], // an invalid fill is ignored
+    [svg('<title>X</title><path d="M0 0H10V10Z"/>', ' fill="#FFFFFF" role="img"'), '#fff'],
+  ]) {
+    const dir = makersFixture((notes, d) => putSvg(notes, d, 'OpenAI', 'dark', content));
+    assert.match(build(jury, dir).en, new RegExp(`<path d="M0 0H10V10Z" fill="${colour}"/>`), content);
+  }
 });

@@ -1,15 +1,14 @@
-// Jurors on the public site: the model's display name and the maker's official mark
+// Jurors on the public site: the model's display name and the maker's mark
 // (design/components.md "Juror names and logos", decision 0031).
 //
-// Kept out of site.js because it holds a small PNG reader, which has nothing to do with pages.
-// No dependency: the marks are the makers' files in src/site-assets/makers, byte for byte, with their source notes in
-// makers.json. The build reads them here and stops when one is missing, changed, undated or not plain markup:
+// No dependency: the marks are SVG files supplied by the founder (2026-12-10), kept byte for byte in
+// src/site-assets/makers with their source notes in makers.json. The build reads them here and stops when one is
+// missing, changed, undated, not plain path markup, or not pure black (light theme) / pure white (dark theme):
 // every juror shows a logo, or none does.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { inflateSync } from 'node:zlib';
 
 /** provider → maker. The maker is the logo's accessible name and the fallback name. A provider not here stops the build. */
 export const COMPANY = { anthropic: 'Anthropic', claude: 'Anthropic', openai: 'OpenAI', codex: 'OpenAI', gemini: 'Google', mistral: 'Mistral AI' };
@@ -41,111 +40,64 @@ export function jurorLabel(provider, model) {
   return { maker, name: maker, fallback: true };
 }
 
-// ------------------------------------------------------------------ PNG
-
-const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-
-/**
- * Size of a PNG and the bounds [x, y, w, h] of its drawn (non-transparent) pixels.
- * Reads 8-bit RGBA or grey + alpha, not interlaced; anything else stops with a message, so it is looked at by a person.
- */
-export function pngBounds(buf) {
-  if (buf.length < 8 || !buf.subarray(0, 8).equals(PNG_SIGNATURE)) throw new Error('not a PNG file');
-  let at = 8;
-  let ihdr = null;
-  const idat = [];
-  while (at + 8 <= buf.length) {
-    const len = buf.readUInt32BE(at);
-    const type = buf.toString('latin1', at + 4, at + 8);
-    const data = buf.subarray(at + 8, at + 8 + len);
-    if (type === 'IHDR') ihdr = data;
-    else if (type === 'IDAT') idat.push(data);
-    else if (type === 'IEND') break;
-    at += 12 + len;
-  }
-  if (!ihdr) throw new Error('not a PNG file (no header)');
-  const width = ihdr.readUInt32BE(0);
-  const height = ihdr.readUInt32BE(4);
-  const [depth, colour, , , interlace] = ihdr.subarray(8, 13);
-  const channels = { 6: 4, 4: 2 }[colour];
-  if (depth !== 8 || !channels || interlace !== 0) {
-    throw new Error(`PNG with bit depth ${depth}, colour type ${colour}, interlace ${interlace}: this build reads only 8-bit images with an alpha channel, not interlaced`);
-  }
-  const raw = inflateSync(Buffer.concat(idat));
-  const stride = width * channels;
-  let prev = Buffer.alloc(stride);
-  let minX = width, minY = height, maxX = -1, maxY = -1;
-  for (let y = 0; y < height; y++) {
-    const start = y * (stride + 1);
-    const filter = raw[start];
-    const line = Buffer.from(raw.subarray(start + 1, start + 1 + stride));
-    for (let i = 0; i < stride; i++) {
-      const a = i >= channels ? line[i - channels] : 0;
-      const b = prev[i];
-      const c = i >= channels ? prev[i - channels] : 0;
-      let add;
-      if (filter === 0) add = 0;
-      else if (filter === 1) add = a;
-      else if (filter === 2) add = b;
-      else if (filter === 3) add = (a + b) >> 1;
-      else if (filter === 4) {
-        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-        add = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      } else throw new Error(`PNG row ${y} has an unknown filter ${filter}`);
-      line[i] = (line[i] + add) & 0xff;
-    }
-    for (let x = 0; x < width; x++) {
-      if (line[x * channels + channels - 1] > 0) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-    }
-    prev = line;
-  }
-  if (maxX < 0) throw new Error('PNG has no drawn pixel');
-  return { width, height, bounds: [minX, minY, maxX - minX + 1, maxY - minY + 1] };
-}
-
 // ------------------------------------------------------------------ SVG
 
-const SVG_ROOT_ATTRS = new Set(['width', 'height', 'viewBox', 'fill', 'xmlns', 'version']);
-const PATH_ATTRS = { d: /^[0-9MLHVCSQTAZmlhvcsqtaz.,\se-]+$/, fill: /^(#[0-9a-fA-F]{3,8}|black|white)$/, 'fill-rule': /^(evenodd|nonzero)$/, 'clip-rule': /^(evenodd|nonzero)$/ };
+const SVG_ROOT_ATTRS = new Set(['width', 'height', 'viewBox', 'fill', 'xmlns', 'version', 'xml:space', 'role']);
+const PATH_ATTRS = new Set(['d', 'fill', 'style', 'fill-rule', 'clip-rule']);
+const PATH_D = /^[0-9MLHVCSQTAZmlhvcsqtaz.,\se+-]+$/;
+const PLAIN_VALUE = /^[#0-9A-Za-z.\s-]*$/; // no "(", ":", quotes or "&": nothing that can point elsewhere
+const COLOUR = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|black|white)$/i;
+const BLACK = new Set(['#000', '#000000', 'black']);
+const WHITE = new Set(['#fff', '#ffffff', 'white']);
 
 function attrs(text) {
-  const out = [];
-  const rest = text.replace(/\s*([A-Za-z:-]+)="([^"]*)"/g, (_, k, v) => { out.push([k, v]); return ''; });
+  const out = new Map();
+  const rest = text.replace(/\s*([A-Za-z:-]+)="([^"]*)"/g, (_, k, v) => { out.set(k, v); return ''; });
   return rest.trim() ? null : out;
 }
 
-/** The <path/> elements of a plain SVG, rebuilt from allowed attributes only; null when the file holds anything else. */
+/**
+ * The paths of a plain SVG, with the colour a browser would draw each in (path style, then a valid path fill, then the
+ * root fill, then black; an invalid fill is ignored, as a browser ignores it). Null when the file holds anything but
+ * <svg>, one optional text-only <title> and <path> elements with plain attributes.
+ * @returns {{ d: string, colour: string, rules: string }[] | null}
+ */
 function plainPaths(text) {
   const body = text.replace(/^\uFEFF?\s*(<\?xml[^?]*\?>\s*)?/, '').trim();
   const root = body.match(/^<svg((?:\s+[A-Za-z:-]+="[^"]*")*)\s*>([\s\S]*)<\/svg>$/);
   if (!root) return null;
   const rootAttrs = attrs(root[1]);
-  if (!rootAttrs || rootAttrs.some(([k]) => !SVG_ROOT_ATTRS.has(k))) return null;
+  if (!rootAttrs || [...rootAttrs].some(([k, v]) => !SVG_ROOT_ATTRS.has(k) || (k !== 'xmlns' && !PLAIN_VALUE.test(v)))) return null;
+  const rootFill = COLOUR.test(rootAttrs.get('fill') ?? '') ? rootAttrs.get('fill') : '#000';
   const paths = [];
-  const rest = root[2].replace(/<path((?:\s+[A-Za-z:-]+="[^"]*")*)\s*\/>/g, (_, a) => {
+  const rest = root[2].replace(/<title>[^<&]*<\/title>/, '').replace(/<path((?:\s+[A-Za-z:-]+="[^"]*")*)\s*\/>/g, (_, a) => {
     const list = attrs(a);
-    if (!list || list.some(([k, v]) => !PATH_ATTRS[k] || !PATH_ATTRS[k].test(v)) || !list.some(([k]) => k === 'fill')) paths.push(null);
-    else paths.push(`<path ${list.map(([k, v]) => `${k}="${v}"`).join(' ')}/>`);
+    const style = list?.get('style');
+    const styleFill = style === undefined ? null : style.match(/^\s*fill\s*:\s*([#0-9A-Za-z]+)\s*;?\s*$/)?.[1];
+    if (!list || !PATH_D.test(list.get('d') ?? '') || [...list].some(([k, v]) => !PATH_ATTRS.has(k) || (k !== 'd' && k !== 'style' && !PLAIN_VALUE.test(v)))
+      || (style !== undefined && !COLOUR.test(styleFill ?? ''))) {
+      paths.push(null);
+    } else {
+      const fill = list.get('fill');
+      const colour = styleFill ?? (COLOUR.test(fill ?? '') ? fill : rootFill);
+      const rules = ['fill-rule', 'clip-rule'].filter((k) => list.has(k)).map((k) => ` ${k}="${list.get(k)}"`).join('');
+      paths.push({ d: list.get('d'), colour, rules });
+    }
     return '';
   });
   if (rest.trim() || !paths.length || paths.includes(null)) return null;
-  return paths.join('');
+  return paths;
 }
 
 // ------------------------------------------------------------------ the makers folder
 
-const THEME_CLASS = { light: 'maker maker-light', dark: 'maker maker-dark', both: 'maker' };
-const MIN_PNG_MARK = 64; // px: 16 px × 200 % zoom × 2× screens (components.md "Logos")
+const THEMES = { light: { cls: 'maker maker-light', colours: BLACK, word: 'black', out: '#000' }, dark: { cls: 'maker maker-dark', colours: WHITE, word: 'white', out: '#fff' } };
 
 /**
- * Reads every mark listed in makersDir/makers.json. Stops on a missing file, a missing fetch date, a file that is not
- * the one noted (sha256), an SVG that is not plain path markup, or a PNG whose mark is under 64 px tall.
- * @returns {Map<string, { cls: string, viewBox: string, svg?: string, png?: { file: string, width: number, height: number } }[]>}
+ * Reads every mark listed in makersDir/makers.json: a black file for the light theme and a white one for the dark.
+ * Stops on a missing file, a missing date, a file that is not the one noted (sha256), an SVG that is not plain path
+ * markup, or a mark that is not pure black (light) / pure white (dark).
+ * @returns {Map<string, { cls: string, viewBox: string, svg: string }[]>}
  */
 export function loadMakers(makersDir) {
   const notes = JSON.parse(readFileSync(join(makersDir, 'makers.json'), 'utf8'));
@@ -155,49 +107,31 @@ export function loadMakers(makersDir) {
     if (maker === 'about') continue;
     const marks = [];
     for (const [theme, note] of Object.entries(files)) {
-      if (!THEME_CLASS[theme]) throw stop(`Juror logo note for ${maker} has an unknown theme "${theme}"`);
+      const t = THEMES[theme];
+      if (!t) throw stop(`Juror logo note for ${maker} has an unknown theme "${theme}"`);
       const path = join(makersDir, note.file);
       if (!existsSync(path)) throw stop(`Juror logo missing: ${path} (${maker}, ${theme})`);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(note.fetched ?? '')) throw stop(`Juror logo ${note.file} has no fetch date in makers.json`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(note.date ?? '')) throw stop(`Juror logo ${note.file} has no date in makers.json`);
       const bytes = readFileSync(path);
       if (createHash('sha256').update(bytes).digest('hex') !== note.sha256) throw stop(`Juror logo ${note.file} does not match its sha256 in makers.json`);
-      if (note.file.endsWith('.svg')) {
-        const svg = plainPaths(bytes.toString('utf8'));
-        if (!svg) throw stop(`Juror logo ${note.file} is not plain path markup (only <svg> with <path d fill> is inlined)`);
-        if (!Array.isArray(note.bounds) || note.bounds.length !== 4) throw stop(`Juror logo ${note.file} has no measured bounds in makers.json`);
-        marks.push({ cls: THEME_CLASS[theme], viewBox: note.bounds.join(' '), svg });
-      } else if (note.file.endsWith('.png')) {
-        let png;
-        try {
-          png = pngBounds(bytes);
-        } catch (error) {
-          throw stop(`Juror logo ${note.file}: ${error.message}`);
-        }
-        if (png.bounds[3] < MIN_PNG_MARK) throw stop(`Juror logo ${note.file}: the drawn mark is ${png.bounds[3]} px tall, under ${MIN_PNG_MARK} px; it would blur at 200 % zoom`);
-        marks.push({ cls: THEME_CLASS[theme], viewBox: png.bounds.join(' '), png: { file: note.file, width: png.width, height: png.height } });
-      } else {
-        throw stop(`Juror logo ${note.file} is neither SVG nor PNG`);
-      }
+      const paths = note.file.endsWith('.svg') ? plainPaths(bytes.toString('utf8')) : null;
+      if (!paths) throw stop(`Juror logo ${note.file} is not plain path markup (only <svg>, <title> and <path d fill> are inlined)`);
+      const wrong = paths.find((p) => !t.colours.has(p.colour.toLowerCase()));
+      if (wrong) throw stop(`Juror logo ${note.file} draws in ${wrong.colour}, not ${t.word} (the ${theme} theme's mark is pure ${t.word})`);
+      if (!Array.isArray(note.bounds) || note.bounds.length !== 4) throw stop(`Juror logo ${note.file} has no measured bounds in makers.json`);
+      marks.push({ cls: t.cls, viewBox: note.bounds.join(' '), svg: paths.map((p) => `<path d="${p.d}" fill="${t.out}"${p.rules}/>`).join('') });
     }
     makers.set(maker, marks);
   }
   return makers;
 }
 
-/** The PNG files the site must carry in assets/makers/. */
-export function makerAssets(makers) {
-  return [...makers.values()].flat().filter((x) => x.png).map((x) => x.png.file);
-}
-
 /**
- * The maker's mark(s), 16 px, cropped to the drawn mark by the viewBox only; the maker is the accessible name and the
- * tooltip. Returns null when the maker has no mark (Google, for now).
+ * The maker's two marks (one shown per theme), 16 px, cropped to the drawn mark by the viewBox only; the maker is the
+ * accessible name and the tooltip. Null when the maker has no mark.
  */
-export function makerMark(makers, maker, up) {
+export function makerMark(makers, maker) {
   const marks = makers.get(maker);
   if (!marks) return null;
-  return marks.map((x) => {
-    const body = x.svg ?? `<image href="${up}assets/makers/${encodeURI(x.png.file)}" width="${x.png.width}" height="${x.png.height}"/>`;
-    return `<svg class="${x.cls}" width="16" height="16" viewBox="${x.viewBox}" role="img" aria-label="${maker}"><title>${maker}</title>${body}</svg>`;
-  }).join('');
+  return marks.map((x) => `<svg class="${x.cls}" width="16" height="16" viewBox="${x.viewBox}" role="img" aria-label="${maker}"><title>${maker}</title>${x.svg}</svg>`).join('');
 }

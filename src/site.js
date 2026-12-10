@@ -22,7 +22,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from './db.js';
 import { loadStandard } from './standard.js';
-import { jurorLabel, loadMakers, makerAssets, makerMark } from './site-makers.js';
+import { jurorLabel, loadMakers, makerMark } from './site-makers.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MOCKUPS = resolve(here, '../design/mockups');
@@ -1152,7 +1152,7 @@ function claimPage(lang, m, claim) {
   // Earlier rounds stay in the snapshot but are not shown or counted as this verdict's jury; a
   // verdict that rests on no round (written from the wording alone) shows no jury.
   const jury = (s.jury || []).filter((j) => Number.isInteger(v.based_on_round) && j.round === v.based_on_round);
-  const jurors = jurorsOf(m, cur, jury, up);
+  const jurors = jurorsOf(m, cur, jury);
   const juryBlock = juryLineHtml(lang, cur, v, jurors);
 
   // I4: the date after the chip, by verdict. An outcome confirmed on or before the deadline (EA-1, RN-1, SK-1)
@@ -1309,7 +1309,7 @@ function claimPage(lang, m, claim) {
  * provider or a maker without a mark stops the build (every juror shows a logo, or none does). A known maker whose id
  * matches no family is shown by the maker's name, with one warning per build.
  */
-function jurorsOf(m, cur, jury, up) {
+function jurorsOf(m, cur, jury) {
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const list = jury.map((j) => {
     let label;
@@ -1323,7 +1323,7 @@ function jurorsOf(m, cur, jury, up) {
       m.warned.add(`${j.provider} ${model}`);
       console.warn(`Warning: jury provider "${j.provider}" model "${model}" matches no line of the juror name table (src/site-makers.js); shown as "${label.maker}".`);
     }
-    const mark = makerMark(m.makers, label.maker, up);
+    const mark = makerMark(m.makers, label.maker);
     if (!mark) {
       throw new Error(`Ledger entry ${cur.id}: no logo for ${label.maker} (${j.provider} ${model}). Every juror shows a logo, or none does (design/components.md "Juror names and logos"). Nothing was written.`);
     }
@@ -1586,7 +1586,6 @@ export function buildSite(db, outDir, { today = localToday(), rename = renameSyn
     write(MARKER, 'Built by src/site.js. This folder is replaced on every build.' + String.fromCharCode(10));
     write('assets/kanverify.css', readFileSync(join(ASSETS, 'site.css')));
     write('assets/site.js', readFileSync(join(MOCKUPS, 'theme.js'), 'utf8') + String.fromCharCode(10) + readFileSync(join(ASSETS, 'views.js'), 'utf8'));
-    for (const f of makerAssets(m.makers)) write(`assets/makers/${f}`, readFileSync(join(makersDir, f)));
     write('index.html', rootPage());
       for (const lang of LANGS) {
       write(`${lang}/index.json`, indexJson(m, lang));

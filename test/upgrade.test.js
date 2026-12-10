@@ -19,7 +19,6 @@ import { SCHEMA_VERSION, ledgerState, openDatabase, upgradeDatabase } from '../s
 import { confirm, hasUnconfirmedChanges, withdraw } from '../src/ledger.js';
 import { publisherKey } from '../src/rules.js';
 import { buildSite } from '../src/site.js';
-import { MAKERS } from './makers-fixture.js';
 import { normalize, splitStatements, tokenize } from '../src/sql-statements.js';
 import { freshDb, readyClaim } from './helpers.js';
 
@@ -142,7 +141,7 @@ test('an upgrade with a non-empty ledger leaves every ledger row as it was and t
     assert.equal(id, rowsBefore.length + 2);
     assert.deepEqual(ledgerRows(db).slice(0, rowsBefore.length), rowsBefore);
     const out = join(dir, 'site');
-    buildSite(db, out, { makersDir: MAKERS });
+    buildSite(db, out);
     assert.ok(existsSync(join(out, 'en', 'claim', String(claims.c), 'index.html')));
   } finally {
     db.close();

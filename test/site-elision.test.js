@@ -6,7 +6,6 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSite, SITE_LABELS } from '../src/site.js';
-import { MAKERS } from './makers-fixture.js';
 import { confirm } from '../src/ledger.js';
 import { freshDb, readyClaim } from './helpers.js';
 
@@ -29,7 +28,7 @@ function siteTitlesFor(name) {
   confirm(db, claim, 'reviewer', { today: '2027-06-01' });
   const out = join(mkdtempSync(join(tmpdir(), 'kv-elision-')), 'site');
   try {
-    buildSite(db, out, { today: TODAY, makersDir: MAKERS });
+    buildSite(db, out, { today: TODAY });
     return titles(out);
   } finally {
     rmSync(join(out, '..'), { recursive: true, force: true });

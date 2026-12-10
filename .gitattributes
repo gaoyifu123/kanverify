@@ -5,4 +5,3 @@ db/**/*.sql text eol=lf
 # The jurors' maker marks are the makers' official files, byte for byte (makers.json holds their sha256):
 # never convert line ends (decision 0031).
 src/site-assets/makers/*.svg -text
-src/site-assets/makers/*.png binary

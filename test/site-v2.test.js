@@ -7,7 +7,6 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { buildSite, forTests, SITE_LABELS } from '../src/site.js';
-import { MAKERS } from './makers-fixture.js';
 import { siteV2Fixture } from './site-fixture.js';
 
 const VERDICTS = ['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true'];
@@ -37,7 +36,7 @@ before(() => {
   ({ db, ids } = siteV2Fixture());
   out = mkdtempSync(join(tmpdir(), 'kv-site-v2-'));
   rmSync(out, { recursive: true });
-  buildSite(db, out, { today: '2026-12-08', makersDir: MAKERS });
+  buildSite(db, out, { today: '2026-12-08' });
   walk(out);
 });
 
@@ -106,7 +105,7 @@ test('check 3 (site-v3 H3, founder Q1): three counters, Logged = Verified + To b
   assert.match(page('fr/index.html'), /<span>Enregistrées<\/span>[\s\S]*?<span>Vérifiées<\/span>[\s\S]*?<span>À vérifier<\/span>/);
   // Unverifiable counts as verified: the fixture has none, so one item is changed in memory.
   const { model, homePage } = forTests;
-  const m = model(db, MAKERS);
+  const m = model(db);
   m.items.find((x) => x.id === ids.pending).verdict = 'unverifiable';
   assert.deepEqual(three(homePage('en', m)), [7, 6, 1]);
   // Person filter buttons: six, fixed order, a zero is disabled.
@@ -154,7 +153,7 @@ test('check 7: what switches when an entry is not reviewed (before B1, only in a
     for (const [p, h] of html()) assert.ok(!h.includes('class="review"') && !h.includes(L.notReviewed), p);
     assert.ok(page(`${lang}/claim/${ids.came2}/index.html`).includes(`<p class="jury-line">${lang === 'en' ? 'Confirmed by a person on ' : 'Confirmé par une personne le '}`));
     // One entry set to not reviewed: the card's type line, the row's bottom line, the item's person line and chain say so (v3 risk 6).
-    const m = model(db, MAKERS);
+    const m = model(db);
     const claim = m.claims.get(ids.partly3);
     claim.current.reviewed = false;
     const it = m.items.find((x) => x.id === ids.partly3);
@@ -373,7 +372,7 @@ test('home: recent order, balance rows by topic and by country on one scale each
   // Segments sit in fixed halves (H22, founder 2026-12-08): left Pending, To be assessed; right Came true, Partly,
   // Did not, Unverifiable. One item set to Unverifiable in memory shows on the right.
   const { model, homePage } = forTests;
-  const m = model(db, MAKERS);
+  const m = model(db);
   m.items.find((x) => x.id === ids.pending).verdict = 'unverifiable';
   const h2 = homePage('en', m);
   assert.ok(h2.includes('pat-unverifiable'));
@@ -425,8 +424,8 @@ test('review F3: the jury table names each juror by maker mark and model name, n
     const h = page(`${lang}/claim/${ids.came4}/index.html`);
     const table = h.match(/<table>[\s\S]*?<\/table>/)[0];
     const jurors = [...table.matchAll(/<tr><td><span class="juror"><svg class="maker[^"]*"[^>]*aria-label="([^"]+)">[\s\S]*?<\/svg><span>([^<]+)<\/span><\/span><\/td>/g)].map((m) => `${m[1]} · ${m[2]}`);
-    // The fixture's ids are made up ("anthropic-model"), so all but one fall back to the maker's name.
-    assert.deepEqual(jurors, ['Anthropic · Anthropic', 'Mistral AI · Mistral AI', 'OpenAI · OpenAI', 'Anthropic · Sonnet 5']);
+    // The fixture's ids are made up ("anthropic-model"), so each falls back to the maker's name.
+    assert.deepEqual(jurors, ['Anthropic · Anthropic', 'Google · Google', 'Mistral AI · Mistral AI', 'OpenAI · OpenAI']);
     const rows = [...table.matchAll(/<tr><td>(.*?)<\/td>/g)];
     assert.equal(rows.at(-1)[1], SITE_LABELS[lang].humanEditor);
     assert.doesNotMatch(table, /<td>(mistral|anthropic|openai|gemini|claude|codex)<\/td>/);
@@ -438,7 +437,7 @@ test('review F4: a Pending card with no deadline and no summary still has a reas
   // "unverifiable"), so the fixture's model is changed in memory.
   const { model, homePage } = forTests;
   for (const lang of ['en', 'fr']) {
-    const m = model(db, MAKERS);
+    const m = model(db);
     const it = m.items.find((x) => x.id === ids.pending);
     it.deadline = null;
     it.basis = null;
