@@ -12,7 +12,7 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-10 13:15:17",
+    "updated": "2026-12-10 14:56:01",
     "launch": "about Dec 23 (checkpoint Dec 15)",
     "headline": "Board back after two weeks. 79 evidence packs wait for you at the desk (33 new from batch 4 + 46 re-voted under rules 0.9). First local site build: 48 confirmed items, FR + EN, not deployed. New this week: Admin page in the desk (correct / withdraw). Checkpoint 15 Dec: count ready items; launch about 23 Dec. Nothing is published."
   },
@@ -96,10 +96,12 @@
     "Rules 0.9: a measure in force counts as kept (0028); 46 packs re-voted",
     "Batch 4: 33 new packs fetched, cut, voted by 3 judges and translated (7 claims have no official source: no pack)",
     "First real site build, local only: 157 files, 48 items, FR + EN, checked at phone width",
-    "Admin page in the desk: correct, withdraw an item, withdraw a person (0029), reviewed, merged to main"
+    "Admin page in the desk: correct, withdraw an item, withdraw a person (0029), reviewed, merged to main",
+    "Rules 0.10 (SK-1, decision 0030) built and passed Fable review and re-check; 578 tests; waits for merge after the desk"
   ],
   "next": [
     "You: desk review of the 79 packs (start with: node src/desk.js)",
+    "After your desk session: merge rules 0.10, rewrite criteria of 169 and 170 (state to keep), re-vote them (Mistral by hand, 2 packs)",
     "Then: rebuild the site and fix the French title elision (\"d'Emmanuel\")",
     "15 Dec checkpoint: count ready items; cut scope if under about 50",
     "Phase 2: c24 (PDF page count) and c168 (IMF JSON source), both your call",
@@ -916,6 +918,12 @@
       "t": "No JSON reader for now: claim 168 (IMF COFER data) waits for phase 2",
       "by": "You decided in chat (10 Dec)",
       "s": "done"
+    },
+    {
+      "id": "0030",
+      "t": "A promise to keep a state must hold every day of the period: one change in force that cuts or worsens it = did not come true, final, even if undone (rules 0.10, SK-1; promises only). Fable reviewed, all findings closed. Merged after the desk finishes under 0.9",
+      "by": "You decided in chat (10 Dec)",
+      "s": "in_progress"
     }
   ],
   "open": [
