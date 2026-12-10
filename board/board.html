@@ -11,9 +11,9 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-10 21:56:34",
+    "updated": "2026-12-10 22:23:42",
     "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "Desk done for 156, 169, 170 (rules 0.10). French elision fixed; site rebuilt locally: 87 published items, not deployed. Checkpoint 15 Dec; launch about 23 Dec. Nothing is published."
+    "headline": "Next batch: predictions. Proposal for how we pick people and topics (serious + newsworthy, clear triggers) waits for you. Site: jurors shown as logo + model name, in progress. Nothing is published."
   },
   "counts": [
     {
@@ -110,6 +110,37 @@
     "Deploy only on your word"
   ],
   "needs": [
+    {
+      "id": "selection-rule",
+      "t": "Approve the rule for picking people and topics",
+      "d": "A run starts only on a dated event (budget bill, central-bank or watchdog forecast, official programme, debate) or when a numbered statement is covered by 7+ of 12 fixed national outlets in 14 days. Gates first (own words, primary source, own time range, official data to settle it), then a score: seriousness 15 pts, news value 9 pts, pass mark 16/24. Side-blind; a mirror search on every main contender. Weekly scan on Mondays; you only get an optional Hold button. Open points: (1) business leaders allowed? (2) AI-lab claims excluded? (3) skip forecasts made under 6 months before their range ends?",
+      "options": [
+        "Approve as proposed",
+        "Approve, business leaders allowed",
+        "Change something"
+      ],
+      "placeholder": "Your changes, or answers to the 3 open points"
+    },
+    {
+      "id": "batch-dir",
+      "t": "First prediction batch",
+      "d": "Hot individuals rarely make checkable predictions; institutions do. Top 4: French government PLF 2027, US OMB/Bessent, UK OBR vs Bank of England, Banque de France (~21 claims, half due by end Jan 2027). My recommendation: institutions, plus a few hot figures recorded as 'unverifiable' with what is missing.",
+      "options": [
+        "Institutions + hot figures",
+        "Institutions only"
+      ],
+      "placeholder": "Anything to add"
+    },
+    {
+      "id": "mistral-logo",
+      "t": "Mistral logo: may I download it?",
+      "d": "mistral.ai blocks scripted downloads. I can fetch the two official PNGs (Icon-Mistral-Black.png, Icon-Mistral-White.png) with the built-in browser; if a bot check appears I stop. Otherwise no logos for any juror, names only.",
+      "options": [
+        "Yes, download",
+        "No logos"
+      ],
+      "placeholder": ""
+    },
     {
       "id": "note",
       "t": "Anything else to tell me",
