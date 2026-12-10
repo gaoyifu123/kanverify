@@ -1,0 +1,52 @@
+{
+  "about": "Source notes for the jurors' maker marks (design/components.md 'Juror names and logos', decision 0031). One entry per maker, one note per file. The files are the makers' official files, byte for byte, never edited. 'bounds' is the drawn mark inside the file's canvas (x, y, width, height), measured once and used only as the viewBox on the page; a PNG's bounds are measured by the build from its pixels. The build stops if a file is missing, has no fetch date, does not match its sha256, or is not plain path markup.",
+  "OpenAI": {
+    "light": {
+      "file": "OAI_OpenAI-Blossom_Black.svg",
+      "source": "https://openai.com/brand/",
+      "download": "https://cdn.openai.com/brand/openai-logos.zip",
+      "kitFile": "OpenAI-logos/SVGs/OAI_OpenAI-Blossom_Black.svg",
+      "fetched": "2026-12-10",
+      "sha256": "75c1e9fffa5e8c437bec1d67197a73992bca45d166c6ff23215185dea8fae92a",
+      "bounds": [180, 180, 356, 356]
+    },
+    "dark": {
+      "file": "OAI_OpenAI-Blossom_White.svg",
+      "source": "https://openai.com/brand/",
+      "download": "https://cdn.openai.com/brand/openai-logos.zip",
+      "kitFile": "OpenAI-logos/SVGs/OAI_OpenAI-Blossom_White.svg",
+      "fetched": "2026-12-10",
+      "sha256": "01d158767c4eec0e47bd617e67759c33da0accd1438be1a8d29dfdb99ce87285",
+      "bounds": [180, 180, 356, 356]
+    }
+  },
+  "Anthropic": {
+    "both": {
+      "file": "Claude Spark - Clay.svg",
+      "source": "https://www.anthropic.com/press-kit",
+      "download": "https://assets.claude.com/ae59ca4ca194dac9c9dc3bc78c5829468cb0e8af.zip",
+      "kitFile": "Anthropic media resources/Anthropic logos/Claude logos/3 Claude Spark/SVG/Claude Spark - Clay.svg",
+      "fetched": "2026-12-10",
+      "sha256": "6d53db4be375e899c937c26cf16684a80d6e869b1928d72b37748bef2560e219",
+      "bounds": [0.4, 0.2, 93.6, 93.6]
+    }
+  },
+  "Mistral AI": {
+    "light": {
+      "file": "Icon-Mistral-Black.png",
+      "source": "https://mistral.ai/brand",
+      "download": "https://cms.mistral.ai/api/documents/file/Icon-Mistral-Black.png",
+      "kitFile": "Icon, Black",
+      "fetched": null,
+      "sha256": null
+    },
+    "dark": {
+      "file": "Icon-Mistral-White.png",
+      "source": "https://mistral.ai/brand",
+      "download": "https://cms.mistral.ai/api/documents/file/Icon-Mistral-White.png",
+      "kitFile": "Icon, White",
+      "fetched": null,
+      "sha256": null
+    }
+  }
+}

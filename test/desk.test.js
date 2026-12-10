@@ -15,6 +15,7 @@ import { autoImport, candidateKey, claimQuoteSha, createDesk, evidenceOfVote, ha
 const lastPublicationId = (s) => s.db.prepare('SELECT max(id) AS id FROM publications').get().id;
 import { blockerText, renderCandidatePage } from '../src/desk-view.js';
 import { buildSite } from '../src/site.js';
+import { MAKERS } from './makers-fixture.js';
 import { closeRound as closeRoundWith, judgeInputText, readRounds, roundsFileName, takeManualVote, voteContext } from '../src/jury.js';
 import { publicationBlockers, withdraw } from '../src/ledger.js';
 import { packPromptVersion, sha256Of } from '../src/pack.js';
@@ -2419,7 +2420,7 @@ test('admin §7, Option B: after a subject withdrawal the site drops the person 
   const list = JSON.parse(/data-list="([^"]+)"/.exec(html)[1].replace(/&quot;/g, '"'));
   s.desk.adminAction({ action: 'withdraw_subject', subject: 1, list, count: 2, preset: 1, note_fr: 'Hors du champ de notre méthode.', note_en: 'Outside the scope of our method.' });
   const out = join(s.dir, 'site');
-  buildSite(s.db, out, { today: '2026-11-22' });
+  buildSite(s.db, out, { today: '2026-11-22', makersDir: MAKERS });
   const read = (rel) => readFileSync(join(out, ...rel.split('/')), 'utf8');
   for (const lang of ['fr', 'en']) {
     assert.ok(!existsSync(join(out, lang, 'subject', '1-test-subject')), 'no person page');
@@ -2439,7 +2440,7 @@ test('admin §7, Option B: after a subject withdrawal the site drops the person 
   assert.throws(() => s.desk.verdictAction({ item: `c${a}`, action: 'reject_claim', reason: 1 }), /withdraw it in Admin/, 'X stays impossible for anything ever published');
   s.desk.verdictAction({ item: `c${a}`, action: 'confirm', shown: shownOf(s, `c${a}`), seconds: 2 });
   assert.deepEqual(pubRows(s).filter((r) => r.claim_id === a).map((r) => r.status), ['published', 'withdrawn', 'published']);
-  buildSite(s.db, out, { today: '2026-11-22' });
+  buildSite(s.db, out, { today: '2026-11-22', makersDir: MAKERS });
   const again = read('en/corrections/index.html');
   assert.match(again, /Published again\./);
   assert.match(again, /Outside the scope of our method\./, 'the withdrawal line stays');

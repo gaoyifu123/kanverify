@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from 'node:os';
 import { join, posix, relative, sep } from 'node:path';
 import { buildSite } from '../src/site.js';
+import { MAKERS } from './makers-fixture.js';
 import { confirm, withdraw } from '../src/ledger.js';
 import { addClaim, addEvidence, addSource, addVerdict, addVote, freshDb, readyClaim } from './helpers.js';
 
@@ -191,7 +192,7 @@ before(() => {
   ({ d: db, c: ids } = fixture());
   out = mkdtempSync(join(tmpdir(), 'kv-site-'));
   rmSync(out, { recursive: true });
-  buildSite(db, out, { today: TODAY });
+  buildSite(db, out, { today: TODAY, makersDir: MAKERS });
   walk(out);
 });
 
@@ -206,7 +207,9 @@ test('the fixture really holds the withdrawn content in the ledger', () => {
 });
 
 test('writes exactly the files listed in ia.md, for both languages', () => {
-  const expected = new Set(['.kanverify-site', 'index.html', 'assets/kanverify.css', 'assets/site.js']);
+  // components.md "Juror names and logos": the Mistral PNG marks are copied into the site's assets (SVG marks are inlined).
+  const expected = new Set(['.kanverify-site', 'index.html', 'assets/kanverify.css', 'assets/site.js',
+    'assets/makers/Icon-Mistral-Black.png', 'assets/makers/Icon-Mistral-White.png']);
   const domains = ['economy', 'tax', 'employment', 'health', 'education', 'environment', 'energy', 'security', 'defence',
     'justice', 'immigration', 'foreign_affairs', 'institutions', 'social', 'housing', 'transport', 'agriculture',
     'digital', 'culture', 'other'];
@@ -389,17 +392,17 @@ test('refuses to clear a folder it did not make, and clears its own previous bui
   const foreign = mkdtempSync(join(tmpdir(), 'kv-foreign-'));
   try {
     writeFileSync(join(foreign, 'keep.txt'), 'mine');
-    assert.throws(() => buildSite(db, foreign, { today: TODAY }), /not empty/);
+    assert.throws(() => buildSite(db, foreign, { today: TODAY, makersDir: MAKERS }), /not empty/);
     assert.ok(existsSync(join(foreign, 'keep.txt')));
   } finally {
     rmSync(foreign, { recursive: true, force: true });
   }
   const own = mkdtempSync(join(tmpdir(), 'kv-own-'));
   try {
-    buildSite(db, own, { today: TODAY });
+    buildSite(db, own, { today: TODAY, makersDir: MAKERS });
     mkdirSync(join(own, 'en', 'subject', '9-stale'), { recursive: true });
     writeFileSync(join(own, 'en', 'subject', '9-stale', 'index.html'), 'stale');
-    buildSite(db, own, { today: TODAY });
+    buildSite(db, own, { today: TODAY, makersDir: MAKERS });
     assert.ok(!existsSync(join(own, 'en', 'subject', '9-stale')));
   } finally {
     rmSync(own, { recursive: true, force: true });
@@ -461,7 +464,7 @@ test('"partly came true" is labelled in both languages and has its own chart pat
   const dir = mkdtempSync(join(tmpdir(), 'kv-partly-'));
   try {
     const site = join(dir, 'site');
-    buildSite(fakeLedger(snap), site, { today: TODAY });
+    buildSite(fakeLedger(snap), site, { today: TODAY, makersDir: MAKERS });
     const read = (p) => readFileSync(join(site, ...p.split('/')), 'utf8');
     assert.match(read(`en/claim/${snap.claim.id}/index.html`), /<span class="verdict" data-v="partly_came_true"><svg[\s\S]*?<\/svg><span>Partly came true<\/span>/);
     assert.match(read(`fr/claim/${snap.claim.id}/index.html`), /<span class="verdict" data-v="partly_came_true"><svg[\s\S]*?<\/svg><span>Partiellement réalisée<\/span>/);
@@ -490,7 +493,7 @@ test('format 11: the jury shown is the round the verdict rests on, not every rou
     const build = (based_on_round) => {
       snap.verdict.based_on_round = based_on_round;
       const site = join(dir, `site-${based_on_round}`);
-      buildSite(fakeLedger(snap), site, { today: TODAY });
+      buildSite(fakeLedger(snap), site, { today: TODAY, makersDir: MAKERS });
       return readFileSync(join(site, 'en', 'claim', String(snap.claim.id), 'index.html'), 'utf8');
     };
     // site-v3 I5: a jury that voted as one shows "k / n {verdict}" after its members.
@@ -515,14 +518,15 @@ test('format 11: the jury shown is the round the verdict rests on, not every rou
 function juryLines(snap) {
   const dir = mkdtempSync(join(tmpdir(), 'kv-juryline-'));
   try {
-    buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
+    buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY, makersDir: MAKERS });
     const read = (lang) => readFileSync(join(dir, 'site', lang, 'claim', String(snap.claim.id), 'index.html'), 'utf8');
     const parts = (html) => {
       const m = html.match(/<div class="jury">([\s\S]*?<p class="jury-line">[^<]*<\/p>)/);
       assert.ok(m, 'the item page has a jury block');
       const b = m[1];
       const one = (re) => (b.match(re) || [])[1] ?? null;
-      const members = [...b.matchAll(/<li data-v="([a-z_]+)"[^>]*><svg[\s\S]*?<\/svg><span>(.*?)<\/span><span class="visually-hidden">(.*?)<\/span><\/li>/g)];
+      // components.md "Juror names and logos": maker mark(s) · name · vote pattern · the vote as hidden text.
+      const members = [...b.matchAll(/<li data-v="([a-z_]+)"[^>]*>(?:<svg class="maker[^"]*"[\s\S]*?<\/svg>)+<span>(.*?)<\/span><svg class="swatch"[\s\S]*?<\/svg><span class="visually-hidden">(.*?)<\/span><\/li>/g)];
       return {
         tally: one(/<p class="jury-tally">([^<]*)<\/p>/),
         ratio: one(/<span class="jury-h">[^<]*<\/span><ul class="jury-members">[\s\S]*?<\/ul><span class="muted">([^<]*)<\/span>/),
@@ -580,12 +584,12 @@ test('jury block: some votes = the verdict → decided by a person, the jury div
 });
 
 test('jury block: no vote = the verdict → changed by a person, no tally (k = 0)', () => {
-  const { en, fr } = juryLines(jurySnap('came_true', [['mistral', 'pending'], ['gemini', 'to_evaluate']]));
+  const { en, fr } = juryLines(jurySnap('came_true', [['mistral', 'pending'], ['openai', 'to_evaluate']]));
   assert.equal(en.tally, 'AI jury'); // site-v3 I5: a divided jury with no vote for the verdict: the heading alone
-  assert.deepEqual(en.members, ['Google: To be assessed', 'Mistral AI: Pending']);
-  assert.deepEqual(en.swatches, ['to_evaluate', 'pending']);
+  assert.deepEqual(en.members, ['Mistral AI: Pending', 'OpenAI: To be assessed']);
+  assert.deepEqual(en.swatches, ['pending', 'to_evaluate']);
   assert.equal(en.person, `Changed by a person on ${JD.en}; the AI jury voted otherwise.`);
-  assert.deepEqual(fr.members, [`Google${NNB}: À évaluer`, `Mistral AI${NNB}: En attente`]);
+  assert.deepEqual(fr.members, [`Mistral AI${NNB}: En attente`, `OpenAI${NNB}: À évaluer`]);
   assert.equal(fr.person, `Modifié par une personne le ${JD.fr}${NNB}; le jury d’IA avait voté autrement.`);
 });
 
@@ -595,12 +599,12 @@ test('jury block: 2, 3 and 4 members render; the tally counts the votes for the 
   const three = juryLines(jurySnap('partly_came_true', [['anthropic', 'partly_came_true'], ['openai', 'partly_came_true'], ['mistral', 'not_came_true']])).en;
   assert.equal(three.tally, 'AI jury: 2 of 3 say Partly came true');
   assert.deepEqual(three.members, ['Anthropic: Partly came true', 'Mistral AI: Did not come true', 'OpenAI: Partly came true']);
-  const four = juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'came_true'], ['gemini', 'came_true'], ['mistral', 'pending']])).en;
+  const four = juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'came_true'], ['claude', 'came_true', 'claude-sonnet-5'], ['mistral', 'pending']])).en;
   assert.equal(four.tally, 'AI jury: 3 of 4 say Came true');
   assert.equal(four.members.length, 4);
   // site-v3 I6 (founder: follow Stitch): the member that voted otherwise is muted, by one class, the same for everyone.
   assert.deepEqual([...four.block.matchAll(/<li data-v="([a-z_]+)"( class="dissent")?>/g)].map((m) => [m[1], Boolean(m[2])]),
-    [['came_true', false], ['came_true', false], ['pending', true], ['came_true', false]]);
+    [['came_true', false], ['pending', true], ['came_true', false], ['came_true', false]]);
   assert.doesNotMatch(four.block, /opacity|style=/);
 });
 
@@ -628,10 +632,10 @@ test('jury block: no counted vote → written by a person, the person line only'
 
 test('jury block: companies A–Z whatever the input order or agreement; one company twice shows each model', () => {
   const { en } = juryLines(jurySnap('came_true', [
-    ['openai', 'came_true'], ['mistral', 'came_true'], ['claude', 'pending', 'claude-z'], ['gemini', 'came_true'], ['anthropic', 'came_true', 'claude-a'],
+    ['openai', 'came_true'], ['mistral', 'came_true'], ['claude', 'pending', 'claude-z'], ['anthropic', 'came_true', 'claude-a'],
   ]));
   assert.deepEqual(en.members, ['Anthropic (<span class="mono">claude-a</span>): Came true', 'Anthropic (<span class="mono">claude-z</span>): Pending',
-    'Google: Came true', 'Mistral AI: Came true', 'OpenAI: Came true']);
+    'Mistral AI: Came true', 'OpenAI: Came true']);
   const { en: en2 } = juryLines(jurySnap('came_true', [['openai', 'came_true', 'gpt-y'], ['codex', 'came_true', 'gpt-x']]));
   assert.deepEqual(en2.members, ['OpenAI (<span class="mono">gpt-x</span>): Came true', 'OpenAI (<span class="mono">gpt-y</span>): Came true']);
 });
@@ -645,11 +649,11 @@ test('jury block: nothing on rows, cards, other pages or index.json', () => {
 
 test('jury block: an unknown provider, or "decided by the jury" with no vote for the verdict, stops the build', () => {
   const unknown = jurySnap('came_true', [['anthropic', 'came_true'], ['fake', 'came_true']]);
-  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(unknown), site, { today: TODAY }), /unknown jury provider "fake"/);
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(unknown), site, { today: TODAY, makersDir: MAKERS }), /unknown jury provider "fake"/);
   const contradicts = jurySnap('came_true', [['anthropic', 'pending'], ['openai', 'pending']], { decidedBy: 'jury' });
-  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(contradicts), site, { today: TODAY }), /decided by the jury, but no counted vote/);
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(contradicts), site, { today: TODAY, makersDir: MAKERS }), /decided by the jury, but no counted vote/);
   const noVotes = jurySnap('came_true', [], { decidedBy: 'jury', round: null });
-  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(noVotes), site, { today: TODAY }), /decided by the jury, but no counted vote/);
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(noVotes), site, { today: TODAY, makersDir: MAKERS }), /decided by the jury, but no counted vote/);
   // decided_by = 'jury' with one matching vote builds.
   assert.ok(juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'pending']], { decidedBy: 'jury' })).en.person.startsWith('Decided by a person'));
 });
@@ -662,7 +666,7 @@ function assertPreviousSiteKept(breakIt, message) {
   const parent = mkdtempSync(join(tmpdir(), 'kv-swap-'));
   const site = join(parent, 'site');
   try {
-    buildSite(db, site, { today: TODAY });
+    buildSite(db, site, { today: TODAY, makersDir: MAKERS });
     const before = readFileSync(join(site, 'en', 'index.html'), 'utf8');
     assert.throws(breakIt(site), message);
     assert.equal(readFileSync(join(site, 'en', 'index.html'), 'utf8'), before);
@@ -676,25 +680,25 @@ function assertPreviousSiteKept(breakIt, message) {
 test('a code without a label stops the build before anything is replaced', () => {
   const snap = currentSnapshot(ids.cameTrue);
   snap.claim.domain = 'space';
-  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY }), /unknown domain "space"/);
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY, makersDir: MAKERS }), /unknown domain "space"/);
   const snap2 = currentSnapshot(ids.cameTrue);
   snap2.evidence[0].kind = 'rumour';
-  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap2), site, { today: TODAY }), /unknown source kind "rumour"/);
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap2), site, { today: TODAY, makersDir: MAKERS }), /unknown source kind "rumour"/);
 });
 
 test('a snapshot shape the code does not know stops the build (format 13: the snapshot says its shape)', () => {
   const snap = currentSnapshot(ids.cameTrue);
   assert.equal(snap.format, 1);
   snap.format = 2;
-  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY }), /snapshot shape 2 is not one this code can show/);
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY, makersDir: MAKERS }), /snapshot shape 2 is not one this code can show/);
   delete snap.format;
-  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY }), /snapshot shape null/);
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY, makersDir: MAKERS }), /snapshot shape null/);
 });
 
 test('a page that fails to render leaves the previous site in place', () => {
   const snap = currentSnapshot(ids.cameTrue);
   snap.claim.said_on = null; // passes the label check, breaks rendering
-  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY }), TypeError);
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY, makersDir: MAKERS }), TypeError);
 });
 
 test('a failed swap keeps the previous site and leaves no build folder behind', () => {
@@ -705,7 +709,7 @@ test('a failed swap keeps the previous site and leaves no build folder behind', 
       if (calls === failOn) throw Object.assign(new Error('simulated'), { code: 'EPERM' });
       renameSync(from, to);
     };
-    assertPreviousSiteKept((site) => () => buildSite(db, site, { today: TODAY, rename }),
+    assertPreviousSiteKept((site) => () => buildSite(db, site, { today: TODAY, rename, makersDir: MAKERS }),
       (error) => error.message.startsWith('Could not replace ') && error.message.endsWith('(EPERM). The previous site was kept.'));
   }
 });
@@ -807,7 +811,7 @@ test('summary lines and what is missing are shown on rows and cards, escaped', (
   snap.verdict.summary_en = 'Summary.';
   const dir = mkdtempSync(join(tmpdir(), 'kv-oq-'));
   try {
-    buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
+    buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY, makersDir: MAKERS });
     // fakeLedger writes ledger claim 1.
     assert.match(readFileSync(join(dir, 'site', 'en', 'claim', '1', 'index.html'), 'utf8'), /<h2>Open question<\/h2>\s*<p>Open question g1a\.<\/p>/);
   } finally {
@@ -887,7 +891,7 @@ function buildRenounced(verdict, fn) {
   const dir = mkdtempSync(join(tmpdir(), 'kv-ren-'));
   try {
     const site = join(dir, 'site');
-    buildSite(fakeLedger(snap), site, { today: TODAY });
+    buildSite(fakeLedger(snap), site, { today: TODAY, makersDir: MAKERS });
     fn((p) => readFileSync(join(site, ...p.split('/')), 'utf8'), snap.claim.id);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -941,7 +945,7 @@ test('each verdict shows the rules it was judged by after the chain, sentence th
   snap.verdict.rules_applied = ['OC-1', 'ST-3', 'EV-1', 'OC-1'];
   const dir = mkdtempSync(join(tmpdir(), 'kv-rules-order-'));
   try {
-    buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
+    buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY, makersDir: MAKERS });
     const html = readFileSync(join(dir, 'site', 'en', 'claim', String(snap.claim.id), 'index.html'), 'utf8');
     assert.deepEqual([...html.matchAll(/data-rule="([A-Z]{2}-\d+)">/g)].map((m) => m[1]), ['ST-3', 'EV-1', 'OC-1']);
   } finally {
@@ -965,7 +969,7 @@ test('a page of an older rules version says a newer one exists', () => {
   snap.verdict.rules_version = '0.9';
   const dir = mkdtempSync(join(tmpdir(), 'kv-rules-old-'));
   try {
-    buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
+    buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY, makersDir: MAKERS });
     const old = readFileSync(join(dir, 'site', 'en', 'method', 'rules-0.9', 'index.html'), 'utf8');
     assert.ok(old.includes('<p class="muted">A newer version exists: version 0.10. Each verdict keeps the version it was judged under.</p>'), 'no link: 0.10 has no page in this build');
     assert.ok(readFileSync(join(dir, 'site', 'en', 'claim', String(snap.claim.id), 'index.html'), 'utf8').includes('Rules applied, version 0.9'));
@@ -980,7 +984,7 @@ test('a verdict whose rules version or rule id is not kept stops the build befor
     snap.verdict[field] = value;
     const dir = mkdtempSync(join(tmpdir(), 'kv-rules-'));
     try {
-      assert.throws(() => buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY }), message, field);
+      assert.throws(() => buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY, makersDir: MAKERS }), message, field);
       assert.equal(existsSync(join(dir, 'site')), false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -1020,7 +1024,7 @@ test('a verdict confirmed before the deadline shows the date it was confirmed, n
     assert.ok(snap.claim.deadline > '2026-11-22', 'fakeLedger confirms on 2026-11-22, before the deadline');
     const dir = mkdtempSync(join(tmpdir(), 'kv-early-'));
     try {
-      buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
+      buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY, makersDir: MAKERS });
       for (const [lang, asOf] of [['en', 'as of'], ['fr', 'au']]) {
         const html = readFileSync(join(dir, 'site', lang, 'claim', String(snap.claim.id), 'index.html'), 'utf8');
         const line = between(html, '<p class="verdict-line">', '</p>');
