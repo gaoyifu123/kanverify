@@ -416,3 +416,22 @@ test('review 7 re-check: a vote citing a source of any kind dated after today is
   const media = [{ source_id: 2, excerpt: "La taxe d'habitation", locator: '§1' }, { source_id: 3, excerpt: "La taxe d'habitation", locator: '§1' }];
   assert.match(voteProblems(okVote({ evidence: media }), after, two, texts, '2026-11-22').join(), /the media document \(source 2\) is dated 2026-12-01/);
 });
+
+// ---- SK-1 (decision 0030): a promise to keep a state is broken by one lapse, before the deadline too ----
+test('SK-1: before the deadline, not_came_true on a promise to keep a state needs SK-1 and a cited official document', () => {
+  const docs = [doc(1, 'law'), doc(2, 'media', 'A'), doc(4, 'media', 'B')];
+  const texts = new Map([[1, UNITS], [2, UNITS], [4, UNITS]]);
+  const nct = (evidence, rules_applied) => okVote({ verdict: 'not_came_true', evidence, rules_applied });
+  // (a) SK-1 named, an enacted law cited: accepted before the deadline.
+  assert.deepEqual(voteProblems(nct([LAW_E], ['SK-1', 'EV-1']), RN_CLAIM, docs, texts, TODAY), []);
+  // (b) Without SK-1, DL-3 still refuses it.
+  assert.match(voteProblems(nct([LAW_E], ['EV-3', 'EV-1']), RN_CLAIM, docs, texts, TODAY).join(), /not over .*but verdict is not_came_true \(DL-3\)/);
+  // (c) SK-1 with no evidence, or with media only (no official document), is refused by DL-3.
+  assert.match(voteProblems(nct([], ['SK-1']), RN_CLAIM, docs, texts, TODAY).join(), /not over .*\(DL-3\)/);
+  const media = [2, 4].map((id) => ({ source_id: id, excerpt: 'Article 16', locator: '§1' }));
+  assert.match(voteProblems(nct(media, ['SK-1', 'EV-1']), RN_CLAIM, docs, texts, TODAY).join(), /not over .*\(DL-3\).*SK-1/);
+  // A promise to keep a state cannot come true before its deadline: the period is not over.
+  assert.match(voteProblems(okVote({ evidence: [LAW_E], rules_applied: ['SK-1', 'EV-1'] }), RN_CLAIM, docs, texts, TODAY).join(), /cannot come true before its deadline \(SK-1\)/);
+  // After the deadline SK-1 changes nothing in the deadline check.
+  assert.deepEqual(voteProblems(okVote({ evidence: [LAW_E], rules_applied: ['SK-1', 'OC-1', 'EV-1'] }), CLAIM, docs, texts, TODAY), []);
+});

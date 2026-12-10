@@ -146,6 +146,8 @@ export function futureEvidence(sources, today) {
   return late.map((s) => `${what(s)} (source ${s.id ?? s.source_id}) is dated ${s.published_on}, after ${today}; it cannot be cited before it is published`).join('; ');
 }
 
+// Same classes as publication_checks in db/schema.sql (src/pack.js re-exports them; a test keeps them equal to source_kinds).
+export const OFFICIAL_KINDS = Object.freeze(['law', 'gazette', 'statistic', 'budget', 'parliament', 'court', 'audit', 'official']);
 export const INDEPENDENT_KINDS = Object.freeze(['media', 'dataset_study']);
 
 /**
@@ -159,23 +161,33 @@ export function twoIndependent(sources) {
 }
 
 /**
- * The deadline rule (verdict-standard.md 0.7: DL-1, DL-3, DL-4, EA-1, RN-1 row 5). The deadline day itself
+ * The deadline rule (verdict-standard.md 0.10: DL-1, DL-3, DL-4, EA-1, RN-1 row 5, SK-1). The deadline day
  * is still inside the deadline (DL-1). On or before it: came_true (EA-1), pending, unverifiable on a vague
- * or hedged claim (VG-1), and not_came_true when a renunciation of row 5 is cited (RN-1); nothing else
- * (DL-3). After it: never pending (DL-4). Returns the problem, or null.
+ * or hedged claim (VG-1), not_came_true when a renunciation of row 5 is cited (RN-1), and not_came_true on
+ * a promise to keep a state when rules_applied names SK-1 and a cited source is an official document
+ * showing the lapse (SK-1); nothing else (DL-3). Under SK-1, came_true waits for the deadline: the period
+ * is not over. After it: never pending (DL-4). Whether the document really shows an enacted lapse is the
+ * judges' and the founder's call; the program checks only that one is cited. Returns the problem, or null.
  * @param {{deadline: string|null, verifiability: string, type?: string}} claim
  * @param {string} verdict
  * @param {string} today YYYY-MM-DD, local date
  * @param {boolean} renounced a cited renunciation is admitted (renunciationAdmitted) and dated on or before today
+ * @param {{rulesApplied?: string[]|null, cited?: {kind: string}[]}} [judged] the verdict's rules_applied and cited sources
  */
-export function deadlineProblem(claim, verdict, today, renounced) {
+export function deadlineProblem(claim, verdict, today, renounced, { rulesApplied = null, cited = [] } = {}) {
   if (!claim.deadline) return null;
   const before = today <= claim.deadline;
+  const keep = Array.isArray(rulesApplied) && rulesApplied.includes('SK-1');
+  if (before && keep && verdict === 'came_true') {
+    return `deadline ${claim.deadline} not over (not reached until the day after it): a promise to keep a state cannot come true before its deadline (SK-1)`;
+  }
+  const lapse = keep && verdict === 'not_came_true' && cited.some((s) => OFFICIAL_KINDS.includes(s?.kind));
   const waits = ['to_evaluate', 'partly_came_true', 'not_came_true'].includes(verdict)
     || (verdict === 'unverifiable' && claim.verifiability === 'measurable');
-  if (before && waits && !(verdict === 'not_came_true' && renounced)) {
-    const how = verdict === 'not_came_true' && REVERSAL_TYPES.includes(claim.type)
-      ? '; before the deadline, not_came_true needs a public reversal by the speaker, dated on or before today, cited among the evidence (RN-1 row 5)' : '';
+  if (before && waits && !(verdict === 'not_came_true' && (renounced || lapse))) {
+    const how = verdict !== 'not_came_true' ? ''
+      : keep ? '; under SK-1, not_came_true before the deadline needs an official document showing the lapse cited among the evidence'
+        : REVERSAL_TYPES.includes(claim.type) ? '; before the deadline, not_came_true needs a public reversal by the speaker, dated on or before today, cited among the evidence (RN-1 row 5), or, on a promise to keep a state, SK-1 named and an official document showing the lapse cited' : '';
     return `deadline ${claim.deadline} not over (not reached until the day after it), but verdict is ${verdict} (DL-3)${how}`;
   }
   if (!before && verdict === 'pending') return `deadline ${claim.deadline} passed, but verdict is pending (DL-4)`;

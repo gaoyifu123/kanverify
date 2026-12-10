@@ -211,7 +211,7 @@ test('writes exactly the files listed in ia.md, for both languages', () => {
     'justice', 'immigration', 'foreign_affairs', 'institutions', 'social', 'housing', 'transport', 'agriculture',
     'digital', 'culture', 'other'];
   for (const lang of ['fr', 'en']) {
-    for (const p of ['index.html', 'index.json', 'method/index.html', 'method/rules-0.9/index.html', 'corrections/index.html']) expected.add(`${lang}/${p}`);
+    for (const p of ['index.html', 'index.json', 'method/index.html', 'method/rules-0.10/index.html', 'corrections/index.html']) expected.add(`${lang}/${p}`);
     for (const d of domains) expected.add(`${lang}/topic/${d}/index.html`);
     expected.add(`${lang}/subject/1-test-subject/index.html`);
     expected.add(`${lang}/subject/1/index.html`);
@@ -930,8 +930,8 @@ test('each verdict shows the rules it was judged by after the chain, sentence th
   const fr = page(`fr/claim/${ids.cameTrue}/index.html`);
   // site-v3 I14: the rules box opens with "Rules applied, version N" and each rule sentence as a muted line (no id links).
   const block = (html) => between(html, '<section class="rules-box">', '</section>');
-  assert.match(block(en), /<section class="rules-box">\s*<div class="rules-head">\s*<h2><a href="\.\.\/\.\.\/\.\.\/en\/method\/rules-0\.9\/">Rules applied, version 0\.9<\/a><\/h2>\s*<p class="muted" data-rule="EA-1">“Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline\.<\/p>\s*<p class="muted" data-rule="EV-1">An outcome needs one official document, or two independent sources from different publishers\.<\/p>\s*<p class="muted" data-rule="OC-1">“Came true” means every criterion fully met, read as in OC-4; a bundle of measures needs every measure\.<\/p>\s*<\/div>/);
-  assert.match(block(fr), /<a href="\.\.\/\.\.\/\.\.\/fr\/method\/rules-0\.9\/">Règles appliquées, version 0\.9<\/a><\/h2>\s*<p class="muted" data-rule="EA-1">« Réalisée » peut être donné avant l’échéance/);
+  assert.match(block(en), /<section class="rules-box">\s*<div class="rules-head">\s*<h2><a href="\.\.\/\.\.\/\.\.\/en\/method\/rules-0\.10\/">Rules applied, version 0\.10<\/a><\/h2>\s*<p class="muted" data-rule="EA-1">“Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline; not for a promise to keep a state \(SK-1\)\.<\/p>\s*<p class="muted" data-rule="EV-1">An outcome needs one official document, or two independent sources from different publishers\.<\/p>\s*<p class="muted" data-rule="OC-1">“Came true” means every criterion fully met, read as in OC-4; a bundle of measures needs every measure\.<\/p>\s*<\/div>/);
+  assert.match(block(fr), /<a href="\.\.\/\.\.\/\.\.\/fr\/method\/rules-0\.10\/">Règles appliquées, version 0\.10<\/a><\/h2>\s*<p class="muted" data-rule="EA-1">« Réalisée » peut être donné avant l’échéance/);
   // After both columns (chain, Full record), before Criteria and How this was decided; nowhere else (rows, cards).
   assert.ok(en.indexOf('<ol class="chain"') < en.indexOf('rules-head') && en.indexOf('class="item-record"') < en.indexOf('rules-head'));
   assert.ok(en.indexOf('rules-head') < en.indexOf('<span class="t">Criteria</span>'));
@@ -948,34 +948,34 @@ test('each verdict shows the rules it was judged by after the chain, sentence th
     rmSync(dir, { recursive: true, force: true });
   }
   // The rules page: h1, intro, standards then rules, each a div.rule with its id as anchor; no "newer" note on the current version.
-  const rules = page('en/method/rules-0.9/index.html');
-  assert.ok(rules.includes('<h1>Verdict rules, version 0.9</h1>'));
-  assert.ok(rules.includes('These are the rules of version 0.9, in plain words. A rule is never changed in place'));
+  const rules = page('en/method/rules-0.10/index.html');
+  assert.ok(rules.includes('<h1>Verdict rules, version 0.10</h1>'));
+  assert.ok(rules.includes('These are the rules of version 0.10, in plain words. A rule is never changed in place'));
   assert.ok(rules.indexOf('<h2>Standards</h2>') < rules.indexOf('<div class="rule" id="ST-1"><dt>ST-1</dt>'));
   assert.ok(rules.indexOf('<h2>Rules</h2>') < rules.indexOf('<div class="rule" id="VG-1"><dt>VG-1</dt>'));
   for (const id of ['ST-1', 'ST-3', 'VG-1', 'VG-3', 'DL-2', 'EA-1', 'RN-1', 'EV-1', 'OC-1']) assert.ok(rules.includes(`<div class="rule" id="${id}">`), id);
   assert.doesNotMatch(rules, /A newer version exists/);
-  const frRules = page('fr/method/rules-0.9/index.html');
-  assert.ok(frRules.includes('Règles de verdict, version 0.9') && frRules.includes('<h2>Principes de jugement</h2>'));
+  const frRules = page('fr/method/rules-0.10/index.html');
+  assert.ok(frRules.includes('Règles de verdict, version 0.10') && frRules.includes('<h2>Principes de jugement</h2>'));
   assert.doesNotMatch(frRules, /reniée|prédiction/, 'finding 4: no blame word, the site says « prévision »');
 });
 
 test('a page of an older rules version says a newer one exists', () => {
   const snap = currentSnapshot(ids.cameTrue);
-  snap.verdict.rules_version = '0.8';
+  snap.verdict.rules_version = '0.9';
   const dir = mkdtempSync(join(tmpdir(), 'kv-rules-old-'));
   try {
     buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
-    const old = readFileSync(join(dir, 'site', 'en', 'method', 'rules-0.8', 'index.html'), 'utf8');
-    assert.ok(old.includes('<p class="muted">A newer version exists: version 0.9. Each verdict keeps the version it was judged under.</p>'), 'no link: 0.9 has no page in this build');
-    assert.ok(readFileSync(join(dir, 'site', 'en', 'claim', String(snap.claim.id), 'index.html'), 'utf8').includes('Rules applied, version 0.8'));
+    const old = readFileSync(join(dir, 'site', 'en', 'method', 'rules-0.9', 'index.html'), 'utf8');
+    assert.ok(old.includes('<p class="muted">A newer version exists: version 0.10. Each verdict keeps the version it was judged under.</p>'), 'no link: 0.10 has no page in this build');
+    assert.ok(readFileSync(join(dir, 'site', 'en', 'claim', String(snap.claim.id), 'index.html'), 'utf8').includes('Rules applied, version 0.9'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
 test('a verdict whose rules version or rule id is not kept stops the build before anything is replaced', () => {
-  for (const [field, value, message] of [['rules_version', '0.1', /verdict standard 0.1 is not kept/], ['rules_applied', ['ZZ-9'], /rule ZZ-9 is not in the verdict standard 0.9/]]) {
+  for (const [field, value, message] of [['rules_version', '0.1', /verdict standard 0.1 is not kept/], ['rules_applied', ['ZZ-9'], /rule ZZ-9 is not in the verdict standard 0.10/]]) {
     const snap = currentSnapshot(ids.cameTrue);
     snap.verdict[field] = value;
     const dir = mkdtempSync(join(tmpdir(), 'kv-rules-'));

@@ -1,6 +1,13 @@
 # Verdict standard
 
-Version 0.9 (2026-12-08)
+Version 0.10 (2026-12-10)
+
+0.10 (decision 0030, founder, 2026-12-10, at the desk on claim 169): new rule SK-1. A promise to keep a state (that
+something will not change, will not be cut or reduced, or will not get worse) is kept only if the state holds on every
+day from the day it was made to its deadline: one lapse, shown by a cited official document, makes it "did not come
+true", before or after the deadline, and undoing the change later does not restore it. Before the deadline such a
+promise cannot "come true". DL-2, DL-3 and EA-1 keep their ids and point to SK-1: DL-2 and EA-1 do not apply to a
+promise to keep a state; DL-3 adds "did not come true" under SK-1.
 
 0.9 (decision 0028, founder, 2026-12-08, "A，按原话实质"): new rule OC-4. "Fully met" (OC-1) is read on the substance of
 what the claim itself says: details the criteria add to spell it out are not extra conditions; a claim without
@@ -82,11 +89,12 @@ the rule in plain words in English and in French. The sections after it give the
 | VG-2 | A measurable claim is “unverifiable” only if a condition attached to it did not arise by the deadline. | Une affirmation mesurable n’est « invérifiable » que si une condition posée ne s’est pas réalisée à l’échéance. |
 | VG-3 | A prediction must state its own time range: without one it is vague, and a prediction never gets an inferred deadline (ST-2). | Une prévision doit fixer elle-même sa période : sinon elle est vague, et une prévision ne reçoit jamais d’échéance déduite (ST-2). |
 | DL-1 | The deadline day itself is still within the deadline. | Le jour de l’échéance fait encore partie du délai. |
-| DL-2 | The state on the deadline decides the final verdict; what happened before or after it is only mentioned. | C’est l’état à l’échéance qui décide du verdict final ; ce qui s’est passé avant ou après est seulement mentionné. |
-| DL-3 | Before the deadline the verdict is “pending”, unless EA-1 or RN-1 applies. | Avant l’échéance, le verdict est « en attente », sauf si EA-1 ou RN-1 s’applique. |
+| DL-2 | The state on the deadline decides the final verdict; what happened before or after it is only mentioned; not for a promise to keep a state (SK-1). | C’est l’état à l’échéance qui décide du verdict final ; ce qui s’est passé avant ou après est seulement mentionné ; sauf pour une promesse de maintenir un état (SK-1). |
+| DL-3 | Before the deadline the verdict is “pending”, unless EA-1, RN-1 or SK-1 applies. | Avant l’échéance, le verdict est « en attente », sauf si EA-1, RN-1 ou SK-1 s’applique. |
 | DL-4 | After the deadline a verdict is never “pending”: without enough evidence it is “to be assessed”, saying what is missing. | Après l’échéance, jamais « en attente » : faute de preuves suffisantes, « à évaluer », en disant ce qui manque. |
-| EA-1 | “Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline. | « Réalisée » peut être donné avant l’échéance dès que les preuves montrent les critères entièrement remplis ; ce verdict est provisoire et réexaminé à l’échéance. |
+| EA-1 | “Came true” may be given before the deadline once the evidence shows the criteria fully met; it is provisional and is judged again at the deadline; not for a promise to keep a state (SK-1). | « Réalisée » peut être donné avant l’échéance dès que les preuves montrent les critères entièrement remplis ; ce verdict est provisoire et réexaminé à l’échéance ; sauf pour une promesse de maintenir un état (SK-1). |
 | RN-1 | A promise its speaker explicitly, precisely and publicly reversed between the day it was made and its deadline did not come true, unless it was already fully met before; a postponement or a changed figure is a separate claim. | Une promesse sur laquelle son auteur est explicitement et publiquement revenu, de façon précise, entre le jour où il l’a faite et son échéance n’est pas réalisée, sauf si elle l’était déjà entièrement ; un report ou un chiffre modifié est une affirmation distincte. |
+| SK-1 | A promise to keep a state (no change, no cut, no worsening) is kept only if the state holds every day until the deadline: once an official document shows a change in force that breaks it, it did not come true, before or after the deadline, even if the change is later undone; before the deadline it cannot come true. | Une promesse de maintenir un état (pas de changement, pas de baisse, pas de dégradation) n’est tenue que si l’état se maintient chaque jour jusqu’à l’échéance : dès qu’un document officiel montre un changement en vigueur qui la rompt, elle n’est pas réalisée, avant ou après l’échéance, même si le changement est ensuite annulé ; avant l’échéance, elle ne peut pas être réalisée. |
 | EV-1 | An outcome needs one official document, or two independent sources from different publishers. | Un résultat demande un document officiel, ou deux sources indépendantes d’éditeurs différents. |
 | EV-2 | Statements are leads, never evidence, whoever made them; an official body assessing its own work is a statement. | Les déclarations sont des pistes, jamais des preuves, quel qu’en soit l’auteur ; un organisme public qui évalue son propre travail fait une déclaration. |
 | EV-3 | Silence is not evidence: “did not come true” needs a passage that shows the criteria not met (RN-1 aside). | Le silence n’est pas une preuve : « non réalisée » demande un passage qui montre les critères non remplis (sauf RN-1). |
@@ -147,9 +155,9 @@ From ST-2: a claim is judged over the period it belongs to.
   state at the deadline is shown by a passage dated on the deadline, about a period ending on it, or saying the level
   held on that date; a figure dated before the deadline counts only if the passage says it still applied then. With
   figures only before and after the deadline, the verdict is "to be assessed" and the open question names the date
-  whose figure is missing.
-- **DL-3.** Before the deadline the only verdicts are: "came true" under EA-1; "did not come true" under RN-1;
-  "unverifiable" under VG-1; otherwise "pending", whatever has or has not been done, and also when the evidence is
+  whose figure is missing. Not for a promise to keep a state: there every day of the period counts (SK-1, section 5a).
+- **DL-3.** Before the deadline the only verdicts are: "came true" under EA-1; "did not come true" under RN-1 or
+  under SK-1; "unverifiable" under VG-1; otherwise "pending", whatever has or has not been done, and also when the evidence is
   not enough to tell. "Partly came true" and "to be assessed" wait for the deadline.
 - **DL-4.** After the deadline the verdict is never "pending". Evidence not enough to decide gives "to be assessed",
   which says where it is stuck and what is missing (principle 1).
@@ -162,6 +170,9 @@ test of "act or state". It is **provisional**: the state at the deadline decides
 is judged again, on evidence of the state at the deadline, and that verdict is published as a new ledger entry; the
 history keeps the early one. If the result was undone by the deadline, the final verdict is "did not come true" (or
 "partly came true" if part of it stands, OC-2).
+
+EA-1 does not apply to a promise to keep a state: before its deadline it cannot "come true", because the period is not
+over (SK-1, section 5a).
 
 How the item comes back (src/desk.js): an item whose current ledger entry is "came true" confirmed on or before its
 deadline returns to the review desk's verdict queue once today is after the deadline, marked as a deadline re-check;
@@ -233,6 +244,29 @@ What follows from the table, for the programs:
   precise reversal of the same claim (rows 5 against 8 and 9), are judgement: the judges, the neutrality review and
   the founder, not the program. In doubt, it is not a reversal (row 8).
 
+## 5a. A promise to keep a state (SK-1)
+
+Decision 0030 (founder, 2026-12-10; ST-3, ST-1). A promise to **reach** something (from not done to done) is judged on
+the state at the deadline (DL-2) and may come true early (EA-1). A promise to **keep** something (it will not change,
+will not be cut or reduced, will not get worse) is a promise about every day of the period, the mirror of EA-1:
+broken once = broken.
+
+- **Which promises.** Read from the quote with common sense (ST-3): "no cuts", "no changes", "keep", "protect … with
+  no cuts", "maintain", "will not rise". The criteria say so in their wording and name the state to keep (for example
+  "benefits under current law"); only a change in that state counts, not a statistical wobble in some indicator.
+  Reading a promise as "keep" or "reach" is a judgement; borderline cases go in the pack's gaps for the founder.
+- **A lapse.** As soon as a cited official document (EV-1) shows the state not held, a law, rule or measure in force
+  that changes, cuts or worsens what was promised, the verdict is "did not come true", before or after the deadline.
+  A narrow cut counts; the summary states its scope. It is final: undoing the change later does not restore the
+  promise; the summary mentions the undoing only if a cited document shows it.
+- **Evidence.** Silence is not evidence (EV-3): a passage must show the lapse. A bill tabled or announced is not a
+  lapse (OC-3); the change must have been enacted or be in force.
+- **Before the deadline** such a promise cannot "come true" (EA-1 does not apply): without a lapse shown, it is
+  "pending". **At the deadline**, with no lapse shown, it is "came true" when the evidence shows the state held to the
+  deadline, otherwise "to be assessed" (DL-4).
+- Judges name SK-1 in `rules_applied` whenever it decided the verdict. No column records the kind of promise
+  (principle 5): it is in the criteria and in `rules_applied`.
+
 ## 6. The six verdicts (decision 0008 and its revision)
 
 Promises and predictions share one set of verdicts.
@@ -244,7 +278,7 @@ Promises and predictions share one set of verdicts.
 | `to_evaluate` | To be assessed | À évaluer | after the deadline, evidence not enough (DL-4) |
 | `came_true` | Came true | Réalisée | criteria fully met at the deadline (OC-1, OC-4, DL-2); before the deadline, provisionally (EA-1) |
 | `partly_came_true` | Partly came true | Partiellement réalisée | after the deadline, a result short of the whole (OC-2) |
-| `not_came_true` | Did not come true | Non réalisée | after the deadline, criteria shown not met (EV-3); or reversed by the speaker (RN-1 row 5) |
+| `not_came_true` | Did not come true | Non réalisée | after the deadline, criteria shown not met (EV-3); or reversed by the speaker (RN-1 row 5); or a promise to keep a state shown broken (SK-1) |
 
 - **OC-1.** A sentence that bundles several measures is "came true" only when every measure is done; some of them is
   "partly came true" (founder, 2026-11-22).
@@ -308,6 +342,7 @@ Anyone can ask for a correction. How the recorded person's reply is published is
 | VG-3 | schema: a prediction's deadline is never `inferred` (claims row check); extraction marks a prediction without a time range `vague` | whether the range is clear |
 | DL-1, DL-3, DL-4 | `deadlineProblem`, used by `confirm()` and the vote checks | whether evidence is enough |
 | DL-2 | — | which passage shows the state at the deadline |
+| SK-1 | `deadlineProblem` (src/rules.js): before the deadline, "did not come true" with SK-1 named needs a cited official document; "came true" with SK-1 named is refused before the deadline | whether the promise is one to keep a state; whether the cited document shows an enacted or in-force lapse of the state the criteria name |
 | EA-1 | `deadlineProblem` lets "came true" through before the deadline; `confirm()` requires EA-1 among the rules of a "came true" confirmed on or before the deadline; the desk brings an early "came true" back after the deadline and keeps C off until a round judged after the deadline is adopted (src/desk.js) | whether the criteria are fully met |
 | RN-1 | schema `evidence_is_primary` and `outcome_has_evidence` (row 5 only; type on the list; date said ≤ R ≤ deadline); `futureEvidence` (R ≤ today); `deadlineProblem` (row 5 before the deadline); `confirm()` (a cited reversal needs RN-1 in `rules_applied`); `checkPack` (row 3, and a reversal on a claim of a listed type is always excerpted); vote check `renunciationProblems` (rows 4 and 5: only "came true" or "did not come true", row 5 cites it, RN-1 named) | rows 4 against 5 (met before R?), rows 5 against 8 and 9 (an explicit, precise reversal of the same claim?) |
 | ST-1, ST-2, ST-3 | through the rules that come from them | ST-3: how every passage and claim is read |

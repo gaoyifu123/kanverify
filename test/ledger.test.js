@@ -979,3 +979,17 @@ test('re-check R3: a "came_true" confirmed on or before the deadline names EA-1 
   confirmOn(db, early, 'founder', { today: AFTER });
   confirmOn(db, make('came_true', [law], {}, ['EA-1', 'OC-1', 'EV-1']), 'founder', { today: BEFORE });
 });
+
+test('SK-1 (decision 0030): confirm() takes not_came_true before the deadline on SK-1 with a cited official document', () => {
+  const { db, ren, law, make } = rnSetup();
+  // (a) SK-1 named and an official document cited: confirmed before the deadline.
+  confirmOn(db, make('not_came_true', [law], {}, ['SK-1', 'EV-1']), 'founder', { today: BEFORE });
+  // (b) Without SK-1: DL-3.
+  assert.throws(() => confirmOn(db, make('not_came_true', [law], {}, ['EV-3', 'EV-1']), 'founder', { today: BEFORE }), /not over.*\(DL-3\)/);
+  // (c) SK-1 with no evidence: refused (DL-3, and EV-1 in publication_checks).
+  assert.throws(() => confirmOn(db, make('not_came_true', [], {}, ['SK-1']), 'founder', { today: BEFORE }), /not over.*\(DL-3\)/);
+  // A renunciation is RN-1's evidence, not SK-1's: with SK-1 alone it does not end the wait as a lapse.
+  assert.ok(blockersOn(db, make('not_came_true', [ren('2025-06-01')], {}, ['SK-1']), { today: BEFORE }).some((x) => /must name RN-1/.test(x)));
+  // came_true before the deadline is refused under SK-1.
+  assert.throws(() => confirmOn(db, make('came_true', [law], {}, ['SK-1', 'EA-1', 'EV-1']), 'founder', { today: BEFORE }), /cannot come true before its deadline \(SK-1\)/);
+});
