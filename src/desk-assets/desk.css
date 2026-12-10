@@ -184,3 +184,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.3em; border: 1px sol
 .source-text p { margin-bottom: var(--s3); white-space: pre-line; }
 .source-text p.here { border-left: 3px solid var(--accent); padding-left: var(--s2); }
 mark { background: var(--tint); color: var(--ink); border-bottom: 3px solid var(--accent); }
+/* Admin (design/desk-admin.md §3): one column, reading and forms. */
+.admin { max-width: 56rem; }
+.admin > * + * { margin-top: var(--s4); }
+.admin-dialog .presets, .admin .dry-run { list-style: none; padding-left: 0; }

@@ -444,6 +444,8 @@ function localToday() {
 
 /** The site's labels, for the test that every code of the lookup lists has one. */
 export { T as SITE_LABELS };
+/** The site's own date formats, so the desk's withdrawal preview (design/desk-admin.md §5) cannot drift from the site. */
+export { fmt as siteDate, fmtShort as siteShortDate };
 
 const byLabel = (lang) => (a, b) => a.localeCompare(b, lang);
 

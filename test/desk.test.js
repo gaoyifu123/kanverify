@@ -14,6 +14,7 @@ import { autoImport, candidateKey, claimQuoteSha, createDesk, hasFigures, readAc
 /** The newest ledger entry's id: what a confirmation just wrote. */
 const lastPublicationId = (s) => s.db.prepare('SELECT max(id) AS id FROM publications').get().id;
 import { blockerText, renderCandidatePage } from '../src/desk-view.js';
+import { buildSite } from '../src/site.js';
 import { closeRound as closeRoundWith, judgeInputText, readRounds, roundsFileName, takeManualVote, voteContext } from '../src/jury.js';
 import { publicationBlockers, withdraw } from '../src/ledger.js';
 import { packPromptVersion, sha256Of } from '../src/pack.js';
@@ -344,9 +345,9 @@ test('queue B: reject the claim saves everything first, undo restores it; publis
   [item] = s.desk.verdictQueue().items;
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 1 });
   withdraw(s.db, back.id, 'founder', { noteFr: 'Retiré.', noteEn: 'Withdrawn.' });
-  [item] = s.desk.verdictQueue().items;
-  assert.equal(item.published, 2, 'published, then withdrawn');
-  assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'reject_claim', reason: 1 }), /only be withdrawn/);
+  // A withdrawn item is out of the queue (desk-admin §7), so X cannot reach it there either.
+  assert.equal(s.desk.verdictQueue().items.length, 0);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'reject_claim', reason: 1 }), /was withdrawn/);
   assert.equal(claims(s.db).length, 1);
 });
 
@@ -2190,4 +2191,380 @@ test('0027 review blocker 1: a held or doubled C cannot confirm the next item un
   assert.match(client, /function tooSoon\(\)/);
   assert.match(client, /data\.action === 'confirm' && tooSoon\(\)/);
   assert.match(client, /if \(tooSoon\(\)\) return;/);
+});
+
+// ---------------------------------------------------------------- Admin (design/desk-admin.md, decision 0029)
+
+test('admin §7 regression: a withdrawn item does not come back into the verdict queue, and C is refused', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s);
+  const [item] = s.desk.verdictQueue().items;
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
+  assert.equal(s.desk.verdictQueue().items.length, 0, 'published and unchanged: done');
+  withdraw(s.db, item.claimId, 'founder', { noteFr: 'Retiré.', noteEn: 'Withdrawn.' });
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), [], 'a withdrawal does not put the item back in the queue');
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: 'f'.repeat(64), seconds: 1 }), /withdrawn/);
+  assert.equal(s.db.prepare("SELECT status FROM current_publications WHERE claim_id = ?").get(item.claimId).status, 'withdrawn', 'nothing re-published');
+});
+
+test('admin §7 regression: a withdrawn vague item does not come back either', (t) => {
+  const s = setup(t);
+  const claimId = addClaim(s.db, s.origin, {
+    quote_original: 'Nous baisserons Y.', quote_en: 'We will lower Y.', source_locator: '§2', verifiability: 'vague',
+    criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17',
+  });
+  s.desk.verdictAction({ item: `c${claimId}`, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.' } });
+  s.desk.verdictAction({ item: `c${claimId}`, action: 'confirm', shown: shownOf(s, `c${claimId}`), seconds: 2 });
+  withdraw(s.db, claimId, 'founder', { noteFr: 'Retiré.', noteEn: 'Withdrawn.' });
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), []);
+  assert.throws(() => s.desk.verdictAction({ item: `c${claimId}`, action: 'confirm', shown: 'f'.repeat(64), seconds: 1 }), /withdrawn/);
+});
+
+/** The pack item c1, confirmed: the published item most admin tests start from. Returns its ledger entry id. */
+function publishPackItem(s) {
+  importOne(s);
+  writePack(s);
+  const [item] = s.desk.verdictQueue().items;
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
+  return lastPublicationId(s);
+}
+/** A vague item of subject 1, written and confirmed at the desk; `publish: false` leaves it in the queue. */
+function vagueItem(s, n, { publish = true } = {}) {
+  const id = addClaim(s.db, s.origin, {
+    quote_original: `Nous ferons mieux, numéro ${n}.`, quote_en: `We will do better, number ${n}.`, source_locator: '§2', verifiability: 'vague',
+    criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17',
+  });
+  if (!publish) return id;
+  s.desk.verdictAction({ item: `c${id}`, action: 'edit', fields: { summary_fr: `Rien de mesurable ${n}.`, summary_en: `Nothing measurable ${n}.` } });
+  s.desk.verdictAction({ item: `c${id}`, action: 'confirm', shown: shownOf(s, `c${id}`), seconds: 1 });
+  return id;
+}
+const adminLines = (s) => readActions(s.logPath).filter((e) => e.queue === 'admin');
+const NOTES = { note_fr: 'La citation n’a pas pu être rapprochée de la source indiquée.', note_en: 'The quote could not be matched to the source cited.' };
+
+test('admin §4: R sends a published item to Verdicts; unchanged C is refused; E then C writes one new version; the reopen lapses', (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  assert.equal(s.desk.verdictQueue().items.length, 0, 'published and unchanged: not reachable before the reopen');
+  assert.throws(() => s.desk.adminAction({ action: 'reopen', item: 'c1', entry: entry + 1 }), /changed since this page was shown/);
+  const r = s.desk.adminAction({ action: 'reopen', item: 'c1', entry });
+  assert.equal(r.next, '/verdicts?item=c1');
+  const line = adminLines(s).at(-1);
+  assert.deepEqual([line.action, line.item, line.claim_id, line.publication_id, line.by], ['reopen', 'c1', 1, entry, 'founder']);
+  let item = s.desk.verdictView('c1');
+  assert.equal(item.reopen.withdrawn, false);
+  assert.equal(item.oneClick, false, 'never in the unanimous list');
+  assert.equal(item.canConfirm, false);
+  assert.match(item.stops.join(), /nothing has changed since the last confirmation/);
+  assert.match(s.desk.verdictPage('c1'), /Reopened for correction from Admin\. Public now: <span class="verdict" data-v="came_true">Came true<\/span>/);
+  assert.match(s.desk.adminPage(), /Reopened for correction<\/h2>[\s\S]*Cancel reopen/);
+
+  s.desk.verdictAction({ item: 'c1', round: roundOf(s, 'c1'), action: 'edit', fields: { verdict: 'came_true', summary_fr: 'X est en vigueur, résumé corrigé.', summary_en: 'X is in force, summary corrected.' } });
+  item = s.desk.verdictView('c1');
+  assert.equal(item.canConfirm, true, item.stops.join('; '));
+  s.desk.verdictAction({ item: 'c1', round: roundOf(s, 'c1'), action: 'confirm', shown: shownOf(s, 'c1'), seconds: 7 });
+  const rows = pubRows(s);
+  assert.deepEqual(rows.map((x) => x.status), ['published', 'published']);
+  assert.equal(rows[1].confirmed_by, 'founder');
+  assert.equal(rows[1].review_seconds, 7);
+  assert.equal(s.desk.verdictQueue().items.length, 0, 'the reopen lapsed with the new ledger entry');
+  assert.doesNotMatch(s.desk.adminPage(), /Reopened for correction<\/h2>/);
+});
+
+test('admin §4: Z and "Cancel reopen" undo a reopen; edits made meanwhile stay unconfirmed, not public', (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  s.desk.adminAction({ action: 'reopen', item: 'c1', entry });
+  assert.equal(s.desk.verdictQueue().items.length, 1);
+  const u = s.desk.undo();
+  assert.equal(u.queue, 'admin');
+  assert.equal(s.desk.verdictQueue().items.length, 0);
+  s.desk.adminAction({ action: 'reopen', item: 'c1', entry });
+  s.desk.verdictAction({ item: 'c1', round: roundOf(s, 'c1'), action: 'edit', fields: { verdict: 'came_true', summary_fr: 'Autre résumé.', summary_en: 'Another summary.' } });
+  s.desk.adminAction({ action: 'cancel_reopen', item: 'c1' });
+  assert.throws(() => s.desk.adminAction({ action: 'cancel_reopen', item: 'c1' }), /not reopened/);
+  assert.equal(pubRows(s).length, 1, 'nothing public changed');
+  assert.match(s.desk.adminPage({ item: 'c1' }), /The workspace differs from what is public: verdict\.summary_fr, verdict\.summary_en/);
+  assert.match(s.desk.adminPage({ q: '1' }), /Changed, not confirmed/);
+});
+
+test('admin §4: a reopen is refused before writing when the item\'s pack is not loaded', (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  const other = createDesk({ db: s.db, packDirs: [], unanimousJurors: TEST_JURORS, batchRoot: s.dir, ...s.opts });
+  const n = readActions(s.logPath).length;
+  assert.throws(() => other.adminAction({ action: 'reopen', item: 'c1', entry }), /no evidence pack among the folders this desk was started with/);
+  assert.equal(readActions(s.logPath).length, n);
+});
+
+test('admin §5: withdraw one item: both reasons, distinct; one withdrawn row and one log line; not in the queue after; Z cannot undo it', (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  const vague = vagueItem(s, 2);
+  const n = readActions(s.logPath).length;
+  const w = (over) => s.desk.adminAction({ action: 'withdraw', item: 'c1', entry, preset: 1, seconds: 40, ...NOTES, ...over });
+  assert.throws(() => w({ note_en: ' ​ ' }), /French and in English/);
+  assert.throws(() => w({ note_fr: '' }), /French and in English/);
+  assert.throws(() => w({ note_en: NOTES.note_fr }), /same text/);
+  assert.throws(() => w({ preset: 7 }), /choose a reason, 1 to 4/);
+  assert.throws(() => w({ preset: 2, repeats: 99 }), /Item 99 is not published/);
+  assert.throws(() => w({ preset: 2, repeats: 1 }), /cannot repeat itself/);
+  assert.throws(() => w({ preset: 2, repeats: vague, note_fr: 'Cette fiche reprend la fiche n° {n}.', note_en: 'This item repeats item {n}.' }), /fill in the number/);
+  assert.throws(() => w({ entry: entry - 1 }), /changed since this page was shown/);
+  assert.equal(readActions(s.logPath).length, n, 'no refusal wrote a line');
+  assert.equal(pubRows(s).filter((r) => r.status === 'withdrawn').length, 0);
+
+  const r = w({ preset: 2, repeats: vague, note_fr: `Cette fiche reprend la fiche n° ${vague}.`, note_en: `This item repeats item ${vague}.` });
+  assert.match(r.toast, /Item #1 withdrawn \(ledger entry #\d+\)\. It disappears from lists at the next site build/);
+  const row = pubRows(s).at(-1);
+  assert.deepEqual([row.claim_id, row.status, row.note_fr, row.note_en, row.confirmed_by, row.review_seconds],
+    [1, 'withdrawn', `Cette fiche reprend la fiche n° ${vague}.`, `This item repeats item ${vague}.`, 'founder', null]);
+  const line = adminLines(s).at(-1);
+  assert.deepEqual([line.action, line.scope, line.claim_id, line.publication_id, line.withdrew, line.preset, line.repeats, line.seconds, line.note_en],
+    ['withdraw', 'item', 1, row.id, entry, 2, vague, 40, `This item repeats item ${vague}.`]);
+  assert.equal(readActions(s.logPath).length, n + 1);
+  assert.equal(s.desk.verdictQueue().items.length, 0);
+  assert.throws(() => s.desk.undo(), /A withdrawal is public and stays in the history/);
+  assert.throws(() => w({ entry: row.id }), /not public now: there is nothing to withdraw/, 'never twice');
+  const page = s.desk.adminPage({ item: 'c1' });
+  assert.match(page, /Withdrawn on .* \(ledger entry #\d+\)/);
+  assert.match(page, /What was public before \(not shown on the site\)/);
+  assert.match(page, /data-admin-act="reopen"[^>]*><kbd>R<\/kbd> Reopen to publish again/);
+});
+
+test('admin §5: the withdraw dialog: presets in both languages, the site\'s own strings in the preview, a final button with no key', (t) => {
+  const s = setup(t);
+  publishPackItem(s);
+  const html = s.desk.adminPage({ item: 'c1' });
+  const dialog = html.slice(html.indexOf('id="withdraw-panel"'));
+  assert.match(dialog, /data-fr="La citation n’a pas pu être rapprochée de la source indiquée\." data-en="The quote could not be matched to the source cited\."/);
+  assert.match(dialog, /data-fr="Cette fiche reprend la fiche n° \{n\}\." data-en="This item repeats item \{n\}\."/);
+  assert.match(dialog, /Cet élément a été retiré des archives\.[\s\S]*This item has been withdrawn from the archive\./);
+  assert.match(dialog, /Withdrawn on 22 November 2026/);
+  assert.match(dialog, /Élément 1 \(retiré\)[\s\S]*Item 1 \(Withdrawn\)/);
+  assert.match(dialog, /Say what is wrong with the record, not why anyone said it\./);
+  const final = /<button [^>]*data-admin-final[^>]*>/.exec(dialog)[0];
+  assert.ok(final.includes('disabled') && !final.includes('data-key'), final);
+  assert.doesNotMatch(html, /class="[^"]*danger|red/i, 'no alarm colour');
+  assert.match(html, /<li><a href="\/admin" aria-current="page">Admin<\/a><\/li>/);
+  assert.match(html, /<dt><kbd>W<\/kbd><\/dt><dd>open the withdraw dialog; the withdrawal itself has no key/);
+  const client = readFileSync(new URL('../src/desk-assets/desk-client.js', import.meta.url), 'utf8');
+  assert.match(client, /fr\.trim\(\) !== en\.trim\(\)/, 'the page refuses two identical texts');
+  assert.match(s.desk.verdictPage(), /never-published items only; a published item is withdrawn in Admin/);
+});
+
+test('admin §6: withdraw a subject: dry run, the typed count, one row per item, the list must not change, all or nothing; the hold', (t) => {
+  const s = setup(t);
+  publishPackItem(s);
+  const a = vagueItem(s, 2);
+  const b = vagueItem(s, 3);
+  const waiting = vagueItem(s, 4, { publish: false });
+  const html = s.desk.adminPage({ subject: '1' });
+  assert.match(html, /3 published · 0 withdrawn · 1 not yet published \(in the queues\)/);
+  assert.match(html, /These 3 items are public now and would each get their own withdrawal/);
+  assert.match(html, /Also: 1 item of Test Subject is not yet published/);
+  const list = JSON.parse(/data-list="([^"]+)"/.exec(html)[1].replace(/&quot;/g, '"'));
+  assert.deepEqual(list.map((x) => x.item), ['c1', `c${a}`, `c${b}`]);
+  const go = (over = {}) => s.desk.adminAction({ action: 'withdraw_subject', subject: 1, list, count: 3, preset: 2, seconds: 90,
+    note_fr: 'La source de ces fiches n’a pas pu être confirmée comme les propos publiés de la personne.', note_en: 'The source of these items could not be confirmed as the speaker’s own published words.', ...over });
+  const n = readActions(s.logPath).length;
+  const rows = pubRows(s).length;
+  assert.throws(() => go({ count: 2 }), /type the number of items to withdraw \(3\)/);
+  assert.throws(() => go({ list: list.slice(1) }), /The list changed since the dry run/);
+  assert.throws(() => go({ preset: 4 }), /choose a reason, 1 to 3/);
+  // A failure on the last item rolls back every row, and no line is logged.
+  s.db.exec(`CREATE TEMP TRIGGER fail_last BEFORE INSERT ON publications WHEN NEW.claim_id = ${b} AND NEW.status = 'withdrawn' BEGIN SELECT RAISE(ABORT, 'refused for the test'); END`);
+  assert.throws(() => go(), /refused for the test/);
+  s.db.exec('DROP TRIGGER temp.fail_last');
+  assert.equal(pubRows(s).length, rows, 'all or nothing in the ledger');
+  assert.equal(readActions(s.logPath).length, n, 'no log line either');
+  // A list that changed since the dry run (an item published since) writes nothing.
+  const late = vagueItem(s, 5);
+  const n2 = readActions(s.logPath).length;
+  const rows2 = pubRows(s).length;
+  assert.throws(() => go(), /The list changed since the dry run/);
+  assert.equal(pubRows(s).length, rows2);
+  assert.equal(readActions(s.logPath).length, n2);
+
+  const fresh = JSON.parse(/data-list="([^"]+)"/.exec(s.desk.adminPage({ subject: '1' }))[1].replace(/&quot;/g, '"'));
+  const r = go({ list: fresh, count: 4 });
+  assert.match(r.toast, /Withdrew 4 items of Test Subject, one ledger entry each/);
+  const withdrawn = pubRows(s).filter((x) => x.status === 'withdrawn');
+  assert.deepEqual(withdrawn.map((x) => x.claim_id), [1, a, b, late]);
+  assert.ok(withdrawn.every((x) => x.note_en === 'The source of these items could not be confirmed as the speaker’s own published words.' && x.confirmed_by === 'founder'));
+  const lines = readActions(s.logPath).slice(n2);
+  assert.deepEqual(lines.map((x) => x.action), ['withdraw', 'withdraw', 'withdraw', 'withdraw', 'hold_subject']);
+  assert.equal(new Set(lines.map((x) => x.batch)).size, 1);
+  assert.ok(lines.slice(0, 4).every((x) => x.scope === 'subject' && x.of === 4 && x.subject_id === 1));
+  assert.match(s.desk.adminPage(), /Withdrew 4 items of Test Subject/);
+
+  // §6.5: the unpublished item is held: out of the queue, C refused, until released.
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), []);
+  assert.throws(() => s.desk.verdictAction({ item: `c${waiting}`, action: 'confirm', shown: 'f'.repeat(64) }), /Test Subject is held since the withdrawal of 2026-11-22; release the hold in Admin first/);
+  assert.throws(() => s.desk.adminAction({ action: 'reopen', item: 'c1', entry: withdrawn[0].id }), /is held since/);
+  assert.match(s.desk.adminPage(), /Held subjects<\/h2>[\s\S]*Test Subject · held since 2026-11-22/);
+  assert.throws(() => s.desk.adminAction({ action: 'release_subject', subject: 1, note: ' ' }), /one sentence/);
+  s.desk.adminAction({ action: 'release_subject', subject: 1, note: 'Checked: the next items are the speaker’s own words.' });
+  assert.equal(adminLines(s).at(-1).action, 'release_subject');
+  assert.throws(() => s.desk.undo(), /Z does not put it back/);
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), [`c${waiting}`], 'released: the waiting item is back; the withdrawn ones are not');
+});
+
+test('admin §7, Option B: after a subject withdrawal the site drops the person page, keeps each item page and Corrections line; a reopen publishes again', (t) => {
+  const s = setup(t);
+  publishPackItem(s);
+  const a = vagueItem(s, 2);
+  const html = s.desk.adminPage({ subject: '1' });
+  const list = JSON.parse(/data-list="([^"]+)"/.exec(html)[1].replace(/&quot;/g, '"'));
+  s.desk.adminAction({ action: 'withdraw_subject', subject: 1, list, count: 2, preset: 1, note_fr: 'Hors du champ de notre méthode.', note_en: 'Outside the scope of our method.' });
+  const out = join(s.dir, 'site');
+  buildSite(s.db, out, { today: '2026-11-22' });
+  const read = (rel) => readFileSync(join(out, ...rel.split('/')), 'utf8');
+  for (const lang of ['fr', 'en']) {
+    assert.ok(!existsSync(join(out, lang, 'subject', '1-test-subject')), 'no person page');
+    assert.ok(!existsSync(join(out, lang, 'subject', '1')), 'no redirect page either');
+    assert.doesNotMatch(read(`${lang}/index.html`), /Test Subject/, 'not listed');
+    for (const id of [1, a]) assert.match(read(`${lang}/claim/${id}/index.html`), lang === 'fr' ? /Hors du champ de notre méthode\./ : /Outside the scope of our method\./);
+  }
+  const corrections = read('en/corrections/index.html');
+  assert.equal((corrections.match(/Outside the scope of our method\./g) ?? []).length, 2, 'one Corrections line per item');
+
+  // §7: release, reopen the withdrawn vague item, C: published again; the withdrawal stays in the history.
+  s.desk.adminAction({ action: 'release_subject', subject: 1, note: 'Scope checked again.' });
+  const w = s.db.prepare('SELECT id FROM current_publications WHERE claim_id = ?').get(a).id;
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), [], 'released, but a withdrawn item stays out until reopened');
+  s.desk.adminAction({ action: 'reopen', item: `c${a}`, entry: w });
+  assert.match(s.desk.verdictPage(`c${a}`), /Withdrawn on \d{1,2} [A-Z][a-z]+ \d{4} with the reason “<span lang="en">Outside the scope of our method\.<\/span>”\. C publishes it again/);
+  assert.throws(() => s.desk.verdictAction({ item: `c${a}`, action: 'reject_claim', reason: 1 }), /withdraw it in Admin/, 'X stays impossible for anything ever published');
+  s.desk.verdictAction({ item: `c${a}`, action: 'confirm', shown: shownOf(s, `c${a}`), seconds: 2 });
+  assert.deepEqual(pubRows(s).filter((r) => r.claim_id === a).map((r) => r.status), ['published', 'withdrawn', 'published']);
+  buildSite(s.db, out, { today: '2026-11-22' });
+  const again = read('en/corrections/index.html');
+  assert.match(again, /Published again\./);
+  assert.match(again, /Outside the scope of our method\./, 'the withdrawal line stays');
+  assert.ok(existsSync(join(out, 'en', 'subject', '1-test-subject')), 'a published item brings the person page back');
+});
+
+test('admin §1, §9: a non-founder desk refuses every admin write; no admin code writes publications except through ledger.js', (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  const coordinator = createDesk({ db: s.db, packDirs: [s.packDir], unanimousJurors: TEST_JURORS, batchRoot: s.dir, actor: 'coordinator', ...s.opts });
+  const n = readActions(s.logPath).length;
+  for (const body of [
+    { action: 'reopen', item: 'c1', entry }, { action: 'cancel_reopen', item: 'c1' }, { action: 'withdraw', item: 'c1', entry, preset: 1, ...NOTES },
+    { action: 'withdraw_subject', subject: 1, list: [{ item: 'c1', entry }], count: 1, preset: 1, ...NOTES }, { action: 'release_subject', subject: 1, note: 'x' },
+  ]) assert.throws(() => coordinator.adminAction(body), /Admin actions are the founder's only/, body.action);
+  assert.equal(readActions(s.logPath).length, n);
+  assert.equal(pubRows(s).length, 1);
+  // Acceptance check 7: no UPDATE, DELETE or INSERT on publications outside src/ledger.js.
+  const srcDir = new URL('../src/', import.meta.url);
+  for (const f of ['desk.js', 'desk-view.js', 'site.js', 'desk-assets/desk-client.js']) {
+    const text = readFileSync(new URL(f, srcDir), 'utf8');
+    assert.doesNotMatch(text, /(UPDATE|DELETE\s+FROM|INSERT\s+INTO)\s+publications/i, f);
+  }
+  // No hide, unlist or delete control anywhere on the admin pages.
+  for (const html of [s.desk.adminPage(), s.desk.adminPage({ item: 'c1' }), s.desk.adminPage({ subject: '1' })]) {
+    assert.doesNotMatch(html, /\b(unlist|hide this|delete)\b/i);
+  }
+});
+
+test('admin A1: search by number, by name without accents, by quote words; never-published items are not listed', (t) => {
+  const s = setup(t);
+  publishPackItem(s);
+  const waiting = vagueItem(s, 4, { publish: false });
+  s.db.prepare("UPDATE subjects SET name = 'Élodie Exemple' WHERE id = 1").run();
+  for (const q of ['#1', 'c1', '1']) assert.deepEqual(s.desk.adminSearch(q).items.map((x) => x.id), [1], q);
+  assert.deepEqual(s.desk.adminSearch(String(waiting)).items, [], 'never published');
+  const byName = s.desk.adminSearch('elodie');
+  assert.deepEqual(byName.subjects.map((x) => [x.name, x.published, x.withdrawn]), [['Élodie Exemple', 1, 0]]);
+  assert.deepEqual(byName.items.map((x) => x.id), [1]);
+  assert.deepEqual(s.desk.adminSearch('FERONS x').items.map((x) => x.id), [1]);
+  assert.match(s.desk.adminPage({ q: 'nothing like this' }), /Nothing published matches “nothing like this”\. Items not yet published are in the Verdicts and Candidates queues\./);
+  const row = s.desk.adminPage({ q: '1' });
+  assert.match(row, /<a href="\/admin\?item=c1"><span class="mono">#1<\/span> · Test Subject · <span class="verdict" data-v="came_true">Came true<\/span> · <q lang="fr">Nous ferons X avant 2027\.<\/q> · <b>Changed, not confirmed<\/b><\/a>/,
+    'the public name (ledger snapshot), not the workspace\'s, and the rename shows as an unconfirmed change');
+  const item = s.desk.adminPage({ item: 'c1' });
+  assert.match(item, /Item #1 · Published · first published \d{4}-\d{2}-\d{2} · current version \d{4}-\d{2}-\d{2} \(ledger entry #1\)/);
+  assert.match(item, /<h3>Evidence<\/h3><ol class="excerpts"><li><span class="mono">\[1\]<\/span> <span lang="fr">Loi<\/span> · JO/, 'the verdict comes with its evidence');
+  assert.match(item, /To change the evidence, open it in Verdicts and send it back/);
+});
+
+test('admin HTTP: /admin is served; POST /api/admin needs the token and Origin; a withdrawal right after the page is refused', async (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  const { server, origin, token } = await startDeskServer(s.desk, { port: 0, evidenceDir: s.opts.evidenceDir });
+  t.after(() => server.close());
+  const port = server.address().port;
+  const host = `127.0.0.1:${port}`;
+  const page = await call(port, { path: '/admin?item=c1', headers: { Host: host } });
+  assert.equal(page.status, 200);
+  assert.ok(!page.body.includes(token));
+  const good = { Host: host, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' };
+  const body = JSON.stringify({ action: 'withdraw', item: 'c1', entry, preset: 1, ...NOTES, seconds: 5 });
+  const post = (headers) => call(port, { method: 'POST', path: '/api/admin', headers, body });
+  const { 'X-Desk-Token': _t, ...noToken } = good;
+  assert.equal((await post(noToken)).status, 403);
+  assert.equal((await post({ ...good, Origin: 'https://evil.example' })).status, 403);
+  const soon = await post(good);
+  assert.equal(soon.status, 409);
+  assert.match(JSON.parse(soon.body).error, /less than a second ago/);
+  assert.equal(pubRows(s).length, 1, 'nothing written');
+  s.advance(1500);
+  const ok = await post(good);
+  assert.equal(ok.status, 200, ok.body);
+  assert.equal(JSON.parse(ok.body).next, '/admin?item=c1');
+  assert.equal(pubRows(s).at(-1).status, 'withdrawn');
+  assert.match((await call(port, { path: '/admin?item=c1', headers: { Host: host } })).body, /Item #1 withdrawn \(ledger entry #2\)/, 'the toast shows on the next admin page');
+});
+
+// ---------------------------------------------------------------- Admin review findings (Opus review of 0029)
+
+const dryList = (s, id) => JSON.parse(/data-list="([^"]+)"/.exec(s.desk.adminPage({ subject: String(id) }))[1].replace(/&quot;/g, '"'));
+
+test('admin review 1: a reopen made before a subject withdrawal ends with it; releasing the hold does not bring the item back', (t) => {
+  const s = setup(t);
+  publishPackItem(s);
+  const a = vagueItem(s, 2);
+  const entryA = s.db.prepare('SELECT id FROM current_publications WHERE claim_id = ?').get(a).id;
+  s.desk.adminAction({ action: 'withdraw', item: `c${a}`, entry: entryA, preset: 1, ...NOTES });
+  const w = s.db.prepare('SELECT id FROM current_publications WHERE claim_id = ?').get(a).id;
+  s.desk.adminAction({ action: 'reopen', item: `c${a}`, entry: w });
+  assert.match(s.desk.adminPage({ subject: '1' }), new RegExp(`Reopened, ended by this withdrawal[\\s\\S]*#${a}`), 'the dry run names the reopen it ends');
+  s.desk.adminAction({ action: 'withdraw_subject', subject: 1, list: dryList(s, 1), count: 1, preset: 1, note_fr: 'Hors du champ.', note_en: 'Outside the scope.' });
+  s.desk.adminAction({ action: 'release_subject', subject: 1, note: 'Checked again.' });
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), [], 'the old reopen does not survive the subject withdrawal');
+  assert.throws(() => s.desk.verdictAction({ item: `c${a}`, action: 'confirm', shown: 'f'.repeat(64) }), /was withdrawn/);
+});
+
+test('admin review 2: reopen, send back, then R in Admin brings the item back with a new reopen line', (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  s.desk.adminAction({ action: 'reopen', item: 'c1', entry });
+  s.desk.verdictAction({ item: 'c1', action: 'send_back', reason: 1, note: 'Need the decree.' });
+  assert.equal(s.desk.verdictQueue().items.length, 0);
+  const n = adminLines(s).length;
+  s.desk.adminAction({ action: 'reopen', item: 'c1', entry });
+  assert.equal(adminLines(s).length, n + 1, 'a new reopen line');
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), ['c1']);
+});
+
+test('admin review 3: a subject withdrawal follows the public subject (the snapshot), and refuses when the workspace differs', (t) => {
+  const s = setup(t);
+  publishPackItem(s);
+  s.db.prepare("INSERT INTO subjects (kind, name, country) VALUES ('person', 'Other Person', 'FR')").run();
+  s.db.prepare('UPDATE claims SET subject_id = 2 WHERE id = 1').run();
+  const one = s.desk.adminPage({ subject: '1' });
+  assert.match(one, /1 published · 0 withdrawn/, 'the site shows item 1 under subject 1');
+  assert.doesNotMatch(s.desk.adminPage({ subject: '2' }), /These 1 items are public now/);
+  assert.throws(() => s.desk.adminAction({ action: 'withdraw_subject', subject: 1, list: dryList(s, 1), count: 1, preset: 1, ...NOTES }),
+    /item #1 belongs to Other Person in the workspace but to Test Subject in its public version/);
+  assert.equal(pubRows(s).length, 1, 'nothing written');
+});
+
+test('admin review 4: a logged withdrawal is "in the ledger" only if that entry is a withdrawal of that item', (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  appendFileSync(s.logPath, `${JSON.stringify({ id: 'forged', at: '2026-11-22T11:00:00+00:00', by: 'founder', queue: 'admin', item: 'c1', action: 'withdraw', scope: 'item', claim_id: 1, publication_id: entry, note_fr: 'x', note_en: 'y' })}\n`);
+  assert.match(s.desk.adminPage(), /Withdrew item #1 · “x” · <b>not in the ledger<\/b>/);
 });

@@ -187,6 +187,67 @@
     });
   }
 
+  // ---- Admin (design/desk-admin.md): writes go to /api/admin. The final withdrawal buttons have no key and are armed
+  // here: both reasons filled and different, a reason picked, and for a subject the number of items typed (§5, §6.3).
+  const BLANK = /[\s\u00AD\u115F\u180E\u200B-\u200F\u2060\u2800\u3164\uFEFF]/gu;
+  const seen = (v) => String(v ?? '').replace(BLANK, '').length > 0;
+  let dialogAt = Date.now();
+  async function adminPost(data, slot = null) {
+    const r = await post('/api/admin', data);
+    if (!r) return;
+    if (r.error) {
+      if (slot) { slot.textContent = r.error; slot.hidden = false; } else toast(r.error, { error: true });
+      return;
+    }
+    await go(r.next);
+  }
+  function adminAct(b) {
+    return adminPost({ action: b.dataset.adminAct, item: b.dataset.item, entry: b.dataset.entry === undefined ? undefined : Number(b.dataset.entry) });
+  }
+  function field(panel, name) {
+    return panel.querySelector(`[name="${name}"]`);
+  }
+  function fillPreset(panel) {
+    const r = panel.querySelector('input[name="preset"]:checked');
+    if (!r) return;
+    const n = (field(panel, 'repeats')?.value ?? '').trim() || '{n}';
+    field(panel, 'note_fr').value = r.dataset.fr.replace('{n}', n);
+    field(panel, 'note_en').value = r.dataset.en.replace('{n}', n);
+  }
+  function armAdmin(panel) {
+    const final = panel.querySelector('button[data-admin-final]');
+    if (panel.dataset.scope === 'release') { final.disabled = !seen(field(panel, 'note').value); return; }
+    const fr = field(panel, 'note_fr').value;
+    const en = field(panel, 'note_en').value;
+    for (const l of ['fr', 'en']) for (const p of panel.querySelectorAll(`[data-preview="${l}"]`)) p.textContent = l === 'fr' ? fr.trim() : en.trim();
+    const preset = panel.querySelector('input[name="preset"]:checked')?.value;
+    let ok = !!preset && seen(fr) && seen(en) && fr.trim() !== en.trim() && !/\{n\}/.test(fr + en);
+    if (preset === '2' && panel.dataset.scope === 'item') ok &&= /^\d+$/.test((field(panel, 'repeats')?.value ?? '').trim());
+    if (panel.dataset.scope === 'subject') ok &&= (field(panel, 'count')?.value ?? '').trim() === panel.dataset.count;
+    final.disabled = !ok;
+  }
+  function wireAdminDialog(panel) {
+    const arm = () => armAdmin(panel);
+    for (const r of panel.querySelectorAll('input[name="preset"]')) r.addEventListener('change', () => { fillPreset(panel); arm(); if (r.value === '2') field(panel, 'repeats')?.focus(); });
+    field(panel, 'repeats')?.addEventListener('input', () => { if (panel.querySelector('input[name="preset"]:checked')?.value === '2') fillPreset(panel); arm(); });
+    for (const f of panel.querySelectorAll('textarea, input[type=text]')) f.addEventListener('input', arm);
+    panel.querySelector('button[data-close]')?.addEventListener('click', () => close());
+    const final = panel.querySelector('button[data-admin-final]');
+    final.addEventListener('click', () => {
+      if (final.disabled || tooSoon()) return;
+      const slot = panel.querySelector('.form-error');
+      const secs = Math.round((Date.now() - dialogAt) / 1000);
+      const value = (name) => field(panel, name)?.value ?? '';
+      if (panel.dataset.scope === 'release') return adminPost({ action: 'release_subject', subject: Number(panel.dataset.subject), note: value('note') }, slot);
+      const common = { preset: Number(panel.querySelector('input[name="preset"]:checked')?.value), note_fr: value('note_fr'), note_en: value('note_en'), seconds: secs };
+      if (panel.dataset.scope === 'subject') {
+        return adminPost({ action: 'withdraw_subject', subject: Number(panel.dataset.subject), list: JSON.parse(panel.dataset.list), count: Number(value('count')), ...common }, slot);
+      }
+      return adminPost({ action: 'withdraw', item: panel.dataset.item, entry: Number(panel.dataset.entry), repeats: value('repeats').trim() || null, ...common }, slot);
+    });
+    arm();
+  }
+
   // ---- panels
   function open(id) {
     if (id.startsWith('toggle:')) {
@@ -199,6 +260,7 @@
     if (openPanel) openPanel.hidden = true;
     p.hidden = false;
     openPanel = p;
+    if (p.classList.contains('admin-dialog')) dialogAt = Date.now();
     if (!p.querySelector('input[type=radio]')) p.querySelector('input, textarea, select')?.focus();
     p.scrollIntoView({ block: 'nearest' });
   }
@@ -227,6 +289,7 @@
       b.closest('details.more')?.removeAttribute('open');
       if (b.hasAttribute('data-lang-toggle')) return toggleLang();
       if (b.hasAttribute('data-undo')) return undo();
+      if (b.dataset.adminAct) return adminAct(b);
       if (b.dataset.href) return go(b.dataset.href);
       if (b.dataset.open) return open(b.dataset.open);
       if (b.dataset.act === 'adopt') return act({ action: 'adopt', vote: Number(b.dataset.vote) });
@@ -244,7 +307,13 @@
       form.addEventListener('submit', (ev) => { ev.preventDefault(); submit(form); });
     }
     for (const b of document.querySelectorAll('form.dialog button[data-close]')) b.addEventListener('click', () => close());
-    for (const b of document.querySelectorAll('button[data-key]')) wire(b);
+    for (const b of document.querySelectorAll('button[data-key], button:not([data-key])[data-open], button:not([data-key])[data-href], button:not([data-key])[data-admin-act]')) wire(b);
+    for (const p of document.querySelectorAll('.admin-dialog')) wireAdminDialog(p);
+    document.querySelector('form[data-admin-search]')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const q = new FormData(ev.target).get('q');
+      go(`/admin?q=${encodeURIComponent(String(q ?? ''))}`);
+    });
     for (const a of document.querySelectorAll('.tabs a')) {
       a.addEventListener('click', (ev) => { ev.preventDefault(); go(a.getAttribute('href')); });
     }
@@ -279,9 +348,22 @@
         return;
       }
       if (openPanel.tagName === 'FORM' && ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); submit(openPanel); }
+      // An admin dialog: digits pick a reason; no key submits it (desk-admin §5: the final button has no key).
+      if (openPanel.classList.contains('admin-dialog') && /^[1-9]$/.test(ev.key) && !typing(ev.target)) {
+        const r = openPanel.querySelector(`input[name="preset"][data-n="${ev.key}"]`);
+        if (r) { ev.preventDefault(); r.checked = true; r.dispatchEvent(new Event('change')); }
+      }
       return;
     }
     if (typing(ev.target) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.key === '/' && $('#admin-q')) { ev.preventDefault(); $('#admin-q').focus(); return; }
+    if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && $('.admin-results a')) {
+      const links = [...document.querySelectorAll('.admin-results a')];
+      const i = links.indexOf(document.activeElement);
+      const next = links[ev.key === 'ArrowDown' ? Math.min(links.length - 1, i + 1) : Math.max(0, i - 1)];
+      if (next) { ev.preventDefault(); next.focus(); }
+      return;
+    }
     if (ev.key === ' ') {
       const src = $('.source-text');
       if (src) { ev.preventDefault(); src.scrollBy({ top: src.clientHeight * 0.8 }); }
@@ -299,7 +381,7 @@
       }
       return;
     }
-    const k = ev.key === '?' ? '?' : ev.key.toLowerCase();
+    const k = ev.key === '?' ? '?' : ev.key === 'Escape' ? 'esc' : ev.key.toLowerCase();
     const b = document.querySelector(`button[data-key="${CSS.escape(k)}"]`);
     if (b) { ev.preventDefault(); if (!b.disabled) b.click(); }
   });

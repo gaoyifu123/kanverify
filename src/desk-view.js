@@ -10,6 +10,7 @@
 // page language. The candidate queue keeps its layout: a quote's translation only for a third-language original.
 
 import { JURY_ROUTES, roundMembers } from './jury.js';
+import { SITE_LABELS, siteDate, siteShortDate } from './site.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -127,11 +128,11 @@ function header({ today: t, counts, current, position }) {
   ];
   return `<header class="desk-head"><div class="desk">
 <span class="brand">KANVERIFY review desk</span>
-<nav aria-label="Queues"><ul class="tabs">${tab('verdict', '/verdicts', 'Verdicts', counts.verdicts)}${tab('candidate', '/candidates', 'Candidates', counts.candidates)}</ul></nav>
+<nav aria-label="Queues"><ul class="tabs">${tab('verdict', '/verdicts', 'Verdicts', counts.verdicts)}${tab('candidate', '/candidates', 'Candidates', counts.candidates)}<li><a href="/admin"${current === 'admin' ? ' aria-current="page"' : ''}>Admin</a></li></ul></nav>
 <div class="head-end">
 ${position ? `<span>Item ${esc(position.n)} of ${esc(position.of)}</span>` : ''}
 <details class="today-pop"><summary>Today</summary><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></details>
-${current === 'verdict' ? `<button type="button" data-key="l" data-lang-toggle class="tertiary"><span data-pl-only="en">Page language: English</span><span data-pl-only="fr">Page language: French</span> ${kbd('L')}</button>` : ''}
+${current === 'verdict' || current === 'admin' ? `<button type="button" data-key="l" data-lang-toggle class="tertiary"><span data-pl-only="en">Page language: English</span><span data-pl-only="fr">Page language: French</span> ${kbd('L')}</button>` : ''}
 </div>
 </div></header>`;
 }
@@ -160,11 +161,18 @@ ${help(queue, votes)}
 }
 
 function help(queue, votes = 0) {
-  const rows = queue === 'candidate'
+  const rows = queue === 'admin' ? ADMIN_KEYS : queue === 'candidate'
     ? [['A', 'accept'], ['F', 'apply the proposed fixes and accept'], ['E', 'edit, then accept (Tab between fields, Ctrl+Enter saves, Esc cancels)'], ['R', 'reject (1–4 picks the reason, Enter confirms)'], ['S', 'skip'], ['Z', 'undo the last step (press again to go further back)'], ['O', 'open the archived original'], ['Space', 'scroll the archived text'], ['Q', 'go to the verdict queue'], ['?', 'this list']]
-    : [['C', 'confirm and publish, written at once (decision 0027; a mistake is corrected by a new ledger version)'], ...(votes > 0 ? [[votes === 1 ? '1' : `1–${votes}`, 'adopt vote n']] : []), ['E', 'edit the summary (and verdict)'], ['B', 'send back (1–4, a sentence, Enter)'], ['K', 'send back: a source has the wrong kind'], ['T', 'tick an official publisher on its first use'], ['O', 'open the original PDF'], ['X', 'reject the item (never-published items only)'], ['S', 'skip'], ['Z', 'undo the last step (not a confirmation: that can only be withdrawn)'], ['U', 'show or hide "considered, not used"'], ['P', 'show or hide the source passage'], ['L', 'switch the page language between English and French (summaries, criteria, what is missing), and show or hide the translations of a French or English quote and excerpts'], ['Q', 'go to the candidate queue'], ['?', 'this list']];
+    : [['C', 'confirm and publish, written at once (decision 0027; a mistake is corrected by a new ledger version)'], ...(votes > 0 ? [[votes === 1 ? '1' : `1–${votes}`, 'adopt vote n']] : []), ['E', 'edit the summary (and verdict)'], ['B', 'send back (1–4, a sentence, Enter)'], ['K', 'send back: a source has the wrong kind'], ['T', 'tick an official publisher on its first use'], ['O', 'open the original PDF'], ['X', 'reject the item (never-published items only; a published item is withdrawn in Admin)'], ['S', 'skip'], ['Z', 'undo the last step (not a confirmation: that can only be withdrawn)'], ['U', 'show or hide "considered, not used"'], ['P', 'show or hide the source passage'], ['L', 'switch the page language between English and French (summaries, criteria, what is missing), and show or hide the translations of a French or English quote and excerpts'], ['Q', 'go to the candidate queue'], ['?', 'this list']];
   return `<div class="panel dialog" id="help-panel" role="dialog" aria-label="Keyboard shortcuts" hidden><h2>Keyboard shortcuts</h2><dl class="meta">${rows.map(([k, t]) => `<div><dt>${kbd(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl><p class="muted">Keys work when the cursor is not in a text field. Esc closes.</p></div>`;
 }
+
+// design/desk-admin.md §10.
+const ADMIN_KEYS = [
+  ['/', 'focus the search field'], ['↑ ↓, Enter', 'move through the results, open one'], ['R', 'correct in Verdicts, or reopen a withdrawn item to publish it again'],
+  ['W', 'open the withdraw dialog; the withdrawal itself has no key'], ['1–4', 'pick a reason in a withdraw dialog'], ['Esc', 'close the dialog, or back to the results'],
+  ['Z', 'undo the last log-only step (a reopen); never a withdrawal'], ['L', 'switch the page language of summaries'], ['Q', 'go to Verdicts'], ['?', 'this list'],
+];
 
 function reasonsPanel({ id, action, title, reasons, preset = null, noteLabel, noteValue = '', extra = '' }) {
   return `<form class="panel reasons dialog" id="${esc(id)}" data-action="${esc(action)}" role="dialog" aria-label="${esc(title)}" hidden>
@@ -552,6 +560,13 @@ ${dialogFoot('Ctrl+Enter save · Esc discard. The publication check runs again a
 </form>`;
 }
 
+/** desk-admin §4, §7: one muted line on an item reopened from Admin, saying what is public now. */
+function reopenLine(r) {
+  if (!r) return '';
+  if (r.withdrawn) return `<p class="muted reopened">Withdrawn on ${esc(longDate(r.since))} with the reason “<span lang="en">${esc(r.noteEn)}</span>”. C publishes it again; the withdrawal stays in its public history.</p>`;
+  return `<p class="muted reopened">Reopened for correction from Admin. Public now: ${verdictChip(r.verdict)} (since ${esc(longDate(r.since))}). C writes a new public version; the history will say what changed.</p>`;
+}
+
 const QUOTE_CHARS = 200;
 /** A batch key as shown: the pack folder relative to data/candidates, or the vague and hedged items. */
 const batchLabel = (key) => (key === 'direct' ? 'vague or hedged items (no pack)' : String(key).replace(/^pack:/, ''));
@@ -679,6 +694,7 @@ ${coverage ? `<details><summary>Coverage per cited source</summary><p class="mut
       : '<p class="muted">Nothing to publish yet.</p>';
   const decision = `<section class="card decision" aria-labelledby="decision-title">
 <h1 id="decision-title">What C will publish</h1>
+${reopenLine(v.reopen)}
 <div class="split split-5-7">
 <div>${statusLine(v)}${js.pick || !after.verdict ? '<p class="no-verdict">No verdict yet</p>' : `<p>${verdictChip(after.verdict.verdict, true)}</p>`}<p class="muted">${js.pick && !v.stale ? '' : chosenLine(v, js)}</p></div>
 <div>${summary}
@@ -772,6 +788,7 @@ ${promiseCard(d, c, v, {
   })}
 <section class="card decision" aria-labelledby="decision-title">
 <h1 id="decision-title">What C will publish</h1>
+${reopenLine(v.reopen)}
 <div class="split split-5-7">
 <div>${statusLine(v)}<p>${verdictChip('unverifiable', true)}</p><p class="muted">a ${esc(vague.toLowerCase())} item can only be “Unverifiable”; the reason is yours</p></div>
 <div><h2>Why this cannot be checked</h2>${reason}
@@ -820,4 +837,188 @@ function passageUnit(units, quote) {
   const norm = (s) => String(s).replace(/\s+/g, '');
   const q = norm(quote);
   return units.units.find((u) => norm(u.text).includes(q))?.unit ?? units.units[0]?.unit ?? null;
+}
+
+// ---------------------------------------------------------------- Admin (design/desk-admin.md, decision 0029)
+//
+// What is public about an item or a person now, from the ledger snapshot only, and the three things to do about it.
+// No red anywhere (§2.3): the final withdrawal button is the ordinary primary style, armed by the page.
+
+/** Public reason presets, French first (§5, §6.2). `{n}` is the number of the item repeated. */
+export const ITEM_PRESETS = [
+  ['La citation n’a pas pu être rapprochée de la source indiquée.', 'The quote could not be matched to the source cited.'],
+  ['Cette fiche reprend la fiche n° {n}.', 'This item repeats item {n}.'],
+  ['Cette déclaration n’entre pas dans le champ décrit dans notre méthode.', 'This statement falls outside the scope described in our method.'],
+  ['', ''],
+];
+export const SUBJECT_PRESETS = [
+  ['Ces fiches ont été attribuées à une personne qui n’entre pas dans le champ décrit dans notre méthode.', 'These items were attributed to a speaker outside the scope described in our method.'],
+  ['La source de ces fiches n’a pas pu être confirmée comme les propos publiés de la personne.', 'The source of these items could not be confirmed as the speaker’s own published words.'],
+  ['', ''],
+];
+const KIND_LABEL = { person: 'Person', party: 'Party', government: 'Government', institution: 'Institution' };
+const ADMIN_QUOTE_CHARS = 140;
+const cut = (q, n) => (q.length > n ? `${q.slice(0, n).trimEnd()}…` : q);
+
+function adminItemLink(x) {
+  const chip = x.status === 'withdrawn' ? '<span class="muted">Withdrawn</span>' : verdictChip(x.verdict);
+  return `<a href="/admin?item=c${esc(x.id)}"><span class="mono">#${esc(x.id)}</span> · ${esc(x.subject)} · ${chip} · <q lang="${esc(x.lang)}">${esc(cut(String(x.quote ?? ''), ADMIN_QUOTE_CHARS))}</q> · <b>${esc(x.word)}</b></a>`;
+}
+const adminItemRow = (x) => `<li>${adminItemLink(x)}</li>`;
+function adminSubjectRow(x) {
+  return `<li><a href="/admin?subject=${esc(x.id)}">${esc(x.name)} · ${esc(KIND_LABEL[x.kind] ?? x.kind)} · ${esc(x.published)} published · ${esc(x.withdrawn)} withdrawn${x.held ? ' · held' : ''}</a></li>`;
+}
+const more50 = (shown, total) => (total > shown ? `<p class="muted">Showing ${shown} of ${total}; narrow the search.</p>` : '');
+
+function adminSearchBox(q) {
+  return `<form class="admin-search" role="search" data-admin-search>
+<label class="label" for="admin-q">Find a published item or person</label>
+<input id="admin-q" name="q" type="search" value="${esc(q ?? '')}" placeholder="Item number, person, or words from the quote" autocomplete="off">
+</form>`;
+}
+
+function adminHomeBody(d) {
+  const r = d.search;
+  let results = '';
+  if (r && !r.items.length && !r.subjects.length) {
+    results = `<p>Nothing published matches “${esc(r.q)}”. Items not yet published are in the Verdicts and Candidates queues.</p>`;
+  } else if (r) {
+    results = `${r.subjects.length ? `<section class="card"><h2>People and bodies</h2><ul class="admin-results">${r.subjects.map(adminSubjectRow).join('')}</ul>${more50(r.subjects.length, r.subjectTotal)}</section>` : ''}
+${r.items.length ? `<section class="card"><h2>Items</h2><ul class="admin-results">${r.items.map(adminItemRow).join('')}</ul>${more50(r.items.length, r.itemTotal)}</section>` : ''}`;
+  }
+  const reopened = d.reopened.length ? `<section class="card"><h2>Reopened for correction</h2><ul>${d.reopened.map((x) => `<li>${adminItemLink(x)} <button type="button" data-href="/verdicts?item=c${esc(x.id)}" class="tertiary">Open in Verdicts</button> <button type="button" data-admin-act="cancel_reopen" data-item="c${esc(x.id)}" class="tertiary">Cancel reopen</button></li>`).join('')}</ul></section>` : '';
+  const held = d.held.length ? `<section class="card"><h2>Held subjects</h2><ul>${d.held.map((x) => `<li>${esc(x.name)} · held since ${esc(x.held.since)} · ${esc(x.unpublished)} not yet published · <a href="/admin?subject=${esc(x.id)}">Release hold…</a></li>`).join('')}</ul></section>` : '';
+  const line = (x) => {
+    const head = `${esc(x.at)} · ${esc(x.text)}${x.note ? ` · “${esc(cut(String(x.note), 60))}”` : ''}${x.missing ? ' · <b>not in the ledger</b>' : ''}`;
+    return x.items ? `<li><details><summary>${head}</summary><p class="mono">${x.items.map((i) => `#${esc(i)}`).join(' ')}</p></details></li>` : `<li>${head}</li>`;
+  };
+  const recent = d.recent.length ? `<section class="card"><h2>Recent admin actions</h2><ul>${d.recent.map(line).join('')}</ul></section>` : '';
+  return `${adminSearchBox(d.q)}${results}${reopened}${held}${recent}`;
+}
+
+/** The public body of a snapshot: speaker, quote, verdict with its summary and numbered evidence, together (§2.1). */
+function snapshotBody(s, standard) {
+  const c = s.claim;
+  const v = s.verdict;
+  const role = plInline(c.speaker_role_fr, c.speaker_role_en);
+  const oq = v.open_question_fr || v.open_question_en ? `<div class="oq"><span class="label">What is missing</span>${plCopies(v.open_question_fr, v.open_question_en, 'version')}</div>` : '';
+  const evidence = (s.evidence ?? []).map((e, i) => `<li><span class="mono">[${i + 1}]</span> <span lang="${esc(e.lang)}">${esc(e.title ?? `source ${e.source_id}`)}</span> · ${esc(e.publisher ?? '?')} · ${esc(e.published_on ? longDate(e.published_on) : 'no date')}</li>`).join('');
+  return `<p><b>${esc(s.subject?.name ?? '')}</b>${role ? ` · ${role}` : ''}</p>
+${quoteBlock(c.quote_original, c.lang)}
+<p class="muted">${esc(longDate(c.said_on))} · <span lang="${esc(s.origin?.lang)}">${esc(s.origin?.title ?? '')}</span>, ${esc(c.source_locator ?? '')}</p>
+<p>${verdictChip(v.verdict, true)}</p>
+${plCopies(v.summary_fr, v.summary_en, 'summary')}
+${oq}
+${rulesLine(v, standard).replace(/ Correct them with .*?\.<\/p>$/, '</p>')}
+<h3>Evidence</h3>${evidence ? `<ol class="excerpts">${evidence}</ol>` : '<p class="muted">No evidence cited.</p>'}`;
+}
+
+function historyLines(history) {
+  const what = (h) => (h.kind === 'withdrawn' ? `Withdrawn · “${esc(h.note)}”` : h.kind === 'first' ? `First published · ${verdictChip(h.verdict)}`
+    : h.kind === 'again' ? `Published again · ${verdictChip(h.verdict)}` : h.kind === 'changed' ? `Changed from ${verdictChip(h.was)} to ${verdictChip(h.verdict)}`
+      : `Same verdict, republished · ${verdictChip(h.verdict)}`);
+  return `<h2>Public history</h2><ol>${history.map((h) => `<li>${esc(h.date)} · ${what(h)} <span class="muted">(ledger entry #${esc(h.id)})</span></li>`).join('')}</ol>`;
+}
+
+/** The withdrawn notice as the site renders it (src/site.js claimPage and correctionsPage), in both languages. */
+function publicNotice(date, id, notes) {
+  const lang = (l) => {
+    const L = SITE_LABELS[l];
+    return `<div lang="${l}"><p class="muted">${esc(L.itemNo(id))} · ${esc(L.withdrawnLabel)}</p><p><b>${esc(L.withdrawnH1)}</b></p><p class="muted">${esc(L.withdrawnOn(siteDate(date, l)))}</p><p data-preview="${l}">${esc(notes?.[l] ?? '')}</p></div>`;
+  };
+  const corr = (l) => `<span lang="${l}">“${esc(siteShortDate(date, l))} · ${esc(SITE_LABELS[l].itemWithdrawn(id))} · <span data-preview="${l}">${esc(notes?.[l] ?? '')}</span>”</span>`;
+  return `${lang('fr')}${lang('en')}<p class="muted">Corrections page: ${corr('fr')} / ${corr('en')}</p>`;
+}
+
+/** A3, A5: presets, both public texts, the preview from the site's strings, and a final button with no key (§5, §6). */
+function withdrawDialog({ id, scope, title, presets, labels, attrs, date, previewId, intro = '', arming = '', finalText }) {
+  const radio = (p, i) => `<li><label><input type="radio" name="preset" value="${i + 1}" data-n="${i + 1}" data-fr="${esc(p[0])}" data-en="${esc(p[1])}"> ${i + 1} ${labels[i]}</label></li>`;
+  return `<div class="panel dialog admin-dialog" id="${esc(id)}" data-scope="${esc(scope)}" ${attrs} role="dialog" aria-label="${esc(title)}" hidden>
+<h2>${esc(title)}</h2>
+${intro}
+<ol class="presets">${presets.map(radio).join('')}</ol>
+<div class="grid-2">
+<div><label class="label" for="${esc(id)}-fr">Public reason, French</label><textarea id="${esc(id)}-fr" name="note_fr" rows="3" lang="fr"></textarea></div>
+<div><label class="label" for="${esc(id)}-en">Public reason, English</label><textarea id="${esc(id)}-en" name="note_en" rows="3" lang="en"></textarea></div>
+</div>
+<p class="muted">Say what is wrong with the record, not why anyone said it.</p>
+<section class="preview" aria-label="Preview"><h3>Preview: what the public will see</h3>${publicNotice(date, previewId, null)}</section>
+${arming}
+<p class="muted">This cannot be undone. ${scope === 'item' ? 'The item can' : 'Each item can'} be published again later; the withdrawal stays in its history.</p>
+<p class="form-error" role="alert" hidden></p>
+<p><button type="button" class="primary" data-admin-final disabled>${esc(finalText)}</button> <button type="button" data-close>${kbd('Esc')} cancel</button></p>
+</div>`;
+}
+
+function adminItemBody(d) {
+  const x = d.item;
+  if (!x) return `${adminSearchBox('')}<p>Item ${esc(d.itemId)} has never been published. Items not yet published are in the Verdicts and Candidates queues.</p>`;
+  const withdrawn = x.status === 'withdrawn';
+  const head = `<p class="muted">Item #${esc(x.id)} · ${withdrawn ? 'Withdrawn' : 'Published'} · first published ${esc(x.firstPublished)} · current version ${esc(x.since)} (ledger entry #${esc(x.entry)})</p>`;
+  const held = x.held ? `<p class="ok-line">This subject is held since the withdrawal of ${esc(x.held.since)}: <a href="/admin?subject=${esc(x.held.subject)}">release the hold</a> before reopening.</p>` : '';
+  const reopened = x.reopened ? `<p class="ok-line">Reopened ${withdrawn ? 'to publish again' : 'for correction'}: <a href="/verdicts?item=c${esc(x.id)}">open it in Verdicts</a>.</p>` : '';
+  let body;
+  if (withdrawn) {
+    body = `<section class="card"><p>Withdrawn on ${esc(longDate(x.since))} (ledger entry #${esc(x.entry)})</p>
+<p lang="fr">${esc(x.notes.fr)}</p><p lang="en">${esc(x.notes.en)}</p>
+<h2>The public notice</h2>${publicNotice(x.since, x.id, x.notes)}</section>
+<section class="card"><h2>What was public before (not shown on the site)</h2>${snapshotBody(x.snap, d.standard)}</section>`;
+  } else {
+    body = `<section class="card">${snapshotBody(x.snap, d.standard)}
+<p class="muted">To change the evidence, open it in Verdicts and send it back (${kbd('B')}).</p></section>
+${x.changed.length ? `<p class="ok-line">The workspace differs from what is public: ${x.changed.map(esc).join(', ')}. Correcting it opens it in Verdicts with these changes.</p>` : ''}`;
+  }
+  const reopen = (text) => button({ key: 'R', text, primary: true, disabled: !!x.held }).replace('<button ', `<button data-admin-act="reopen" data-item="c${esc(x.id)}" data-entry="${esc(x.entry)}" `);
+  const bar = actionsBar([
+    withdrawn ? reopen('Reopen to publish again') : reopen('Correct in Verdicts'),
+    ...(withdrawn ? [] : [button({ key: 'W', text: 'Withdraw this item…', open: 'withdraw-panel' })]),
+    button({ key: 'Esc', text: 'Back to results', href: '/admin' }),
+    button({ key: 'Z', text: 'Undo', undo: true, spacer: true }), button({ key: 'Q', text: 'Verdicts', href: '/verdicts' }), button({ key: '?', text: 'Keys', open: 'help-panel' }),
+  ]);
+  const dialog = withdrawn ? '' : withdrawDialog({
+    id: 'withdraw-panel', scope: 'item', title: `Withdraw item #${x.id} from the public record`, presets: ITEM_PRESETS, date: d.date, previewId: x.id,
+    labels: [esc(ITEM_PRESETS[0][1]), `This item repeats item #<input type="text" inputmode="numeric" name="repeats" size="6" aria-label="Number of the item it repeats" autocomplete="off">.`, esc(ITEM_PRESETS[2][1]), 'Other (write both texts)'],
+    attrs: `data-item="c${esc(x.id)}" data-entry="${esc(x.entry)}"`, finalText: `Withdraw item #${x.id} publicly`,
+  });
+  return `${adminSearchBox('')}${head}${held}${reopened}${body}<section class="card">${historyLines(x.history)}</section>${bar}${dialog}`;
+}
+
+function adminSubjectBody(d) {
+  const x = d.subject;
+  if (!x) return `${adminSearchBox('')}<p>There is no subject ${esc(d.subjectId)}.</p>`;
+  const word = x.kind === 'person' ? 'person' : (KIND_LABEL[x.kind] ?? x.kind).toLowerCase();
+  const n = x.dryRun.length;
+  const head = `<section class="card"><h1>${esc(x.name)}</h1><p class="muted">${esc(KIND_LABEL[x.kind] ?? x.kind)} · ${esc(x.published)} published · ${esc(x.withdrawn)} withdrawn · ${esc(x.unpublished)} not yet published (in the queues)</p>
+${x.held ? `<p class="ok-line">Held since the withdrawal of ${esc(x.held.since)}: the desk will not confirm this ${esc(word)}'s items until the hold is released.</p>` : ''}</section>`;
+  const list = `<section class="card"><h2>Items with a ledger entry</h2>${x.items.length ? `<ul class="admin-results">${x.items.map(adminItemRow).join('')}</ul>` : '<p class="muted">None.</p>'}</section>`;
+  const bar = actionsBar([
+    ...(n > 0 ? [button({ key: 'W', text: `Withdraw all ${n} published items…`, open: 'withdraw-subject-panel' })] : []),
+    ...(x.held ? ['<button type="button" data-open="release-panel">Release hold…</button>'] : []),
+    button({ key: 'Esc', text: 'Back to results', href: '/admin' }), button({ key: 'Q', text: 'Verdicts', href: '/verdicts', spacer: true }), button({ key: '?', text: 'Keys', open: 'help-panel' }),
+  ]);
+  const dry = `<p>These ${n} items are public now and would each get their own withdrawal:</p>
+<ul class="dry-run">${x.dryRun.map((i) => `<li><span class="mono">#${esc(i.id)}</span> ${verdictChip(i.verdict)} <q lang="${esc(i.lang)}">${esc(cut(String(i.quote), 80))}</q></li>`).join('')}</ul>
+${x.reopened.length ? `<p>Reopened, ended by this withdrawal: ${x.reopened.map((i) => `<span class="mono">#${esc(i)}</span>`).join(' ')}. Reopen again after releasing the hold if needed.</p>` : ''}
+${x.unpublished ? `<p>Also: ${esc(x.unpublished)} item${x.unpublished === 1 ? '' : 's'} of ${esc(x.name)} ${x.unpublished === 1 ? 'is' : 'are'} not yet published (in the queues). They will be held: the desk will not confirm them until you release the hold here.</p>` : ''}`;
+  const list64 = JSON.stringify(x.dryRun.map((i) => ({ item: `c${i.id}`, entry: i.entry })));
+  const subjectDialog = n > 0 ? withdrawDialog({
+    id: 'withdraw-subject-panel', scope: 'subject', title: `Withdraw every published item of ${x.name}`, presets: SUBJECT_PRESETS, date: d.date, previewId: x.dryRun[0].id,
+    labels: [esc(SUBJECT_PRESETS[0][1]), esc(SUBJECT_PRESETS[1][1]), 'Other (write both texts)'], intro: dry,
+    attrs: `data-subject="${esc(x.id)}" data-count="${esc(n)}" data-list="${esc(list64)}"`,
+    arming: `<p class="muted">The same reason on ${n} item pages and ${n} lines of the Corrections page.</p><div><label class="label" for="withdraw-count">Type the number of items to withdraw</label><input id="withdraw-count" name="count" type="text" inputmode="numeric" size="6" autocomplete="off"></div>`,
+    finalText: `Withdraw ${n} items publicly`,
+  }) : '';
+  const release = x.held ? `<div class="panel dialog admin-dialog" id="release-panel" data-scope="release" data-subject="${esc(x.id)}" role="dialog" aria-label="Release the hold" hidden>
+<h2>Release the hold on ${esc(x.name)}</h2>
+<label class="label" for="release-note">Why (one sentence, internal, not public)</label><input id="release-note" name="note" type="text" autocomplete="off">
+<p class="form-error" role="alert" hidden></p>
+<p><button type="button" class="primary" data-admin-final disabled>Release the hold</button> <button type="button" data-close>${kbd('Esc')} cancel</button></p>
+</div>` : '';
+  return `${adminSearchBox('')}${head}${list}${bar}${subjectDialog}${release}`;
+}
+
+export function renderAdminPage(d) {
+  const body = `<div class="admin">${d.view === 'item' ? adminItemBody(d) : d.view === 'subject' ? adminSubjectBody(d) : adminHomeBody(d)}</div>`;
+  const title = d.view === 'item' ? `Admin · item ${d.itemId}` : d.view === 'subject' ? `Admin · ${d.subject?.name ?? 'subject'}` : 'Admin';
+  return page({ ...d, title, queue: 'admin', item: d.view === 'item' ? `c${String(d.itemId).replace(/^c/, '')}` : null, body });
 }
