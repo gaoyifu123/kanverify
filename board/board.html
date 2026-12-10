@@ -7,35 +7,34 @@
   There are only four statuses, used site-wide: done · doing · todo (not started) · wait (waiting for you)
   The founder's replies under "Waiting on you" are not here; they live in the board's database (collection answers, document name is the item id).
 -->
-<script type="application/json" id="board-data">
-{
+<script type="application/json" id="board-data">{
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-10 14:56:01",
+    "updated": "2026-12-10 19:43:13",
     "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "Board back after two weeks. 79 evidence packs wait for you at the desk (33 new from batch 4 + 46 re-voted under rules 0.9). First local site build: 48 confirmed items, FR + EN, not deployed. New this week: Admin page in the desk (correct / withdraw). Checkpoint 15 Dec: count ready items; launch about 23 Dec. Nothing is published."
+    "headline": "Desk session done: 75 items confirmed today, 87 in the ledger. Rules 0.10 (SK-1) and judge-0.10 merged into main, with two new OC-4 examples after the desk. Next: re-vote 156, 169, 170 under 0.10, then rebuild the site. Checkpoint 15 Dec; launch about 23 Dec. Nothing is published."
   },
   "counts": [
     {
-      "label": "Packs at the desk",
-      "value": "79",
-      "target": "33 batch 4 + 46 re-voted (rules 0.9); every round closed, cited excerpts translated"
+      "label": "Confirmed items",
+      "value": "87",
+      "target": "In the ledger; 75 confirmed at the desk on 10 Dec. Site rebuild next"
     },
     {
-      "label": "Confirmed items",
-      "value": "48",
-      "target": "In the first local site build (9 Dec); rebuild after the desk"
+      "label": "Waiting for a vote",
+      "value": "4",
+      "target": "156, 169, 170 to re-vote under 0.10; 77 has no jury round yet"
     },
     {
       "label": "Tests",
-      "value": "573",
-      "target": "All passing"
+      "value": "578",
+      "target": "All passing on main"
     },
     {
       "label": "Jury",
       "value": "3",
-      "target": "Codex + Claude on subscription, Mistral by hand through Le Chat on every pack (0026); majority decides (0023)"
+      "target": "Codex + Claude on subscription, Mistral by hand through Le Chat (0026); majority decides (0023)"
     }
   ],
   "done": [
@@ -97,27 +96,16 @@
     "Batch 4: 33 new packs fetched, cut, voted by 3 judges and translated (7 claims have no official source: no pack)",
     "First real site build, local only: 157 files, 48 items, FR + EN, checked at phone width",
     "Admin page in the desk: correct, withdraw an item, withdraw a person (0029), reviewed, merged to main",
-    "Rules 0.10 (SK-1, decision 0030) built and passed Fable review and re-check; 578 tests; waits for merge after the desk"
+    "Rules 0.10 (SK-1, decision 0030) built and passed Fable review and re-check; 578 tests; waits for merge after the desk",
+    "Desk session of 10 Dec: 75 items confirmed under rules 0.9; two sided with the one-judge minority, both traced to OC-4 not applied by two judges",
+    "Rules 0.10 (SK-1) and judge-0.10 merged into main (10 Dec); 3f gained two OC-4 examples after a Fable check"
   ],
   "next": [
-    "You: desk review of the 79 packs (start with: node src/desk.js)",
-    "After your desk session: merge rules 0.10, rewrite criteria of 169 and 170 (state to keep), re-vote them (Mistral by hand, 2 packs)",
+    "Me: DB backup, rewrite criteria of 169 and 170 (state to keep), then new jury round for 156, 169, 170 (you: Mistral by hand, 3 packs)",
     "Then: rebuild the site and fix the French title elision (\"d'Emmanuel\")",
-    "15 Dec checkpoint: count ready items; cut scope if under about 50",
-    "Phase 2: c24 (PDF page count) and c168 (IMF JSON source), both your call",
-    "Before promoting: hosting choice and the lawyer question"
+    "15 Dec checkpoint: count ready items; cut scope if under about 50"
   ],
   "needs": [
-    {
-      "id": "desk-1210",
-      "t": "Desk review: 79 packs waiting",
-      "d": "33 batch-4 packs and 46 packs re-voted under rules 0.9. Unanimous rounds confirm in one click (0027); split rounds one by one. Several packs list criteria questions in their gaps: answer them at the desk. Start with: node src/desk.js. Tell me when a session is done and I rebuild the site.",
-      "options": [
-        "Done a session",
-        "Not this week"
-      ],
-      "placeholder": "How far you got, or questions from the gaps"
-    },
     {
       "id": "note",
       "t": "Anything else to tell me",
@@ -921,9 +909,9 @@
     },
     {
       "id": "0030",
-      "t": "A promise to keep a state must hold every day of the period: one change in force that cuts or worsens it = did not come true, final, even if undone (rules 0.10, SK-1; promises only). Fable reviewed, all findings closed. Merged after the desk finishes under 0.9",
+      "t": "A promise to keep a state must hold every day of the period: one change in force that cuts or worsens it = did not come true, final, even if undone (rules 0.10, SK-1; promises only). Fable reviewed, all findings closed. Merged into main on 10 Dec, after the desk",
       "by": "You decided in chat (10 Dec)",
-      "s": "in_progress"
+      "s": "done"
     }
   ],
   "open": [
@@ -944,8 +932,7 @@
       "d": "Sources 51 (wrong document), 55 and 57 (duplicates) must never go to a cutter; source 67 needs a new fetch; c46 fails the verbatim check on 2 excerpts (to investigate)."
     }
   ]
-}
-</script>
+}</script>
 
 <style>
 /* Layout: a fixed view-switch bar on top, one view shown at a time below; each view is a diagram plus a little text.
