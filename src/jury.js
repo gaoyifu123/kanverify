@@ -779,6 +779,17 @@ export function voteContext(packPath, packSha256) {
   return { packSha256, promptVersion, systemSha256, today: problem ? null : header.made, problem };
 }
 
+/**
+ * Why a vote is not about the current judge input (team/run/judge.md, decision 0014): it counts only while its
+ * prompt version, system text and judge-input date are the current judge input's. Null when they are.
+ * Used where a round is closed and where the desk reads one, so a stale vote never gets into a round.
+ */
+export function staleVoteProblem(vote, ctx) {
+  if (vote?.promptVersion === ctx.promptVersion && vote?.system_sha256 === ctx.systemSha256 && vote?.judge_input_made === ctx.today) return null;
+  return `stale: made for the judge input of ${vote?.judge_input_made ?? '(no date)'} (${vote?.promptVersion ?? 'no prompt version'}), `
+    + `not the current one of ${ctx.today} (${ctx.promptVersion}); redo`;
+}
+
 function readPack(db, packPath, checkOptions) {
   const bytes = readFileSync(packPath);
   const pack = JSON.parse(bytes.toString('utf8'));
@@ -905,7 +916,13 @@ export async function runPackVotes(db, packPath, {
       continue;
     }
     // Decision 0026: a hand vote is never asked for by the program; the founder is told how to make it.
-    if (channel === 'manual') { outcomes.push({ provider, channel, byHand: byHandLine(packPath, provider) }); continue; }
+    // Its vote file, if any, is not valid on the judge input just made: moved aside like a program member's,
+    // so it cannot stay counting and `take` needs no --replace.
+    if (channel === 'manual') {
+      const aside = supersedeVote(packPath, provider, channel);
+      outcomes.push({ provider, channel, byHand: byHandLine(packPath, provider), ...(aside && { superseded: basename(aside) }) });
+      continue;
+    }
     // Before anything changes: a missing key or tool means no vote, the earlier one stays where it is.
     const missing = unavailable(route.ask, askOptions);
     if (missing) { outcomes.push({ provider, channel, skipped: missing }); continue; }
@@ -1126,6 +1143,7 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
   const votes = [];
   const leftOut = [];
   const notText = [];
+  const staleVotes = [];
   for (const f of readdirSync(dir).filter((n) => n.startsWith(`${stem}.vote-`) && n.endsWith('.json')).sort()) {
     const b = readFileSync(join(dir, f));
     let vote = null;
@@ -1138,6 +1156,9 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
     // Only votes of the members that are on go into a round (the same test as tally and the desk).
     if (juryVoteProblems(vote, f, stem).length > 0) { leftOut.push(`${f} (not a vote of a jury member)`); continue; }
     if (!on.some((m) => m.provider === vote.provider)) { leftOut.push(`${f} (${vote.provider} is off in the jury settings)`); continue; }
+    // A vote made for another judge input (an earlier date, prompt or system text) is not a vote of this round.
+    const stale = ctx.problem ? null : staleVoteProblem(vote, ctx);
+    if (stale) { staleVotes.push(`${f} is ${stale}`); continue; }
     // The file's exact text goes into the round line too, so a later re-vote that overwrites the file
     // cannot lose this round's vote (decision 0003: every vote is recorded). The text must be the file
     // byte for byte: strict UTF-8, byte order mark kept, hashing back to the file's sha256.
@@ -1152,6 +1173,7 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
     votes.push({ file: f, sha256, text, provider: vote.provider, channel: vote.channel, model: vote.model });
   }
   if (ctx.problem) return { closed: null, problem: `round not closed: ${ctx.problem}`, leftOut };
+  if (staleVotes.length > 0) return { closed: null, problem: `round not closed: ${staleVotes.join('; ')}`, leftOut };
   if (notText.length > 0) {
     return { closed: null, problem: `round not closed: vote file ${notText.join(', ')} is not UTF-8 text, so its text cannot be recorded exactly; rewrite it as UTF-8`, leftOut };
   }

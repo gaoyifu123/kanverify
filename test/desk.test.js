@@ -2568,3 +2568,20 @@ test('admin review 4: a logged withdrawal is "in the ledger" only if that entry 
   appendFileSync(s.logPath, `${JSON.stringify({ id: 'forged', at: '2026-11-22T11:00:00+00:00', by: 'founder', queue: 'admin', item: 'c1', action: 'withdraw', scope: 'item', claim_id: 1, publication_id: entry, note_fr: 'x', note_en: 'y' })}\n`);
   assert.match(s.desk.adminPage(), /Withdrew item #1 · “x” · <b>not in the ledger<\/b>/);
 });
+
+test('stale vote (c156): a closed round holding a vote made for an earlier judge input is not ingested; the stop says redo', (t) => {
+  const s = setup(t);
+  importOne(s);
+  // Three votes on the judge input of 2026-11-22; then the judge input is made again and two members vote anew.
+  writePack(s, ['came_true', 'came_true', 'came_true'], { close: false, made: '2026-11-22' });
+  writePack(s, ['came_true', 'came_true'], { close: false, made: '2026-11-23' });
+  assert.match(closeRound(packPathOf(s), { jury: JURY_WITH_GEMINI }).problem, /c1\.vote-gemini-api\.json is stale: made for the judge input of 2026-11-22/);
+  // A round line closed before the fix (as c156 round 3 was): the desk refuses it too.
+  forceRound(packPathOf(s), ['c1.vote-anthropic-subscription.json', 'c1.vote-gemini-api.json', 'c1.vote-openai-subscription.json'], [
+    { provider: 'openai', channel: 'subscription', model: 'model-openai' }, { provider: 'anthropic', channel: 'subscription', model: 'model-anthropic' },
+    { provider: 'gemini', channel: 'api', model: 'model-gemini' },
+  ]);
+  const [item] = s.desk.verdictQueue().items;
+  assert.match(item.p.roundProblems.join(), /vote file c1\.vote-gemini-api\.json is stale: made for the judge input of 2026-11-22 \(.+\); redo/);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM jury_votes').get().n, 0, 'nothing of the round is written to jury_votes');
+});

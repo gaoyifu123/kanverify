@@ -1254,3 +1254,41 @@ test('0026 (f): the repository settings put Mistral on the manual channel', () =
   assert.deepEqual([mistral.channel, mistral.model, mistral.route], ['manual', 'le-chat', { ask: null, via: 'manual' }]);
   assert.throws(() => loadJury(jury({ openai: { channel: 'manual', model: 'x' } })), /openai: no manual adapter yet/);
 });
+
+// ---------------------------------------------------------------- 2026-12-10 bug: c156 round 3 closed on a stale hand vote
+
+test('stale vote (c156): closeRound refuses a vote made for an earlier judge input or another prompt, and says why', (t) => {
+  const m = manualSetup(t, '2026-11-22');
+  takeFor(m, m.answer);
+  // `vote` makes the judge input again on a later day; the two program members vote anew, the hand vote stays.
+  writeFileSync(join(m.s.packDir, 'c1.judge-input.md'), judgeInputText(m.s.pack, m.packSha256, '2026-11-23'));
+  const base = voteFor(m.s, m.packSha256, { judge_input_made: '2026-11-23', created_at: new Date().toISOString() });
+  writeFileSync(voteFileName(m.packPath, 'anthropic', 'subscription'), JSON.stringify(base));
+  writeFileSync(voteFileName(m.packPath, 'openai', 'subscription'), JSON.stringify({ ...base, provider: 'openai', via: 'codex-cli', model: 'gpt-6.2-sol', ...CODEX_VOTE_FACTS }));
+  const r = closeRound(m.packPath, { jury: MANUAL_JURY });
+  assert.equal(r.closed, null);
+  assert.match(r.problem, /round not closed: c1\.vote-mistral-manual\.json is stale: made for the judge input of 2026-11-22 \(.+\); redo/);
+  assert.deepEqual(readRounds(m.packPath), []);
+  // Same date, another prompt version: stale too (decision 0014: a vote is bound to its prompt and rules).
+  takeFor(m, m.answer, { replace: true });
+  writeFileSync(voteFileName(m.packPath, 'openai', 'subscription'), JSON.stringify({ ...base, provider: 'openai', via: 'codex-cli', model: 'gpt-6.2-sol', ...CODEX_VOTE_FACTS, promptVersion: 'judge-0.1' }));
+  assert.match(closeRound(m.packPath, { jury: MANUAL_JURY }).problem, /c1\.vote-openai-subscription\.json is stale: made for the judge input of 2026-11-23 \(judge-0\.1\), not the current one of 2026-11-23 \(judge-0\.10\); redo/);
+  assert.deepEqual(readRounds(m.packPath), []);
+});
+
+test('stale vote (c156): vote makes the judge input again and moves the hand vote it made stale aside', async (t) => {
+  const m = manualSetup(t, '2026-11-22');
+  takeFor(m, m.answer);
+  const settings = jury({ anthropic: { channel: 'off', model: null }, mistral: { channel: 'manual', model: 'le-chat' } });
+  const outcomes = await runPackVotes(m.s.db, m.packPath, {
+    jury: settings, today: '2026-11-23', checkOptions: m.s.opts,
+    askOptions: { adapters: { codex: createCodexAdapter({ run: fakeRun(m.answer) }) }, env: {} },
+  });
+  const mistral = outcomes.find((o) => o.provider === 'mistral');
+  assert.match(mistral.byHand, /^mistral votes by hand/);
+  assert.match(mistral.superseded, /^c1\.superseded-\d{8}T\d{6}-\d+\.vote-mistral-manual\.json$/);
+  assert.equal(existsSync(manualFile(m)), false);
+  // The hand vote can be taken again without --replace, and then the round closes.
+  takeFor(m, m.answer);
+  assert.equal(closeRound(m.packPath, { jury: settings }).closed.round, 1);
+});

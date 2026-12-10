@@ -26,7 +26,7 @@ import { DEFAULT_EVIDENCE_DIR, evidencePath } from './archive.js';
 import { openDatabase } from './db.js';
 import { candidateProblems, checkVerbatim } from './extract.js';
 import { confirm, hasUnconfirmedChanges, publicationBlockers, withdraw } from './ledger.js';
-import { juryVoteProblems, readRounds, roundMembers, roundsFileName, sameCompanyProblems, voteContext } from './jury.js';
+import { juryVoteProblems, readRounds, roundMembers, roundsFileName, sameCompanyProblems, staleVoteProblem, voteContext } from './jury.js';
 import { publisherKey, sameSessionProblem, sessionsRecorded } from './rules.js';
 import {
   DEFAULT_TEXT_DIR, PACK_PROMPT_PATH, VERDICTS, checkCandidatesFile, checkPack, checkVote, excerptCited, readTranslations, sha256Of, sourceUnits, textSha256,
@@ -684,6 +684,9 @@ export function createDesk({
       // The same test as tally and closeRound: a jury member's vote, of a member of the jury the round was closed under.
       const identity = juryVoteProblems(vote, f, stem);
       const problems = [...identity, ...(ctx.problem ? [ctx.problem] : checkVote(vote, pack, checked, ctx))];
+      // A round holding a vote made for another judge input was closed wrongly (c156, 2026-12-10): none of it is written.
+      const stale = ctx.problem ? null : staleVoteProblem(vote, ctx);
+      if (stale) roundProblems.push(`vote file ${f} is ${stale}`);
       if (identity.length === 0 && !members.includes(vote.provider)) problems.push(`${vote.provider} is not in the jury round ${closed.round} was closed under; not counted`);
       // Decision 0012 A2: a vote from the session that cut the pack is not independent; a pack with no program-stamped session counts no vote.
       const session = sameSessionProblem(pack, vote);
