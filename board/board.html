@@ -11,9 +11,9 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-10 19:43:13",
+    "updated": "2026-12-10 21:28:09",
     "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "Desk session done: 75 items confirmed today, 87 in the ledger. Rules 0.10 (SK-1) and judge-0.10 merged into main, with two new OC-4 examples after the desk. Next: re-vote 156, 169, 170 under 0.10, then rebuild the site. Checkpoint 15 Dec; launch about 23 Dec. Nothing is published."
+    "headline": "156, 169, 170 re-voted under rules 0.10: three votes each, in agreement, ready at the desk. Two jury bugs fixed (stale vote counted; Le Chat line breaks refused). Next: automate the Mistral step so you stop copy-pasting. Checkpoint 15 Dec; launch about 23 Dec. Nothing is published."
   },
   "counts": [
     {
@@ -22,13 +22,13 @@
       "target": "In the ledger; 75 confirmed at the desk on 10 Dec. Site rebuild next"
     },
     {
-      "label": "Waiting for a vote",
-      "value": "4",
-      "target": "156, 169, 170 to re-vote under 0.10; 77 has no jury round yet"
+      "label": "Waiting at the desk",
+      "value": "3",
+      "target": "156, 169, 170: re-voted under 0.10, ready; 77 has no jury round yet"
     },
     {
       "label": "Tests",
-      "value": "578",
+      "value": "585",
       "target": "All passing on main"
     },
     {
@@ -98,14 +98,37 @@
     "Admin page in the desk: correct, withdraw an item, withdraw a person (0029), reviewed, merged to main",
     "Rules 0.10 (SK-1, decision 0030) built and passed Fable review and re-check; 578 tests; waits for merge after the desk",
     "Desk session of 10 Dec: 75 items confirmed under rules 0.9; two sided with the one-judge minority, both traced to OC-4 not applied by two judges",
-    "Rules 0.10 (SK-1) and judge-0.10 merged into main (10 Dec); 3f gained two OC-4 examples after a Fable check"
+    "Rules 0.10 (SK-1) and judge-0.10 merged into main (10 Dec); 3f gained two OC-4 examples after a Fable check",
+    "Re-vote of 156, 169, 170 under rules 0.10 (10 Dec); criteria of 169, 170 rewritten broad as the quote",
+    "Jury fixes merged (10 Dec): no round closes on a stale vote; Le Chat escaped line breaks accepted without editing replies"
   ],
   "next": [
-    "Me: DB backup, rewrite criteria of 169 and 170 (state to keep), then new jury round for 156, 169, 170 (you: Mistral by hand, 3 packs)",
+    "You: desk for 156, 169, 170",
     "Then: rebuild the site and fix the French title elision (\"d'Emmanuel\")",
     "15 Dec checkpoint: count ready items; cut scope if under about 50"
   ],
   "needs": [
+    {
+      "id": "desk-1211",
+      "t": "Desk: 3 items re-voted under 0.10",
+      "d": "156 (no tax on tips), 169 (Social Security and Medicare, no cuts), 170 (retirement age). Three votes each, all agree. Start with: cd C:\\Users\\gaoyi\\Desktop\\KANVERIFY; node src/desk.js",
+      "options": [
+        "Done",
+        "Later"
+      ],
+      "placeholder": "Anything that looked wrong"
+    },
+    {
+      "id": "mistral-auto",
+      "t": "Stop doing the Mistral votes by hand?",
+      "d": "Today every pack needs you to paste it into Le Chat. Options: (A) a Mistral API key in .env, small pay-per-use cost, fully automatic; (B) I paste into Le Chat for you through the browser while you are signed in, free, slower; (C) keep it as it is. My recommendation: A (principle 7), if the cost is acceptable to you (principle 8, self-funded).",
+      "options": [
+        "A: API key",
+        "B: you drive Le Chat",
+        "C: keep by hand"
+      ],
+      "placeholder": "Budget limit, or other ideas"
+    },
     {
       "id": "note",
       "t": "Anything else to tell me",
