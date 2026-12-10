@@ -42,7 +42,9 @@ export function packPromptVersion(path = PACK_PROMPT_PATH) {
   return loadPrompt(path).version;
 }
 // pack-0.4 only relaxed reading (decision 0025): a pack cut under pack-0.3 read more, never less, so it stays valid.
-const EARLIER_PACK_VERSIONS = Object.freeze(['pack-0.3']);
+// pack-0.5 only adds the SK-1 lapse excerpts (decision 0030), which matter only for promises to keep a state (claims
+// 168-170; the packs of 169 and 170 already excerpt Public Law 119-21), so pack-0.4 packs stay valid too.
+const EARLIER_PACK_VERSIONS = Object.freeze(['pack-0.3', 'pack-0.4']);
 
 export const VERDICTS = Object.freeze(['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true']);
 // Same three classes as publication_checks in db/schema.sql; with ORIGIN_KINDS, every row of

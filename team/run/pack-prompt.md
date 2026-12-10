@@ -1,6 +1,6 @@
 # Evidence pack prompt
 
-Version: pack-0.4
+Version: pack-0.5
 
 <!-- Notes for people. Not part of the rules.
 
@@ -40,7 +40,7 @@ start or end at a sentence or unit boundary are flagged at the desk, not refused
 
 A change to this file is reviewed by Fable 5.2 like the judge prompt (team/README.md, "When to use Fable 5.2", item 4).
 Change the version line with every edit: checkPack refuses a pack started under another version (it also accepts
-pack-0.3, which pack-0.4 only relaxes).
+pack-0.3, which pack-0.4 only relaxes, and pack-0.4, see pack-0.5).
 
 pack-0.1 (2026-11-23): first version.
 pack-0.2 (2026-11-23): after Fable review 6 (A1-A10). The program writes the header (claim, given sources, session,
@@ -67,6 +67,10 @@ declared read, and every source with units not read says in one line what was sk
 it). Rule 1d: an untranscribed or flagged unit stops the pack only when the cutter needs it;
 a needed table page is filled with `node src/pack.js transcribe-table` (no model). This reverses the stricter line of
 pack-0.2 after Fable review 5 (risk 1); the jury, the desk and the published sources are the mitigation.
+pack-0.5 (2026-12-10, decision 0030, verdict standard 0.10 SK-1): rule 5a, for a promise to keep a state, excerpt every
+change in force during the period, even if later undone, with its date of effect. Packs cut under pack-0.4 stay valid:
+this is the only change and it matters only for promises to keep a state (claims 168-170; the packs of 169 and 170
+already excerpt Public Law 119-21).
 -->
 
 You cut one evidence pack for KANVERIFY, a public record of promises and predictions made by public figures and
