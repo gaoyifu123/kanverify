@@ -898,18 +898,18 @@ function withUntranscribedPage3(s) {
   writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), missing_units: [3] }));
 }
 
-test('D23: packs started under pack-0.3 stay valid under pack-0.4; any other version is refused', (t) => {
+test('D23, SK-1: packs started under pack-0.3 or pack-0.4 stay valid under pack-0.5; any other version is refused', (t) => {
   const s = setup(t);
-  assert.equal(PACK_VERSION, 'pack-0.4');
-  for (const v of ['pack-0.3', 'pack-0.4']) {
+  assert.equal(PACK_VERSION, 'pack-0.5');
+  for (const v of ['pack-0.3', 'pack-0.4', 'pack-0.5']) {
     const p = clone(s.pack);
     p.header.prompt_version = v;
     assert.deepEqual(checkPack(s.db, p, s.opts).problems, [], v);
   }
-  for (const v of ['pack-0.2', 'pack-0.5', null]) {
+  for (const v of ['pack-0.2', 'pack-0.6', null]) {
     const p = clone(s.pack);
     p.header.prompt_version = v;
-    assert.match(checkPack(s.db, p, s.opts).problems.join(), /is not the current pack prompt pack-0\.4 nor pack-0\.3; start the pack again/, String(v));
+    assert.match(checkPack(s.db, p, s.opts).problems.join(), /is not the current pack prompt pack-0\.5 nor pack-0\.3, pack-0\.4; start the pack again/, String(v));
   }
 });
 

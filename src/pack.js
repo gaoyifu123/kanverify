@@ -29,7 +29,7 @@ import { candidateProblems, checkVerbatim, htmlToParagraphs, loadPrompt, normali
 import { textRefusal } from './ai/index.js';
 import { isLegifranceSource, legifranceToUnits } from './legifrance.js';
 import {
-  REVERSAL_TYPES, deadlineProblem, filled, futureEvidence, renunciationAdmitted, renunciationProblems, renunciationRefusal,
+  OFFICIAL_KINDS, REVERSAL_TYPES, deadlineProblem, filled, futureEvidence, renunciationAdmitted, renunciationProblems, renunciationRefusal,
   twoIndependent,
 } from './rules.js';
 import { loadStandard, rulesAppliedProblems } from './standard.js';
@@ -42,12 +42,14 @@ export function packPromptVersion(path = PACK_PROMPT_PATH) {
   return loadPrompt(path).version;
 }
 // pack-0.4 only relaxed reading (decision 0025): a pack cut under pack-0.3 read more, never less, so it stays valid.
-const EARLIER_PACK_VERSIONS = Object.freeze(['pack-0.3']);
+// pack-0.5 only adds the SK-1 lapse excerpts (decision 0030), which matter only for promises to keep a state (claims
+// 168-170; the packs of 169 and 170 already excerpt Public Law 119-21), so pack-0.4 packs stay valid too.
+const EARLIER_PACK_VERSIONS = Object.freeze(['pack-0.3', 'pack-0.4']);
 
 export const VERDICTS = Object.freeze(['unverifiable', 'pending', 'to_evaluate', 'came_true', 'partly_came_true', 'not_came_true']);
 // Same three classes as publication_checks in db/schema.sql; with ORIGIN_KINDS, every row of
-// source_kinds (a test keeps them equal).
-export const OFFICIAL_KINDS = Object.freeze(['law', 'gazette', 'statistic', 'budget', 'parliament', 'court', 'audit', 'official']);
+// source_kinds (a test keeps them equal). OFFICIAL_KINDS lives in src/rules.js: the deadline rule (SK-1) needs it.
+export { OFFICIAL_KINDS };
 export const INDEPENDENT_KINDS = Object.freeze(['media', 'dataset_study']);
 export const EVIDENCE_KINDS = Object.freeze([...OFFICIAL_KINDS, ...INDEPENDENT_KINDS, 'renunciation']);
 const ORIGIN_KINDS = ['platform', 'statement'];
@@ -768,7 +770,7 @@ export function voteProblems(vote, claim, docs, texts, today, { withinUnit = fal
   };
   const cited = evidence.map((e) => byId.get(e?.source_id)?.meta).filter(Boolean);
   const admitted = cited.filter((m) => renunciationAdmitted(m, said, verdict));
-  const late = deadlineProblem(claim, verdict, today, admitted.some((m) => m.published_on <= today));
+  const late = deadlineProblem(claim, verdict, today, admitted.some((m) => m.published_on <= today), { rulesApplied: vote.rules_applied, cited });
   if (late) problems.push(late);
   problems.push(...renunciationProblems(said, docs.map((d) => d.meta), cited, verdict, vote.rules_applied, today));
   const future = futureEvidence(cited, today);

@@ -1153,10 +1153,13 @@ function claimPage(lang, m, claim) {
   const jury = (s.jury || []).filter((j) => Number.isInteger(v.based_on_round) && j.round === v.based_on_round);
   const juryBlock = juryLineHtml(lang, c.id, cur, v, jury);
 
-  // I4: the date after the chip, by verdict.
+  // I4: the date after the chip, by verdict. An outcome confirmed on or before the deadline (EA-1, RN-1, SK-1)
+  // stands as of the day it was confirmed, not as of a deadline still to come.
   const dl = c.deadline ? `<time datetime="${c.deadline}">${fmtShort(c.deadline, lang)}</time>` : null;
+  const early = c.deadline && cur.date <= c.deadline;
+  const asOf = early ? `<time datetime="${cur.date}">${fmtShort(cur.date, lang)}</time>` : dl;
   const when = !dl || v.verdict === 'unverifiable' ? ''
-    : v.verdict === 'to_evaluate' ? L.deadlineShort(dl) : v.verdict === 'pending' ? L.dueShort(dl) : L.asOfShort(dl);
+    : v.verdict === 'to_evaluate' ? L.deadlineShort(dl) : v.verdict === 'pending' ? L.dueShort(dl) : L.asOfShort(asOf);
 
   // "Based on, in date order" (I9–I11, S2, S3, S5).
   const o = s.origin;

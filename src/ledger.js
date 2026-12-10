@@ -31,7 +31,7 @@ const NEEDS_VERDICT = new Set(['verdict_fits_verifiability', 'summary_stated', '
  */
 function deadlineBlocker(db, claimId, today) {
   const claim = db.prepare('SELECT type, verifiability, deadline, said_on FROM claims WHERE id = ?').get(claimId);
-  const verdict = db.prepare('SELECT id, verdict FROM verdicts WHERE claim_id = ?').get(claimId);
+  const verdict = db.prepare('SELECT id, verdict, rules_applied FROM verdicts WHERE claim_id = ?').get(claimId);
   if (!claim || !verdict) return null;
   const sources = db
     .prepare('SELECT s.id, s.kind, s.published_on FROM verdict_evidence e JOIN sources s ON s.id = e.source_id WHERE e.verdict_id = ?')
@@ -39,7 +39,14 @@ function deadlineBlocker(db, claimId, today) {
   // RN-1 row 5: a cited renunciation of the promise, in its window and not dated after today, lets
   // not_came_true come before the deadline. The ledger sees only the cited evidence, never the pack file.
   const renounced = sources.some((s) => renunciationAdmitted(s, claim, verdict.verdict) && s.published_on <= today);
-  const problems = [futureEvidence(sources, today), deadlineProblem(claim, verdict.verdict, today, renounced)].filter(Boolean);
+  let rulesApplied = null;
+  try {
+    rulesApplied = JSON.parse(verdict.rules_applied);
+  } catch {
+    // not a list of ids: rulesBlocker reports it, and SK-1 is then not named
+  }
+  // SK-1: a cited official document lets not_came_true come before the deadline when SK-1 is named.
+  const problems = [futureEvidence(sources, today), deadlineProblem(claim, verdict.verdict, today, renounced, { rulesApplied, cited: sources })].filter(Boolean);
   return problems.length > 0 ? problems.join('; ') : null;
 }
 
