@@ -40,6 +40,8 @@ export const DOMAINS = ['economy', 'tax', 'employment', 'health', 'education', '
   'agriculture', 'digital', 'culture', 'other'];
 const NB = String.fromCharCode(160); // no-break space
 const NNB = String.fromCharCode(0x202f); // narrow no-break space (components.md "Jury line": before each French colon)
+// French elision: de → d’, que → qu’ before a vowel or h ("Promesse d’Emmanuel Macron"). An aspirated h is not detected.
+const elide = (word, next) => `${/^[aeiouyhàâäéèêëîïôöûüœæ]/iu.test(next) ? `${word.slice(0, -1)}’` : `${word} `}${next}`;
 // The jury block names the company (components.md "Jury line", principle 8); the model shows only beside a company
 // that sits twice, and in the jury table (site-v3 I5, I16). A provider not in this table stops the build.
 const COMPANY = { anthropic: 'Anthropic', claude: 'Anthropic', openai: 'OpenAI', codex: 'OpenAI', gemini: 'Google', mistral: 'Mistral AI' };
@@ -199,7 +201,7 @@ const T = {
     verdictsMean: 'Ce que signifient les verdicts',
     topic: 'Sujet', country: 'Pays', allCountries: 'Tous', order: 'Ordre', byName: 'Par nom', byItems: 'Par nombre d’éléments',
     noneTopic: `Aucune fiche sur ce thème${NB}: `,
-    itemNo: (id) => `Élément ${id}`, by: (type, name, date) => `${type} de ${name}, ${date}`,
+    itemNo: (id) => `Élément ${id}`, by: (type, name, date) => `${type} ${elide('de', name)}, ${date}`,
     translFrom: (name) => `Traduction ${/^[aeiouéèêâîôûy]/i.test(name) ? 'de l’' : 'du '}${name}`,
     original: (name) => `Original (${name})`,
     missing: 'Ce qui manque', openQuestion: 'Question en suspens',
@@ -246,7 +248,7 @@ const T = {
     fullRecordItem: (id) => `Fiche complète, élément ${id}`,
     asOf: (t) => `verdicts au ${t}`,
     coverage: (n, m, name) =>
-      `${n === 1 ? 'Cette fiche provient' : `Ces ${n}${NB}fiches proviennent`} ${m === 1 ? 'd’un document, présenté' : `de ${m}${NB}documents, présentés`} ci-dessous avec les fiches tirées de ${m === 1 ? 'celui-ci' : 'chacun'}. Les propos ${/^[aeiouyhàâéèêîôû]/i.test(name) ? 'd’' : 'de '}${name} tenus hors de ${m === 1 ? 'ce document' : 'ces documents'} ne sont pas enregistrés ici.`,
+      `${n === 1 ? 'Cette fiche provient' : `Ces ${n}${NB}fiches proviennent`} ${m === 1 ? 'd’un document, présenté' : `de ${m}${NB}documents, présentés`} ci-dessous avec les fiches tirées de ${m === 1 ? 'celui-ci' : 'chacun'}. Les propos ${elide('de', name)} tenus hors de ${m === 1 ? 'ce document' : 'ces documents'} ne sont pas enregistrés ici.`,
     notScore: 'Ce sont des décomptes, pas un score.',
     itemsBySource: 'Fiches, selon l’endroit où elles ont été formulées',
     legifrance: 'Légifrance (base officielle)',
@@ -278,7 +280,7 @@ const T = {
     balanceSubCountry: `Gauche${NB}: à vérifier · Droite${NB}: vérifiées (par pays).`,
     balanceSubPerson: `Gauche${NB}: à vérifier · Droite${NB}: vérifiées.`,
     coverageDocs: (n, m, titles, name) =>
-      `${n === 1 ? 'Cet élément provient' : `Ces ${n}${NB}éléments proviennent`} ${m === 1 ? 'd’un document' : `de ${m}${NB}documents`} (${titles}). Tout ce que ${name} a dit en dehors de ${m === 1 ? 'ce document' : 'ces documents'} n’est pas consigné ici.`,
+      `${n === 1 ? 'Cet élément provient' : `Ces ${n}${NB}éléments proviennent`} ${m === 1 ? 'd’un document' : `de ${m}${NB}documents`} (${titles}). Tout ce ${elide('que', name)} a dit en dehors de ${m === 1 ? 'ce document' : 'ces documents'} n’est pas consigné ici.`,
     groupPublished: (d) => `Publié le ${d}`, groupBroadcast: (d) => `Diffusé le ${d}`,
     basedOnColon: `D’après${NB}: `, andLast: ', et ', deadlineColon: (d) => `Échéance${NB}: ${d}`,
     topicSub: (who, allPersons, n, countries) => [
@@ -298,7 +300,7 @@ const T = {
     histFirst: (v) => `Verdict publié pour la première fois${NB}: ${v}`, histChanged: (a, b) => `Verdict modifié par une personne${NB}: ${a} → ${b}`,
     histSame: (v) => `Verdict confirmé à nouveau par une personne${NB}: ${v}`, histMajority: (v) => `Verdict publié sur la majorité du jury d’IA${NB}: ${v}`,
     correctionsLead: (a) => `Liste chronologique des modifications et des éléments retirés des archives. Pour demander une correction, écrivez à ${a}. Merci d’indiquer le numéro de l’élément.`,
-    changedFromTo: (a, b) => `Verdict modifié de ${a} en ${b}.`, republished: (v) => `Publié à nouveau${NB}; verdict inchangé${NB}: ${v}.`,
+    changedFromTo: (a, b) => `Verdict modifié ${elide('de', a)} en ${b}.`, republished: (v) => `Publié à nouveau${NB}; verdict inchangé${NB}: ${v}.`,
     republishedPlain: 'Publié à nouveau.', itemWithdrawn: (id) => `Élément ${id} (retiré)`,
     contents: 'Sommaire',
   },
