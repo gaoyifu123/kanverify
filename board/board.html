@@ -11,9 +11,9 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-10 23:08:49",
+    "updated": "2026-12-10 23:12:39",
     "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "Selection reworked your way: topic → event → every claim about it, plus news-led group themes. 9 long-term topics and a 2027 roadmap by quarter wait for your approval, then a public roadmap page. Nothing is published."
+    "headline": "Roadmap revised to your rules: leadership handovers reviewed on both sides, a weekly hot-news scan, nothing too technical. Three questions wait for you. Nothing is published."
   },
   "counts": [
     {
@@ -113,13 +113,33 @@
   "needs": [
     {
       "id": "topics-roadmap",
-      "t": "Approve the 9 topics and the 2027 roadmap",
-      "d": "Topics: war and security; prices, money and crises; public finances; jobs and growth; energy and climate; elections and power; health; migration; technology and AI (governments only; AI labs stay out, principle 8). Q1: first verdicts on 2026 inflation and budget forecasts (France, US, UK), Russia-Ukraine opens, French candidates' programmes. Q2: French election and new government, 2026 fiscal outturns, a closed dossier on a past crisis. Q3: health, migration, NATO pledges. Q4: new budgets, COP pledges, AI pledges, review for 2028. Each event collects every eligible claim from all sides. Needs one small addition to the record: a 'dossier' (topic/event/group) to group items. Once approved: a public roadmap page (designer, then developer).",
+      "t": "Approve the 2027 roadmap (revised)",
+      "d": "Q1, handover reviews (both leaders, same rules): Biden → Trump; Trudeau → Carney (FR+EN); Starmer → Burnham; Quebec CAQ → PQ (FR); Macron's 2022 promises due May 2027 (FR). Q2, the French handover: main candidates' programmes, outgoing verdicts, winner's programme and ministers. Q3, topics people feel: Russia-Ukraine in plain words, housing, hospital waiting times, migration. Q4, new budgets: tax and energy-bill pledges, COP climate pledges, governments' AI pledges, 2028 review. Any handover during 2027 is added in its quarter. Weekly Monday news scan shows 'This week's hot spots' on this board with an Open button. Plain-language gate: an ordinary reader understands the claim in one sentence; no central-bank or technical forecasts unless bold and hard to call.",
       "options": [
         "Approve",
         "Approve with changes"
       ],
       "placeholder": "Topics to add or drop, order to change"
+    },
+    {
+      "id": "handover-term",
+      "t": "Leader changes mid-term (same party): is the outgoing leader's term over?",
+      "d": "Example: Starmer → Burnham (UK, July 2026). If yes, Starmer's undated promises are due now and get verdicts in Q1. If no, they stay with the government until the next election.",
+      "options": [
+        "Yes, his term is over",
+        "No, wait for the election"
+      ],
+      "placeholder": ""
+    },
+    {
+      "id": "plain-figures",
+      "t": "A politician's own deficit, debt or growth figure, said in plain words: allowed?",
+      "d": "E.g. 'the deficit will be under 3% in 2027'. Plain to say, but technical to check. Default: out until you say yes.",
+      "options": [
+        "Allow",
+        "Keep out"
+      ],
+      "placeholder": ""
     },
     {
       "id": "note",
