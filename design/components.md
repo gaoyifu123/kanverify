@@ -135,8 +135,11 @@ itself.
 FR `Jury d’IA : {Société} : {libellé du verdict} · …` (narrow no-break space before each French colon). Omitted in
 the last case of the table.
 
-- Name = the company, not the adapter or the model, from this fixed table (vendors named factually, none favoured,
-  principle 8). An unknown `provider` value stops the build.
+- **Superseded 2026-12-10:** jurors are now named by model, with their maker's logo, per "Juror names and logos"
+  below. The company table that follows is kept only as the source of each logo's accessible name and of the fallback
+  name. An unknown `provider` value still stops the build.
+- (Until 2026-12-10) Name = the company, not the adapter or the model, from this fixed table (vendors named factually,
+  none favoured, principle 8). An unknown `provider` value stops the build.
 
   | `provider` | Shown as |
   | --- | --- |
@@ -166,7 +169,134 @@ entry (it is the chronology; the line is the who).
 Cut (principle 5): any mark on rows and cards (a "2/2" there is a score without its basis, and the open row already
 says "Confirmed by a person"; jury data stays out of `index.json`); vendor colours or logos; per-member chips; model
 ids and prompt versions on the line (they stay in the layer's table); a jury count in the layer summary line
-(`jurySummary`) may stay as is.
+(`jurySummary`) may stay as is. (Logos: reversed by the founder on 2026-12-10, next section. Vendor colours stay cut.)
+
+## Juror names and logos (2026-12-10)
+
+Founder, 2026-12-10 (translated): "On the site, where the votes are shown, change from company names to model names.
+Don't write the exact point version. Each model gets its logo, plus the name, e.g. GPT 6, Opus 5, Mistral 4."
+
+This reverses "no logos" (DESIGN.md §6 and §8) for one place only: the maker's mark beside a juror. No other logo
+anywhere on the site.
+
+### Where it applies
+
+Every place the public site names a juror, and nowhere else:
+
+| Place | Before | After |
+| --- | --- | --- |
+| Jury block under the chip (I5), unanimous and split | vote pattern + "Anthropic" | logo + "Opus 5" + vote pattern |
+| "How it was decided" table, first column (I16) | "Anthropic" | logo + "Opus 5" |
+| Same table, third column "Model" | `claude-opus-5-5 · judge-0.10` (mono) | **unchanged** (see Objections: this is the record, not a label) |
+| Visually hidden vote text after each member | "Anthropic: Came true" via the name | the logo's accessible name + display name + vote, e.g. "Anthropic, Opus 5: Came true" |
+| Method page "Who decides" | "AI models from different companies" | **unchanged**: still true, names no vendor |
+
+Not affected: rows, cards, timeline, `index.json`, Corrections (none of them name jurors), the review desk (it keeps
+full model ids; it is a working tool, not the public record).
+
+### Display name: the rule
+
+Input: the vote's `provider` and `model` as they are in the ledger snapshot. Normalise the model id: lower case,
+spaces and underscores to `-`. Then the first matching line of this table wins. The table is data, one line per model
+family, so a new major version (`gpt-7.0`, `claude-opus-6`, `Mistral Large 5`, `gemini-4-pro`) maps with no change.
+A new *family* (e.g. a new OpenAI name that does not start with `gpt-`) needs one new line.
+
+| `provider` | Pattern on the normalised id | Shown | Logo | Maker (accessible name) |
+| --- | --- | --- | --- | --- |
+| openai, codex | `^gpt-(\d{1,2})(?!\d)` | GPT {n} | OpenAI Blossom | OpenAI |
+| anthropic, claude | `^claude-(opus\|sonnet\|haiku)-(\d{1,2})(?!\d)` | Opus {n} / Sonnet {n} / Haiku {n} | Claude mark | Anthropic |
+| anthropic, claude | `^claude-(\d{1,2})(?:-\d{1,2})?-(opus\|sonnet\|haiku)` (older order, `claude-3-5-sonnet`) | same | Claude mark | Anthropic |
+| mistral | `^mistral-(?:large\|medium\|small)-(\d{1,2})(?!\d)` | Mistral {n} | Mistral icon | Mistral AI |
+| gemini | `^gemini-(\d{1,2})(?!\d)` | Gemini {n} | not yet (see Logos) | Google |
+
+- `{n}` = the major version as an integer: `gpt-6.2-sol` → GPT 6; `claude-opus-5-5` → Opus 5; `Mistral Large 4` →
+  Mistral 4. Everything after the major number (point version, `-sol`, `-pro`, dates) is dropped on the label and kept
+  in the table's third column.
+- The number is one or two digits not followed by another digit, so date-stamped ids (`mistral-large-2411`) and
+  aliases (`mistral-large-latest`) never produce a fake version; they fall to the fallback.
+- Family words are written as the maker writes them: GPT upper case, Opus / Sonnet / Haiku / Mistral / Gemini with
+  a capital. One space before the number. Same string in French and English (proper names, not translated).
+- **Fallback, known provider, no matching line:** show the maker's name from the company table (e.g. "OpenAI") with
+  the maker's logo. Never guess a number. The build prints a warning naming the provider and the id, so someone adds a
+  line; it does not stop (the vote is still true and shown).
+- **Unknown provider:** the build stops, as today.
+- **Two members with the same display name in one counted round** (e.g. `claude-opus-5-5` via `anthropic` and
+  `claude-opus-5-1` via `claude`): add the full model id after the name in mono, as today: `Opus 5 (claude-opus-5-1)`.
+  If the full ids are also identical, the build stops: the jury rule is "different models" (team/README.md), and the
+  line could not tell the two votes apart.
+- **Order:** A–Z by display name, then by full model id. Today that reads GPT 6 · Mistral 4 · Opus 5. Never by
+  agreement, never the maker first because of who they are.
+
+### Anatomy and look
+
+Jury block member (`li`), left to right: **logo · name · vote pattern**.
+
+```html
+<li data-v="came_true">
+  <svg class="maker" width="16" height="16" viewBox="…" role="img" aria-label="OpenAI"><title>OpenAI</title>…</svg>
+  <span>GPT 6</span>
+  <svg class="swatch" … aria-hidden="true">…pattern of the vote…</svg>
+  <span class="visually-hidden">: Came true</span>
+</li>
+```
+
+- **Logo size:** 16 × 16 px box, mark centred, its own proportions (no stretching). The vote pattern stays 14 px, so
+  the two never read as the same kind of mark. Line height stays 24 px; no new size.
+- **Gaps:** logo to name 4 px (`--s1`); name to pattern 4 px; between members 24 px (`--s5`, as today).
+- **Colour:** the maker's **official single-colour mark**, never tinted, never in brand colour: the black version in the
+  light theme, the white version in the dark theme (the mark itself is pure black / pure white, as supplied; the name
+  next to it stays `--ink`). No gradient, no hue. Reason: brand colours would make the jurors the most colourful thing
+  on the page, above the verdict chip, and would set one maker apart from another (principle 3, DESIGN.md rule 2).
+- **Dissenting member (I6):** the name and pattern turn `--ink-2` as today; **the logo does not** (OpenAI and Mistral
+  forbid recolouring their marks; a grey logo is a recolour). The dissent is still marked by the muted name.
+- **Jury table first cell:** the same logo + name pair, same size and gap, no pattern (the verdict column has it in words).
+- **Placement in the split layout:** unchanged; the members line is the same `ul`.
+- **Phone:** members wrap as today; a member (logo + name + pattern) never breaks inside itself (`white-space: nowrap`
+  on the `li`).
+- **Focus and links:** the logo is not a link. Nothing links to a vendor site.
+
+### Accessible name and tooltip (where the maker stays)
+
+The maker's name is not shown as text on the page any more; it stays in two places so who judged is never hidden
+(principle 8):
+
+- The logo's accessible name: `role="img"` with `aria-label` and a `<title>` = the maker, identical in French and
+  English (proper names): **OpenAI**, **Anthropic**, **Mistral AI**, **Google**. A screen reader reads "OpenAI, GPT 6:
+  Came true" / « OpenAI, GPT 6 : Réalisée » (French colon spacing as today).
+- The `<title>` is also the hover tooltip on desktop. No custom tooltip component.
+- The full model id stays visible in the "How it was decided" table, third column, unchanged.
+
+Alt text is therefore the maker, not "logo of …": the mark stands for the maker, and "logo" adds nothing for a
+listener.
+
+### Logos: which mark, where from
+
+Store each mark as an SVG file in the repo (e.g. `src/site-assets/makers/{openai,claude,mistral}-{black,white}.svg`),
+with a sidecar note per file: source page, date fetched, file name inside the kit. The generator **inlines** the SVG into
+each page (no `<img>`, no request, no hotlink, works offline and from any host). Strip scripts, metadata and IDs on
+import; keep the paths unchanged. The developer fetches these; the designer did not download anything.
+
+| Maker | Mark to use | Official source | Notes from the page (checked 2026-12-10) |
+| --- | --- | --- | --- |
+| OpenAI | The Blossom (symbol only, no wordmark), black and white versions | https://openai.com/brand/ ("Download logos" in the Blossom section) | No colours may be added; use the approved colour format; keep the prescribed spacing; must not imply endorsement or misrepresent a relationship |
+| Anthropic | The Claude mark (the symbol, not the Anthropic wordmark: the name shown is a Claude model) | https://www.anthropic.com/press-kit (serves a zip from assets.claude.com; I did not open it) | Read the guidelines inside the kit before use; check that a single-colour black and white version exists. If the only mark is the terracotta one, raise it (see "all or none") |
+| Mistral AI | The **Icon**, Black and White versions (not the full lockup, not the gradient) | https://mistral.ai/brand | Prefers the gradient but offers Black / White icons; forbids recolouring, stretching, rotating, adding a frame, placing on a coloured background |
+| Google (Gemini) | Not now | Google's brand centre: https://partnermarketinghub.withgoogle.com/brands/google-gemini/brand-introduction/ | Assets appear to need an application to the Partner Marketing Hub. No Gemini vote is on the site; decide when one is |
+
+**All or none.** Every juror on the public site gets a logo, or none does. If a maker's mark cannot be used in single
+colour (or at all), no juror shows a logo until that is settled with the founder; we do not show some makers with marks
+and others without (principle 3, one ruler).
+
+### Content rules
+
+- The label is the model's family and major version, never a ranking word ("best", "latest"), never the company alone
+  unless it is the fallback.
+- The verdict and its basis stay with the juror: each member still carries its vote; the table still carries the full id
+  and the instructions version.
+- No per-model tallies, accuracy or agreement figures anywhere (unchanged; see Objections (d) of the jury line).
+
+Cut (principle 5): a legend of logos; logos on the method page; a "provided by" line; the maker's name as visible text
+next to every juror; vendor colours; a custom tooltip; Gemini's mark before Gemini votes.
 
 ## Principles relied on
 
@@ -174,6 +304,10 @@ ids and prompt versions on the line (they stay in the layer's table); a jury cou
 shown on rows too), 2 (summary line on every row and card; dated chain on the item page; the rules a verdict was
 judged by, in plain words, on its page), 3 again (one rule set, shown the same way for every verdict and person), 5 (one
 component per job, native `<details>` for the accordion: no script needed to open a row).
+Juror names and logos (2026-12-10): 8 (who judged stays visible: the maker as the logo's accessible name and tooltip,
+the full model id in the table), 3 (one naming rule and one single-colour treatment for every maker; all logos or
+none; A–Z order), 2 (the label is derived from the recorded id, never typed by hand), 5 (a data table, no new
+component, size or colour; Gemini's mark not added before Gemini votes).
 
 ## Objections and risks
 
@@ -206,5 +340,27 @@ component per job, native `<details>` for the accordion: no script needed to ope
   be untrue. (c) With two members, "divided" means one against one; readers may read it as a coin toss. The verdict
   is still the person's, which the sentence says. (d) Naming companies on every verdict invites "which AI is right
   most often" comparisons; per-vendor tallies are not shown anywhere (counts by verdict only).
+- **Juror names and logos (2026-12-10).** (a) *Names.* I followed the founder's examples, but "Opus 5" is weaker than
+  the other two: "GPT" and "Mistral" name their maker's family, "Opus" is only a tier word, and a reader who does not
+  know Claude learns nothing from it except via the logo. "Mistral 4" has the opposite problem: it drops "Large", a
+  different model size, not a point version. My recommendation is **GPT 6 · Claude Opus 5 · Mistral Large 4** (each
+  maker's own product name, minus the point version); it is one column of the table to change if the founder agrees.
+  (b) *Exact version.* The founder said not to write the point version; I kept the full model id in the "How it was
+  decided" table's third column, because that column is the record of what judged (principles 2 and 8) and the label
+  rule throws information away. If he meant the table too, the column becomes "Instructions" only. (c) *Brand rules.*
+  We use marks nominatively (to say which model voted), which brand pages allow only without implying endorsement or a
+  relationship; OpenAI's terms say the licence is revocable and asks for the "approved colour format". The black /
+  white rule above is my reading of what is allowed; nobody has checked it with a lawyer. A footer line ("Model names
+  and logos belong to their owners; their use does not imply endorsement.") would be the usual cover; I did not add it
+  (principle 5) but would if the founder wants belt and braces. (d) *External assets.* DESIGN.md and decision 0004
+  forbid third-party assets unless approved in `docs/decisions/`; the founder's words should be recorded there as a
+  decision before the developer imports the files (coordinator's job, not mine). (e) *Mistral's model is stated, not
+  reported.* Mistral votes are typed in by the founder (`model_reported: false`, `model_stated: "Mistral Large 4"`); the
+  label "Mistral 4" looks as certain as "GPT 6", which the API reported. Same today with the company name, but a version
+  number makes it look more exact. (f) *Small sizes.* At 16 px the Mistral pixel icon and the Claude mark lose detail
+  and may read as blobs in the dark theme; check at 100% and 200% zoom before shipping, and fall back to 20 px only if
+  both themes fail (24 px line height holds it). (g) *Stitch fidelity.* Stitch has no logos; adding them is a visible
+  change to I5. I put the vote pattern after the name (logo · name · pattern) rather than first, so two small marks
+  never sit side by side; if the founder wants Stitch's order kept, it is pattern · logo · name.
 - Decision 0013's amendment says decision 0014 is "removed in record format 12", while the code and 0014 itself show
   it is in force; I designed for "in force". The coordinator should reword the amendment.

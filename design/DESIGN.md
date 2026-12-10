@@ -103,7 +103,8 @@ screens ≥ 1024 px the item's summary and detail layers sit side by side.
 - Colour: paper, ink, a secondary ink, one ink-blue accent, and six muted verdict hues (stone, paper,
   ochre, blue, lavender, clay; numbers and contrast in `tokens.md`). Light and dark themes equal. Lists and
   timeline cards are white cards (8 px radius) on the paper background.
-- No photos, logos, flags, icons, mascots, meters. No motion.
+- No photos, logos, flags, icons, mascots, meters. No motion. One exception (founder, 2026-12-10): the maker's
+  single-colour mark beside each AI juror's model name, as specified in `components.md` "Juror names and logos".
 - Labels for domains, source kinds and other codes: tables below.
 
 ### Fixed labels
@@ -168,7 +169,7 @@ prints the default lists into the HTML; JavaScript only adds the timeline, chart
 
 Percentages, scores, ranks, meters; verdict colours that mean good or bad (green, red, traffic
 lights), colour without pattern and label, ticks, crosses; portraits, party colours,
-logos, flags; hero sections, carousels, pop-ups, share images; methodology on the home page; more than
+logos (except the jurors' maker marks, §6), flags; hero sections, carousels, pop-ups, share images; methodology on the home page; more than
 two type sizes or two weights; a tap that opens more than one phone screen; curated or "featured"
 items; paraphrased quotes; web fonts and third-party assets; lorem ipsum (mockups use bannered
 fictional data until confirmed records exist).
