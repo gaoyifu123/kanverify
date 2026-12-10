@@ -29,7 +29,7 @@ import { confirm, hasUnconfirmedChanges, publicationBlockers, withdraw } from '.
 import { juryVoteProblems, readRounds, roundMembers, roundsFileName, sameCompanyProblems, staleVoteProblem, voteContext } from './jury.js';
 import { publisherKey, sameSessionProblem, sessionsRecorded } from './rules.js';
 import {
-  DEFAULT_TEXT_DIR, PACK_PROMPT_PATH, VERDICTS, checkCandidatesFile, checkPack, checkVote, excerptCited, readTranslations, sha256Of, sourceUnits, textSha256,
+  DEFAULT_TEXT_DIR, PACK_PROMPT_PATH, VERDICTS, checkCandidatesFile, checkPack, checkVote, decodeEscapedBreaks, excerptCited, readTranslations, sha256Of, sourceUnits, textSha256,
   translationsFileName, voteProblems, writeJsonAtomic,
 } from './pack.js';
 import { renderAdminPage, renderCandidatePage, renderVerdictPage } from './desk-view.js';
@@ -344,7 +344,14 @@ export function evidenceOfVote(vote, pack, sourceLang, translations = new Map())
       excerpt_en: lang === 'en' ? null : filled(x.text_en) ? x.text_en : own.excerpt_en ?? null,
     };
   });
-  for (const e of loose) rows.push({ n: null, source_id: e.source_id, excerpt: e.excerpt, locator: e.locator, excerpt_fr: null, excerpt_en: null });
+  for (const e of loose) {
+    // Principle 2: a stored excerpt is the source's words. One with literal \n or \t that cites no pack excerpt would be
+    // stored with the backslash (the ledger does not re-check excerpts), so it is refused rather than stored or rewritten.
+    if (decodeEscapedBreaks(e.excerpt) !== e.excerpt) {
+      throw new DeskError(`an excerpt of source ${e.source_id} holds escaped line breaks (\\n or \\t) and matches no excerpt of the pack, so it cannot be stored word for word`);
+    }
+    rows.push({ n: null, source_id: e.source_id, excerpt: e.excerpt, locator: e.locator, excerpt_fr: null, excerpt_en: null });
+  }
   return rows;
 }
 
@@ -645,7 +652,8 @@ export function createDesk({
     open_question: vote.open_question_en ?? vote.open_question_fr ?? null, evidence_json: JSON.stringify(vote.evidence ?? []),
   });
   /** What identifies a round's votes: the counted votes, in a fixed order. */
-  const roundSig = (rows) => JSON.stringify(rows.map((r) => [r.provider, r.model, r.prompt_version, r.verdict, r.reasoning, r.open_question, r.evidence_json]).map((x) => JSON.stringify(x)).sort());
+  const rowKey = (r) => JSON.stringify([r.provider, r.model, r.prompt_version, r.verdict, r.reasoning, r.open_question, r.evidence_json]);
+  const roundSig = (rows) => JSON.stringify(rows.map(rowKey).sort());
 
   /**
    * A pack and the votes of its newest closed round (none without one). A vote file of the round that is
@@ -684,7 +692,7 @@ export function createDesk({
       // The same test as tally and closeRound: a jury member's vote, of a member of the jury the round was closed under.
       const identity = juryVoteProblems(vote, f, stem);
       const problems = [...identity, ...(ctx.problem ? [ctx.problem] : checkVote(vote, pack, checked, ctx))];
-      // A round holding a vote made for another judge input was closed wrongly (c156, 2026-12-10): none of it is written.
+      // A vote in the round is stale (made for another judge input; c156, 2026-12-10): none of the round is written.
       const stale = ctx.problem ? null : staleVoteProblem(vote, ctx);
       if (stale) roundProblems.push(`vote file ${f} is ${stale}`);
       if (identity.length === 0 && !members.includes(vote.provider)) problems.push(`${vote.provider} is not in the jury round ${closed.round} was closed under; not counted`);
@@ -747,6 +755,23 @@ export function createDesk({
 
   const isDirect = (claim) => ['vague', 'hedged'].includes(claim.verifiability);
 
+  /**
+   * Decision 0003 (every vote recorded): only votes written to jury_votes for the round count. A vote that did not
+   * count when the round was written (say, an escaped line break before 2026-12-10) and passes the checks now is not
+   * counted, so it can neither be adopted under that round nor lift it to two valid votes. Returns p, or a copy.
+   */
+  function recordedOnly(p, round, known) {
+    const recorded = known.find((r) => r.round === round);
+    if (!recorded || recorded.sig === p.validSig) return p;
+    const keys = new Set(JSON.parse(recorded.sig));
+    return {
+      ...p,
+      votes: p.votes.map((v) => (v.valid && !keys.has(rowKey(voteRow(v.vote)))
+        ? { ...v, valid: false, problems: [...v.problems, `this vote is not recorded in round ${round} (it did not count when the round was written); not counted`] }
+        : v)),
+    };
+  }
+
   /** Closed round id -> the claim round it was written as, from the desk log's round_ingested lines. */
   function ingestedRounds(entries) {
     const out = new Map();
@@ -805,7 +830,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
       else if (top && top.pack_sha256 === p.packSha256 && top.sig === p.validSig) round = top.round;
       // Written once, and only while every file of the round is as it was closed and some vote counts.
       else if (p.roundProblems.length === 0 && p.votes.some((v) => v.valid)) round = ingestRound(claim, p, known);
-      out.set(claimId, { claim, p, round, roundId: p.closed.id });
+      out.set(claimId, { claim, p: recordedOnly(p, round, known), round, roundId: p.closed.id });
     }
     // Vague and hedged claims: every one is an item, pack or not.
     for (const c of allClaims) if (isDirect(c)) out.set(c.id, { claim: c, p: null, round: null, roundId: null, direct: true });
@@ -817,6 +842,8 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const v = p.votes.find((x) => x.n === n);
     if (!v?.valid) throw new DeskError(`vote ${n} does not pass the program's checks and cannot be adopted`);
     const vote = v.vote;
+    // Before anything is written: evidenceOfVote may refuse an excerpt it cannot store word for word.
+    const evidence = evidenceOfVote(vote, p.pack, sourceLang, p.translations);
     const existing = db.prepare('SELECT id FROM verdicts WHERE claim_id = ?').get(claimId);
     // Decision 0014: the rules the vote names, under the standard its ids were checked against (the current one).
     const fields = [vote.verdict, vote.summary_fr ?? null, vote.summary_en ?? null, vote.open_question_fr ?? null, vote.open_question_en ?? null, round,
@@ -832,7 +859,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
       ).run(claimId, ...fields).lastInsertRowid);
     }
     const add = db.prepare('INSERT INTO verdict_evidence (verdict_id, source_id, excerpt, excerpt_fr, excerpt_en, locator) VALUES (?, ?, ?, ?, ?, ?)');
-    for (const e of evidenceOfVote(vote, p.pack, sourceLang, p.translations)) add.run(verdictId, e.source_id, e.excerpt, e.excerpt_fr, e.excerpt_en, e.locator);
+    for (const e of evidence) add.run(verdictId, e.source_id, e.excerpt, e.excerpt_fr, e.excerpt_en, e.locator);
   }
 
   /**

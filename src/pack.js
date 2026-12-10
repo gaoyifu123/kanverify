@@ -894,10 +894,11 @@ export function textSha256(text) {
 }
 
 /**
- * A judge's excerpt with the literal two-character escapes "\\n" and "\\t" turned into a line break and a tab.
- * Le Chat sometimes writes line breaks inside its JSON strings as "\\\\n" (2026-12-10, c156 and c169), so the
- * decoded excerpt holds a backslash and an n. Used only to match an excerpt not found as written; the vote keeps
- * the excerpt as the judge wrote it. Nothing else is decoded.
+ * A judge's excerpt with each backslash followed by n or t (two characters) turned into a line break or a tab.
+ * Le Chat sometimes escapes the line breaks in its JSON strings twice (2026-12-10, c156 and c169), so the parsed
+ * excerpt holds a backslash and an n. normalizeForMatch drops all whitespace, so for matching this amounts to
+ * removing those two characters. Used only to match an excerpt not found as written; the vote keeps the excerpt
+ * as the judge wrote it. Nothing else is decoded.
  */
 export function decodeEscapedBreaks(text) {
   return String(text ?? '').replace(/\\[nt]/g, (m) => (m === '\\n' ? '\n' : '\t'));

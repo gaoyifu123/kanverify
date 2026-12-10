@@ -871,6 +871,20 @@ export function supersedeVote(packPath, provider, channel, now = new Date()) {
   return aside;
 }
 
+/**
+ * Whether a vote file is a vote about this version of the pack made for another judge input than `ctx`'s: the
+ * votes closeRound refuses as stale. Anything else (not a vote, another pack version) is not touched (review F4).
+ */
+function isStaleFile(path, ctx) {
+  if (!existsSync(path)) return false;
+  try {
+    const vote = JSON.parse(readFileSync(path, 'utf8'));
+    return vote?.kind === VOTE_KIND && vote.pack_sha256 === ctx.packSha256 && staleVoteProblem(vote, ctx) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** The problems of a vote file read now, the checks tally makes (the judge input is the caller's, made just now). */
 function currentVoteProblems(path, stem, pack, checked, ctx) {
   let vote;
@@ -915,17 +929,18 @@ export async function runPackVotes(db, packPath, {
       outcomes.push({ provider, channel, skipped: `already has a valid vote on this pack, prompt and judge input of ${today}`, file: own });
       continue;
     }
+    // A member that is not asked now (by hand, or its key or tool is missing): its votes made for another judge input,
+    // on any channel, are moved aside, so a stale vote cannot stay to block the round, and `take` needs no --replace.
+    // Any other vote of it stays where it is.
+    const staleAside = () => {
+      const moved = VOTE_CHANNELS.filter((c) => isStaleFile(voteFileName(packPath, provider, c), ctx))
+        .map((c) => basename(supersedeVote(packPath, provider, c)));
+      return moved.length > 0 ? { superseded: moved.join(', ') } : {};
+    };
     // Decision 0026: a hand vote is never asked for by the program; the founder is told how to make it.
-    // Its vote file, if any, is not valid on the judge input just made: moved aside like a program member's,
-    // so it cannot stay counting and `take` needs no --replace.
-    if (channel === 'manual') {
-      const aside = supersedeVote(packPath, provider, channel);
-      outcomes.push({ provider, channel, byHand: byHandLine(packPath, provider), ...(aside && { superseded: basename(aside) }) });
-      continue;
-    }
-    // Before anything changes: a missing key or tool means no vote, the earlier one stays where it is.
+    if (channel === 'manual') { outcomes.push({ provider, channel, byHand: byHandLine(packPath, provider), ...staleAside() }); continue; }
     const missing = unavailable(route.ask, askOptions);
-    if (missing) { outcomes.push({ provider, channel, skipped: missing }); continue; }
+    if (missing) { outcomes.push({ provider, channel, skipped: missing, ...staleAside() }); continue; }
     // Right before the call, outside the try: if an old vote cannot be moved aside, stop rather than
     // leave it counting. Both channels: one company has one vote, whichever channel it came through.
     const superseded = VOTE_CHANNELS.map((c) => supersedeVote(packPath, provider, c)).filter(Boolean).map((f) => basename(f));

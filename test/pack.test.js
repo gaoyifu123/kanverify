@@ -1320,3 +1320,22 @@ test('escaped line breaks (Le Chat, c156/c169): an excerpt matched only after de
   // An excerpt found as written records nothing.
   assert.equal(takeFor(m, m.answer).vote.excerpts_matched_after_decoding_escapes, undefined);
 });
+
+test('review of fix/tally-stale-vote, item 3: a member skipped as unavailable has its stale vote moved aside, on every channel', async (t) => {
+  const m = manualSetup(t, '2026-11-22');
+  const base = voteFor(m.s, m.packSha256, { created_at: new Date().toISOString() });
+  writeFileSync(voteFileName(m.packPath, 'anthropic', 'subscription'), JSON.stringify(base));
+  // A stale Mistral vote on another channel than the manual one it now votes on.
+  writeFileSync(voteFileName(m.packPath, 'mistral', 'api'), JSON.stringify({ ...base, provider: 'mistral', channel: 'api', via: 'api' }));
+  const settings = jury({ openai: { channel: 'off', model: null }, mistral: { channel: 'manual', model: 'le-chat' } });
+  const outcomes = await runPackVotes(m.s.db, m.packPath, {
+    jury: settings, today: '2026-11-23', checkOptions: m.s.opts,
+    askOptions: { adapters: { claude: { name: 'claude', keyVar: null, documentTypes: [], missingTool: () => 'claude-cli: not installed', async call() { throw new Error('must not be called'); } } }, env: {} },
+  });
+  const anthropic = outcomes.find((o) => o.provider === 'anthropic');
+  assert.ok(anthropic.skipped, JSON.stringify(anthropic));
+  assert.match(anthropic.superseded ?? '', /vote-anthropic-subscription\.json/);
+  assert.equal(existsSync(voteFileName(m.packPath, 'anthropic', 'subscription')), false);
+  assert.match(outcomes.find((o) => o.provider === 'mistral').superseded ?? '', /vote-mistral-api\.json/);
+  assert.equal(existsSync(voteFileName(m.packPath, 'mistral', 'api')), false);
+});
