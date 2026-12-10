@@ -11,7 +11,7 @@ every batch. Steps marked **program** are commands; **agent** steps are dispatch
 | 3 | Transcribe PDFs | program | `node src/pack.js transcribe <id>` for each new PDF source (pdftotext on PATH) | `source-<id>-text.json` |
 | 4 | Cut packs | agent (Sonnet), 3 claims each | `team/run/pack-prompt.md` (pack-0.4), out to `data/candidates/packs-<batch>/` | `node src/pack.js pack` says "pack OK" (coordinator re-checks all packs after each round) |
 | 5 | Two automatic votes | program | `node src/jury.js vote <pack>` for each pack (Codex and Claude on subscription) | two vote files per pack |
-| 6 | Mistral by hand | founder, once per batch | Coordinator copies only the judge inputs to `data/jury-share/<batch>/` and gives one instruction; Le Chat writes `results/<stem>.reply.txt`; founder says "done" | 1 reply per pack |
+| 6 | Mistral by hand | founder, once per batch | Coordinator copies only the judge inputs to `data/jury-share/<batch>/`, makes `results/`, and gives the one copyable instruction of `le-chat-vote.md`; the founder pastes it and says "done"; he makes, renames and drags no files | 1 reply per pack |
 | 7 | Take in, close rounds | program | `node src/jury.js take <pack> <reply> --member mistral --model "<name>"`, then `tally` | rounds closed; refused replies listed for a redo |
 | 8 | Translate cited excerpts | program + agent | `translate-input`, one translator agent, `translations` | "translations OK" per pack |
 | 9 | Desk | founder | `node src/desk.js` | confirmed items in the ledger |
