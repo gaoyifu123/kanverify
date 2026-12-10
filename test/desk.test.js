@@ -10,7 +10,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { evidencePath, storeEvidenceBytes } from '../src/archive.js';
-import { autoImport, candidateKey, claimQuoteSha, createDesk, hasFigures, readActions, startDeskServer } from '../src/desk.js';
+import { autoImport, candidateKey, claimQuoteSha, createDesk, evidenceOfVote, hasFigures, readActions, startDeskServer } from '../src/desk.js';
 /** The newest ledger entry's id: what a confirmation just wrote. */
 const lastPublicationId = (s) => s.db.prepare('SELECT max(id) AS id FROM publications').get().id;
 import { blockerText, renderCandidatePage } from '../src/desk-view.js';
@@ -2567,4 +2567,58 @@ test('admin review 4: a logged withdrawal is "in the ledger" only if that entry 
   const entry = publishPackItem(s);
   appendFileSync(s.logPath, `${JSON.stringify({ id: 'forged', at: '2026-11-22T11:00:00+00:00', by: 'founder', queue: 'admin', item: 'c1', action: 'withdraw', scope: 'item', claim_id: 1, publication_id: entry, note_fr: 'x', note_en: 'y' })}\n`);
   assert.match(s.desk.adminPage(), /Withdrew item #1 · “x” · <b>not in the ledger<\/b>/);
+});
+
+test('stale vote (c156): a closed round holding a vote made for an earlier judge input is not ingested; the stop says redo', (t) => {
+  const s = setup(t);
+  importOne(s);
+  // Three votes on the judge input of 2026-11-22; then the judge input is made again and two members vote anew.
+  writePack(s, ['came_true', 'came_true', 'came_true'], { close: false, made: '2026-11-22' });
+  writePack(s, ['came_true', 'came_true'], { close: false, made: '2026-11-23' });
+  assert.match(closeRound(packPathOf(s), { jury: JURY_WITH_GEMINI }).problem, /c1\.vote-gemini-api\.json is stale: made for the judge input of 2026-11-22/);
+  // A round line closed before the fix (as c156 round 3 was): the desk refuses it too.
+  forceRound(packPathOf(s), ['c1.vote-anthropic-subscription.json', 'c1.vote-gemini-api.json', 'c1.vote-openai-subscription.json'], [
+    { provider: 'openai', channel: 'subscription', model: 'model-openai' }, { provider: 'anthropic', channel: 'subscription', model: 'model-anthropic' },
+    { provider: 'gemini', channel: 'api', model: 'model-gemini' },
+  ]);
+  const [item] = s.desk.verdictQueue().items;
+  assert.match(item.p.roundProblems.join(), /vote file c1\.vote-gemini-api\.json is stale: made for the judge input of 2026-11-22 \(.+\); redo/);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM jury_votes').get().n, 0, 'nothing of the round is written to jury_votes');
+});
+
+test('review of fix/tally-stale-vote, item 1: a loose excerpt with escaped line breaks is refused, never stored with a literal backslash-n', () => {
+  const pack = { excerpts: [{ source_id: 7, text: 'Une autre phrase.', locator: '§1' }] };
+  const vote = { evidence: [{ source_id: 7, excerpt: 'X est en\\nvigueur', locator: '§2' }] };
+  assert.throws(() => evidenceOfVote(vote, pack, () => 'fr'), /escaped line breaks/);
+  // A loose excerpt without escapes is stored as before.
+  assert.equal(evidenceOfVote({ evidence: [{ source_id: 7, excerpt: 'X est en vigueur', locator: '§2' }] }, pack, () => 'fr')[0].excerpt, 'X est en vigueur');
+});
+
+test('review of fix/tally-stale-vote, item 2: a vote valid at the desk but not recorded in its ingested round does not count', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true'], { close: false });
+  // Gemini quoted with an escaped line break: before the decoding fix it did not count when the round was ingested.
+  const geminiPath = join(s.packDir, 'c1.vote-gemini-api.json');
+  const gemini = JSON.parse(readFileSync(geminiPath, 'utf8'));
+  gemini.evidence[0].excerpt = 'X est en\\nvigueur depuis 2025.';
+  writeFileSync(geminiPath, JSON.stringify(gemini));
+  const { closed } = closeRound(packPathOf(s), { jury: JURY_WITH_GEMINI });
+  // What the desk before the fix wrote: the two other votes as round 1, and its log line.
+  const claimId = claims(s.db)[0].id;
+  const add = s.db.prepare(`INSERT INTO jury_votes (claim_id, round, provider, model, prompt_version, verdict, reasoning, open_question, evidence_json, pack_sha256)
+    VALUES (?, 1, ?, ?, ?, ?, ?, NULL, ?, ?)`);
+  for (const f of ['c1.vote-anthropic-subscription.json', 'c1.vote-openai-subscription.json']) {
+    const v = JSON.parse(readFileSync(join(s.packDir, f), 'utf8'));
+    // As the desk writes them: checkVote has marked each quote verbatim.
+    add.run(claimId, v.provider, v.model, v.promptVersion, v.verdict, v.reasoning, JSON.stringify(v.evidence.map((e) => ({ ...e, verbatim: true }))), closed.pack_sha256);
+  }
+  appendFileSync(s.logPath, `${JSON.stringify({ at: new Date().toISOString(), by: 'program', queue: 'verdict', item: `c${claimId}`, action: 'round_ingested', claim_id: claimId, round: 1, round_id: closed.id })}\n`);
+  const [item] = s.desk.verdictQueue().items;
+  assert.equal(item.round, 1);
+  const g = item.p.votes.find((v) => v.file === 'c1.vote-gemini-api.json');
+  assert.equal(g.valid, false);
+  assert.match(g.problems.join(), /not recorded in round 1/);
+  assert.equal(item.valid.length, 2);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM jury_votes').get().n, 2, 'nothing is added to the round');
 });

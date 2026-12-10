@@ -779,6 +779,17 @@ export function voteContext(packPath, packSha256) {
   return { packSha256, promptVersion, systemSha256, today: problem ? null : header.made, problem };
 }
 
+/**
+ * Why a vote is not about the current judge input (team/run/judge.md, decision 0014): it counts only while its
+ * prompt version, system text and judge-input date are the current judge input's. Null when they are.
+ * Used where a round is closed and where the desk reads one, so a stale vote never gets into a round.
+ */
+export function staleVoteProblem(vote, ctx) {
+  if (vote?.promptVersion === ctx.promptVersion && vote?.system_sha256 === ctx.systemSha256 && vote?.judge_input_made === ctx.today) return null;
+  return `stale: made for the judge input of ${vote?.judge_input_made ?? '(no date)'} (${vote?.promptVersion ?? 'no prompt version'}), `
+    + `not the current one of ${ctx.today} (${ctx.promptVersion}); redo`;
+}
+
 function readPack(db, packPath, checkOptions) {
   const bytes = readFileSync(packPath);
   const pack = JSON.parse(bytes.toString('utf8'));
@@ -860,6 +871,20 @@ export function supersedeVote(packPath, provider, channel, now = new Date()) {
   return aside;
 }
 
+/**
+ * Whether a vote file is a vote about this version of the pack made for another judge input than `ctx`'s: the
+ * votes closeRound refuses as stale. Anything else (not a vote, another pack version) is not touched (review F4).
+ */
+function isStaleFile(path, ctx) {
+  if (!existsSync(path)) return false;
+  try {
+    const vote = JSON.parse(readFileSync(path, 'utf8'));
+    return vote?.kind === VOTE_KIND && vote.pack_sha256 === ctx.packSha256 && staleVoteProblem(vote, ctx) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** The problems of a vote file read now, the checks tally makes (the judge input is the caller's, made just now). */
 function currentVoteProblems(path, stem, pack, checked, ctx) {
   let vote;
@@ -870,9 +895,9 @@ function currentVoteProblems(path, stem, pack, checked, ctx) {
   }
   return voteRecordProblems(vote, basename(path), stem, pack, checked, ctx);
 }
-function voteRecordProblems(vote, file, stem, pack, checked, ctx) {
-  // checkVote marks each quote's verbatim result on the vote it is given; the record itself stays as written.
-  const problems = [...juryVoteProblems(vote, file, stem), ...checkVote(structuredClone(vote), pack, checked, ctx)];
+function voteRecordProblems(vote, file, stem, pack, checked, ctx, marked = structuredClone(vote)) {
+  // checkVote marks each quote's verbatim result on the copy it is given (`marked`); the record itself stays as written.
+  const problems = [...juryVoteProblems(vote, file, stem), ...checkVote(marked, pack, checked, ctx)];
   const session = sameSessionProblem(pack, vote);
   return session ? [...problems, session] : problems;
 }
@@ -904,11 +929,18 @@ export async function runPackVotes(db, packPath, {
       outcomes.push({ provider, channel, skipped: `already has a valid vote on this pack, prompt and judge input of ${today}`, file: own });
       continue;
     }
+    // A member that is not asked now (by hand, or its key or tool is missing): its votes made for another judge input,
+    // on any channel, are moved aside, so a stale vote cannot stay to block the round, and `take` needs no --replace.
+    // Any other vote of it stays where it is.
+    const staleAside = () => {
+      const moved = VOTE_CHANNELS.filter((c) => isStaleFile(voteFileName(packPath, provider, c), ctx))
+        .map((c) => basename(supersedeVote(packPath, provider, c)));
+      return moved.length > 0 ? { superseded: moved.join(', ') } : {};
+    };
     // Decision 0026: a hand vote is never asked for by the program; the founder is told how to make it.
-    if (channel === 'manual') { outcomes.push({ provider, channel, byHand: byHandLine(packPath, provider) }); continue; }
-    // Before anything changes: a missing key or tool means no vote, the earlier one stays where it is.
+    if (channel === 'manual') { outcomes.push({ provider, channel, byHand: byHandLine(packPath, provider), ...staleAside() }); continue; }
     const missing = unavailable(route.ask, askOptions);
-    if (missing) { outcomes.push({ provider, channel, skipped: missing }); continue; }
+    if (missing) { outcomes.push({ provider, channel, skipped: missing, ...staleAside() }); continue; }
     // Right before the call, outside the try: if an old vote cannot be moved aside, stop rather than
     // leave it counting. Both channels: one company has one vote, whichever channel it came through.
     const superseded = VOTE_CHANNELS.map((c) => supersedeVote(packPath, provider, c)).filter(Boolean).map((f) => basename(f));
@@ -979,8 +1011,12 @@ export function takeManualVote(db, packPath, replyText, { member, model, replace
     made_by: { role: 'judge', tool: 'manual', entered_by: 'founder', model_stated: stated },
     raw: { reply_text: String(replyText) },
   };
-  const problems = voteRecordProblems(vote, basename(file), basename(packStem(packPath)), pack, checked, ctx);
+  const marked = structuredClone(vote);
+  const problems = voteRecordProblems(vote, basename(file), basename(packStem(packPath)), pack, checked, ctx, marked);
   if (problems.length > 0) throw new Error(`refused, nothing written: ${problems.join('; ')}`);
+  // Evidence items (1-based) found only after decoding literal \n and \t (pack.js decodeEscapedBreaks); excerpt and reply stay as written.
+  const decoded = marked.evidence.flatMap((e, i) => (e.verbatim_after_decoding ? [i + 1] : []));
+  if (decoded.length > 0) vote.excerpts_matched_after_decoding_escapes = decoded;
   const superseded = existing.map((c) => supersedeVote(packPath, member, c)).filter(Boolean).map((f) => basename(f));
   writeJsonAtomic(file, vote);
   return { file, vote, ...(superseded.length > 0 && { superseded: superseded.join(', ') }) };
@@ -1126,6 +1162,7 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
   const votes = [];
   const leftOut = [];
   const notText = [];
+  const staleVotes = [];
   for (const f of readdirSync(dir).filter((n) => n.startsWith(`${stem}.vote-`) && n.endsWith('.json')).sort()) {
     const b = readFileSync(join(dir, f));
     let vote = null;
@@ -1138,6 +1175,9 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
     // Only votes of the members that are on go into a round (the same test as tally and the desk).
     if (juryVoteProblems(vote, f, stem).length > 0) { leftOut.push(`${f} (not a vote of a jury member)`); continue; }
     if (!on.some((m) => m.provider === vote.provider)) { leftOut.push(`${f} (${vote.provider} is off in the jury settings)`); continue; }
+    // A vote made for another judge input (an earlier date, prompt or system text) is not a vote of this round.
+    const stale = ctx.problem ? null : staleVoteProblem(vote, ctx);
+    if (stale) { staleVotes.push(`${f} is ${stale}`); continue; }
     // The file's exact text goes into the round line too, so a later re-vote that overwrites the file
     // cannot lose this round's vote (decision 0003: every vote is recorded). The text must be the file
     // byte for byte: strict UTF-8, byte order mark kept, hashing back to the file's sha256.
@@ -1152,6 +1192,7 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
     votes.push({ file: f, sha256, text, provider: vote.provider, channel: vote.channel, model: vote.model });
   }
   if (ctx.problem) return { closed: null, problem: `round not closed: ${ctx.problem}`, leftOut };
+  if (staleVotes.length > 0) return { closed: null, problem: `round not closed: ${staleVotes.join('; ')}`, leftOut };
   if (notText.length > 0) {
     return { closed: null, problem: `round not closed: vote file ${notText.join(', ')} is not UTF-8 text, so its text cannot be recorded exactly; rewrite it as UTF-8`, leftOut };
   }

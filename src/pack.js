@@ -783,9 +783,14 @@ export function voteProblems(vote, claim, docs, texts, today, { withinUnit = fal
     if (refused) problems.push(refused);
     if (!filled(e.excerpt)) { problems.push(`empty excerpt for source ${doc.meta.source_id}`); continue; }
     const units = texts.get(doc.meta.source_id);
-    const found = !units ? null
-      : withinUnit ? units.map((u) => checkVerbatim(e.excerpt, [u])).find((f) => f.verbatim) ?? { verbatim: false, verbatim_unit: null }
-        : checkVerbatim(e.excerpt, units);
+    const match = (text) => (withinUnit ? units.map((u) => checkVerbatim(text, [u])).find((f) => f.verbatim) ?? { verbatim: false, verbatim_unit: null }
+      : checkVerbatim(text, units));
+    let found = units ? match(e.excerpt) : null;
+    // Only when not found as written: a judge that escaped its line breaks twice (see decodeEscapedBreaks).
+    if (found && !found.verbatim && decodeEscapedBreaks(e.excerpt) !== e.excerpt) {
+      const again = match(decodeEscapedBreaks(e.excerpt));
+      if (again.verbatim) { found = again; e.verbatim_after_decoding = true; }
+    }
     e.verbatim = found ? found.verbatim : null;
     if (e.verbatim === false) problems.push(`excerpt not found verbatim in source ${doc.meta.source_id}`);
     // Law text: the locator must name the article the excerpt starts in.
@@ -888,10 +893,23 @@ export function textSha256(text) {
   return sha256Of(Buffer.from(String(text), 'utf8'));
 }
 
+/**
+ * A judge's excerpt with each backslash followed by n or t (two characters) turned into a line break or a tab.
+ * Le Chat sometimes escapes the line breaks in its JSON strings twice (2026-12-10, c156 and c169), so the parsed
+ * excerpt holds a backslash and an n. normalizeForMatch drops all whitespace, so for matching this amounts to
+ * removing those two characters. Used only to match an excerpt not found as written; the vote keeps the excerpt
+ * as the judge wrote it. Nothing else is decoded.
+ */
+export function decodeEscapedBreaks(text) {
+  return String(text ?? '').replace(/\\[nt]/g, (m) => (m === '\\n' ? '\n' : '\t'));
+}
+
 /** Whether pack excerpt `x` is the one a vote's evidence item `e` quotes from (the desk's match, src/desk.js evidenceOfVote). */
 export function excerptCited(x, e) {
-  const needle = normalizeForMatch(e?.excerpt ?? '');
-  return x?.source_id === e?.source_id && needle.length > 0 && normalizeForMatch(x?.text ?? '').includes(needle);
+  if (x?.source_id !== e?.source_id) return false;
+  const hay = normalizeForMatch(x?.text ?? '');
+  const cited = (text) => { const needle = normalizeForMatch(text); return needle.length > 0 && hay.includes(needle); };
+  return cited(e?.excerpt ?? '') || cited(decodeEscapedBreaks(e?.excerpt));
 }
 
 const madeByOk = (m) => filled(m?.model) && CHANNELS.includes(m?.channel);

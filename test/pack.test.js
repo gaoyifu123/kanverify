@@ -18,7 +18,7 @@ import {
   voteFileName,
 } from '../src/jury.js';
 import {
-  MAX_PACK_TOKENS, boundaryProblems, judgeTextRefusals, checkCandidatesFile, checkPack, checkVote, locateSpan, packPromptVersion, sha256Of, sourceUnits, startPack, unitsListing,
+  MAX_PACK_TOKENS, boundaryProblems, judgeTextRefusals, checkCandidatesFile, checkPack, checkVote, excerptCited, locateSpan, packPromptVersion, sha256Of, sourceUnits, startPack, unitsListing,
 } from '../src/pack.js';
 import { sameSessionProblem } from '../src/rules.js';
 import { CODEX_EVENTS, CODEX_VOTE_FACTS, TEST_JURY, claudeVoteRaw, codexOutFile, addClaim, addSource, claudeInitLine, freshDb } from './helpers.js';
@@ -1253,4 +1253,89 @@ test('0026 (f): the repository settings put Mistral on the manual channel', () =
   const mistral = loadJury().find((m) => m.provider === 'mistral');
   assert.deepEqual([mistral.channel, mistral.model, mistral.route], ['manual', 'le-chat', { ask: null, via: 'manual' }]);
   assert.throws(() => loadJury(jury({ openai: { channel: 'manual', model: 'x' } })), /openai: no manual adapter yet/);
+});
+
+// ---------------------------------------------------------------- 2026-12-10 bug: c156 round 3 closed on a stale hand vote
+
+test('stale vote (c156): closeRound refuses a vote made for an earlier judge input or another prompt, and says why', (t) => {
+  const m = manualSetup(t, '2026-11-22');
+  takeFor(m, m.answer);
+  // `vote` makes the judge input again on a later day; the two program members vote anew, the hand vote stays.
+  writeFileSync(join(m.s.packDir, 'c1.judge-input.md'), judgeInputText(m.s.pack, m.packSha256, '2026-11-23'));
+  const base = voteFor(m.s, m.packSha256, { judge_input_made: '2026-11-23', created_at: new Date().toISOString() });
+  writeFileSync(voteFileName(m.packPath, 'anthropic', 'subscription'), JSON.stringify(base));
+  writeFileSync(voteFileName(m.packPath, 'openai', 'subscription'), JSON.stringify({ ...base, provider: 'openai', via: 'codex-cli', model: 'gpt-6.2-sol', ...CODEX_VOTE_FACTS }));
+  const r = closeRound(m.packPath, { jury: MANUAL_JURY });
+  assert.equal(r.closed, null);
+  assert.match(r.problem, /round not closed: c1\.vote-mistral-manual\.json is stale: made for the judge input of 2026-11-22 \(.+\); redo/);
+  assert.deepEqual(readRounds(m.packPath), []);
+  // Same date, another prompt version: stale too (decision 0014: a vote is bound to its prompt and rules).
+  takeFor(m, m.answer, { replace: true });
+  writeFileSync(voteFileName(m.packPath, 'openai', 'subscription'), JSON.stringify({ ...base, provider: 'openai', via: 'codex-cli', model: 'gpt-6.2-sol', ...CODEX_VOTE_FACTS, promptVersion: 'judge-0.1' }));
+  assert.match(closeRound(m.packPath, { jury: MANUAL_JURY }).problem, /c1\.vote-openai-subscription\.json is stale: made for the judge input of 2026-11-23 \(judge-0\.1\), not the current one of 2026-11-23 \(judge-0\.10\); redo/);
+  assert.deepEqual(readRounds(m.packPath), []);
+});
+
+test('stale vote (c156): vote makes the judge input again and moves the hand vote it made stale aside', async (t) => {
+  const m = manualSetup(t, '2026-11-22');
+  takeFor(m, m.answer);
+  const settings = jury({ anthropic: { channel: 'off', model: null }, mistral: { channel: 'manual', model: 'le-chat' } });
+  const outcomes = await runPackVotes(m.s.db, m.packPath, {
+    jury: settings, today: '2026-11-23', checkOptions: m.s.opts,
+    askOptions: { adapters: { codex: createCodexAdapter({ run: fakeRun(m.answer) }) }, env: {} },
+  });
+  const mistral = outcomes.find((o) => o.provider === 'mistral');
+  assert.match(mistral.byHand, /^mistral votes by hand/);
+  assert.match(mistral.superseded, /^c1\.superseded-\d{8}T\d{6}-\d+\.vote-mistral-manual\.json$/);
+  assert.equal(existsSync(manualFile(m)), false);
+  // The hand vote can be taken again without --replace, and then the round closes.
+  takeFor(m, m.answer);
+  assert.equal(closeRound(m.packPath, { jury: settings }).closed.round, 1);
+});
+
+// ---------------------------------------------------------------- 2026-12-10: Le Chat wrote line breaks as "\\n" inside its JSON strings
+
+test('escaped line breaks (Le Chat, c156/c169): an excerpt matched only after decoding literal \\n is taken, the reply kept as is, and recorded', (t) => {
+  const m = manualSetup(t);
+  // What Le Chat sent: the JSON text holds \\n, so the decoded excerpt holds a backslash and an n.
+  const answer = JSON.parse(m.answer);
+  answer.evidence[0].excerpt = 'Trente minutes\\nd’activité\\tphysique quotidienne';
+  const reply = chatReply(JSON.stringify(answer));
+  assert.match(reply, /minutes\\\\nd’activité/, 'the fixture has the shape of results/1.txt');
+  const r = takeFor(m, reply);
+  assert.equal(r.vote.raw.reply_text, reply, 'the reply is stored unchanged');
+  assert.equal(r.vote.evidence[0].excerpt, 'Trente minutes\\nd’activité\\tphysique quotidienne', 'the excerpt is stored as the judge wrote it');
+  assert.deepEqual(r.vote.excerpts_matched_after_decoding_escapes, [1]);
+  const tally = tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: MANUAL_JURY });
+  assert.deepEqual(tally.votes.find((v) => v.file === 'c1.vote-mistral-manual.json').problems, []);
+  // The desk and the translation step find the pack excerpt it cites.
+  const pack = JSON.parse(readFileSync(m.packPath, 'utf8'));
+  assert.ok(pack.excerpts.some((x) => excerptCited(x, r.vote.evidence[0])));
+  // Only \n and \t are decoded, and only to match: words not in the pack are still refused.
+  rmSync(r.file);
+  answer.evidence[0].excerpt = 'Trente minutes\\nde sport';
+  assert.throws(() => takeFor(m, chatReply(JSON.stringify(answer))), /excerpt not found verbatim/);
+  answer.evidence[0].excerpt = 'Trente minutes\\rd’activité physique quotidienne';
+  assert.throws(() => takeFor(m, chatReply(JSON.stringify(answer))), /excerpt not found verbatim/);
+  // An excerpt found as written records nothing.
+  assert.equal(takeFor(m, m.answer).vote.excerpts_matched_after_decoding_escapes, undefined);
+});
+
+test('review of fix/tally-stale-vote, item 3: a member skipped as unavailable has its stale vote moved aside, on every channel', async (t) => {
+  const m = manualSetup(t, '2026-11-22');
+  const base = voteFor(m.s, m.packSha256, { created_at: new Date().toISOString() });
+  writeFileSync(voteFileName(m.packPath, 'anthropic', 'subscription'), JSON.stringify(base));
+  // A stale Mistral vote on another channel than the manual one it now votes on.
+  writeFileSync(voteFileName(m.packPath, 'mistral', 'api'), JSON.stringify({ ...base, provider: 'mistral', channel: 'api', via: 'api' }));
+  const settings = jury({ openai: { channel: 'off', model: null }, mistral: { channel: 'manual', model: 'le-chat' } });
+  const outcomes = await runPackVotes(m.s.db, m.packPath, {
+    jury: settings, today: '2026-11-23', checkOptions: m.s.opts,
+    askOptions: { adapters: { claude: { name: 'claude', keyVar: null, documentTypes: [], missingTool: () => 'claude-cli: not installed', async call() { throw new Error('must not be called'); } } }, env: {} },
+  });
+  const anthropic = outcomes.find((o) => o.provider === 'anthropic');
+  assert.ok(anthropic.skipped, JSON.stringify(anthropic));
+  assert.match(anthropic.superseded ?? '', /vote-anthropic-subscription\.json/);
+  assert.equal(existsSync(voteFileName(m.packPath, 'anthropic', 'subscription')), false);
+  assert.match(outcomes.find((o) => o.provider === 'mistral').superseded ?? '', /vote-mistral-api\.json/);
+  assert.equal(existsSync(voteFileName(m.packPath, 'mistral', 'api')), false);
 });
