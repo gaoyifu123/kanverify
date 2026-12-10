@@ -11,9 +11,9 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-10 23:00:22",
+    "updated": "2026-12-10 23:08:49",
     "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "Site jurors now show logo + model name (GPT 6 · Mistral 4 · Opus 5), rebuilt locally, not deployed. Next batch: predictions; the selection rule and the batch direction wait for you. Nothing is published."
+    "headline": "Selection reworked your way: topic → event → every claim about it, plus news-led group themes. 9 long-term topics and a 2027 roadmap by quarter wait for your approval, then a public roadmap page. Nothing is published."
   },
   "counts": [
     {
@@ -112,25 +112,14 @@
   ],
   "needs": [
     {
-      "id": "selection-rule",
-      "t": "Approve the rule for picking people and topics",
-      "d": "A run starts only on a dated event (budget bill, central-bank or watchdog forecast, official programme, debate) or when a numbered statement is covered by 7+ of 12 fixed national outlets in 14 days. Gates first (own words, primary source, own time range, official data to settle it), then a score: seriousness 15 pts, news value 9 pts, pass mark 16/24. Side-blind; a mirror search on every main contender. Weekly scan on Mondays; you only get an optional Hold button. Open points: (1) business leaders allowed? (2) AI-lab claims excluded? (3) skip forecasts made under 6 months before their range ends?",
+      "id": "topics-roadmap",
+      "t": "Approve the 9 topics and the 2027 roadmap",
+      "d": "Topics: war and security; prices, money and crises; public finances; jobs and growth; energy and climate; elections and power; health; migration; technology and AI (governments only; AI labs stay out, principle 8). Q1: first verdicts on 2026 inflation and budget forecasts (France, US, UK), Russia-Ukraine opens, French candidates' programmes. Q2: French election and new government, 2026 fiscal outturns, a closed dossier on a past crisis. Q3: health, migration, NATO pledges. Q4: new budgets, COP pledges, AI pledges, review for 2028. Each event collects every eligible claim from all sides. Needs one small addition to the record: a 'dossier' (topic/event/group) to group items. Once approved: a public roadmap page (designer, then developer).",
       "options": [
-        "Approve as proposed",
-        "Approve, business leaders allowed",
-        "Change something"
+        "Approve",
+        "Approve with changes"
       ],
-      "placeholder": "Your changes, or answers to the 3 open points"
-    },
-    {
-      "id": "batch-dir",
-      "t": "First prediction batch",
-      "d": "Hot individuals rarely make checkable predictions; institutions do. Top 4: French government PLF 2027, US OMB/Bessent, UK OBR vs Bank of England, Banque de France (~21 claims, half due by end Jan 2027). My recommendation: institutions, plus a few hot figures recorded as 'unverifiable' with what is missing.",
-      "options": [
-        "Institutions + hot figures",
-        "Institutions only"
-      ],
-      "placeholder": "Anything to add"
+      "placeholder": "Topics to add or drop, order to change"
     },
     {
       "id": "note",
