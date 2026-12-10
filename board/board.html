@@ -12,7 +12,7 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-10 12:29:50",
+    "updated": "2026-12-10 13:15:17",
     "launch": "about Dec 23 (checkpoint Dec 15)",
     "headline": "Board back after two weeks. 79 evidence packs wait for you at the desk (33 new from batch 4 + 46 re-voted under rules 0.9). First local site build: 48 confirmed items, FR + EN, not deployed. New this week: Admin page in the desk (correct / withdraw). Checkpoint 15 Dec: count ready items; launch about 23 Dec. Nothing is published."
   },
@@ -102,7 +102,7 @@
     "You: desk review of the 79 packs (start with: node src/desk.js)",
     "Then: rebuild the site and fix the French title elision (\"d'Emmanuel\")",
     "15 Dec checkpoint: count ready items; cut scope if under about 50",
-    "c168 (IMF JSON source): your call below; c24 waits for phase 2 (no fix, your call)",
+    "Phase 2: c24 (PDF page count) and c168 (IMF JSON source), both your call",
     "Before promoting: hosting choice and the lawyer question"
   ],
   "needs": [
@@ -115,15 +115,6 @@
         "Not this week"
       ],
       "placeholder": "How far you got, or questions from the gaps"
-    },
-    {
-      "id": "c168-json",
-      "t": "Add a reader for the IMF JSON source (claim 168)?",
-      "d": "Claim 168's only official source is IMF COFER data in JSON. The pack tool has no JSON reader. Adding one is a new part (principle 5): it serves one claim today. My view: leave c168 for phase 2 unless more JSON sources come.",
-      "options": [
-        "Leave for phase 2",
-        "Add the reader"
-      ]
     },
     {
       "id": "note",
@@ -917,6 +908,12 @@
     {
       "id": "c24",
       "t": "No fix for the PDF page counter: citations carry the section and the verbatim text, so a reader can find the passage without the page. Claim 24 waits for phase 2",
+      "by": "You decided in chat (10 Dec)",
+      "s": "done"
+    },
+    {
+      "id": "c168",
+      "t": "No JSON reader for now: claim 168 (IMF COFER data) waits for phase 2",
       "by": "You decided in chat (10 Dec)",
       "s": "done"
     }
