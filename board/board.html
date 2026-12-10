@@ -10,32 +10,32 @@
 <script type="application/json" id="board-data">
 {
   "meta": {
-    "day": 2,
-    "totalDays": 14,
-    "updated": "2026-11-26 21:07:09",
-    "launch": "Dec 5",
-    "headline": "PAUSED until next week (usage limit). New: verification-first AI coding rules adopted (decision 0019), rollout starts next week. Saved: queue A 149/150 done; 91 vague items pre-sorted, 4 cards wait for you; 4 trial verdicts at the desk; backup at the weekend. Launch 5 Dec at risk: decide next week. Restart from docs/log/2026-11-26-handoff.md."
+    "day": 19,
+    "totalDays": 32,
+    "updated": "2026-12-10 11:05:39",
+    "launch": "about Dec 23 (checkpoint Dec 15)",
+    "headline": "Board back after two weeks. 79 evidence packs wait for you at the desk (33 new from batch 4 + 46 re-voted under rules 0.9). First local site build: 48 confirmed items, FR + EN, not deployed. New this week: Admin page in the desk (correct / withdraw). Checkpoint 15 Dec: count ready items; launch about 23 Dec. Nothing is published."
   },
   "counts": [
     {
-      "label": "Promises recorded",
-      "value": "173",
-      "target": "148 Macron + 25 Trump imported (workspace, not published); queue A: 149 of 150 done with your approval, 1 left"
+      "label": "Packs at the desk",
+      "value": "79",
+      "target": "33 batch 4 + 46 re-voted (rules 0.9); every round closed, cited excerpts translated"
     },
     {
-      "label": "Fable reviews passed",
-      "value": "8 of 8",
-      "target": "Judges isolated (tag fable-cli-judges-2026-11-24)"
+      "label": "Confirmed items",
+      "value": "48",
+      "target": "In the first local site build (9 Dec); rebuild after the desk"
     },
     {
       "label": "Tests",
-      "value": "376",
+      "value": "573",
       "target": "All passing"
     },
     {
       "label": "Jury",
-      "value": "2",
-      "target": "Codex and Claude on subscriptions, isolated and tested on your computer; first 3 real votes unanimous"
+      "value": "3",
+      "target": "Codex + Claude on subscription, Mistral by hand through Le Chat on every pack (0026); majority decides (0023)"
     }
   ],
   "done": [
@@ -87,54 +87,52 @@
     "Usage review done; decision 0018 adopted",
     "Mistral judge parked (code kept, off); USB backup script written; handoff note written",
     "Queue A: 143 of 150 applied in one batch (scripts/apply-triage.mjs, logged as coordinator with your approval; one code review)",
-    "Queue A rules set by you: continue-with-no-measure = effort (reject); vague restatement of a concrete promise = drop; cut clauses, slogans, conditionals = reject; deadlines stay as in the standard (d’ici 2027 = 2027-12-31, fin de la décennie = 2030-12-31; confirmed 25 Nov)"
+    "Queue A rules set by you: continue-with-no-measure = effort (reject); vague restatement of a concrete promise = drop; cut clauses, slogans, conditionals = reject; deadlines stay as in the standard (d’ici 2027 = 2027-12-31, fin de la décennie = 2030-12-31; confirmed 25 Nov)",
+    "Vague items moved to phase 2; phase 1 publishes only checkable items (0021); the four vague-item cards closed",
+    "Backups to Google Drive by script (0020); last run 7 Dec",
+    "Verification-first coding rules in force; high-risk areas get one independent review (0022)",
+    "PDFs transcribed with pdftotext first (0024); proportionate reading (0025)",
+    "Batch 1 (25 items) voted and translated; one-click confirm for unanimous verdicts (0027)",
+    "Rules 0.9: a measure in force counts as kept (0028); 46 packs re-voted",
+    "Batch 4: 33 new packs fetched, cut, voted by 3 judges and translated (7 claims have no official source: no pack)",
+    "First real site build, local only: 157 files, 48 items, FR + EN, checked at phone width",
+    "Admin page in the desk: correct, withdraw an item, withdraw a person (0029), reviewed, merged to main"
   ],
   "next": [
-    "You: the 4 trial verdicts and 1 queue A item (s3-28) at the desk",
-    "You: 4 cards on the 91 vague items (pre-sorted by Sonnet: 67 unverifiable with drafted texts, 11 not promises, 9 concrete, 4 singles)",
-    "You, this weekend: first USB backup (node scripts/backup.mjs <folder on the drive>)",
-    "Launch work only: cut packs (Sonnet), vote, confirm, site build",
-    "After launch: Mistral judge, vote-file protection, PDF page images"
+    "You: desk review of the 79 packs (start with: node src/desk.js)",
+    "Then: rebuild the site and fix the French title elision (\"d'Emmanuel\")",
+    "15 Dec checkpoint: count ready items; cut scope if under about 50",
+    "Blocked by tooling: c24 (PDF page count) and c168 (IMF JSON source): your call below",
+    "Before promoting: hosting choice and the lawyer question"
   ],
   "needs": [
     {
-      "id": "vg-summaries",
-      "t": "Vague items: approve 67 \"unverifiable\" summaries",
-      "d": "Rule VG-1: a vague item can only be \"unverifiable\", and each needs one sentence (FR+EN) saying why the wording cannot be checked. Sonnet drafted all 67; I checked 11. Examples — #63 \"Renforcer le réseau des sous-préfectures\": \"Le texte ne fixe ni nombre de sous-préfectures ni niveau de moyens : rien ne permet de vérifier si le réseau a été « renforcé ».\" #32 \"Relocaliser en France la production de médicaments\": \"Le texte ne nomme aucun médicament ni part de la production à rapatrier…\" #28 \"Un plan de recrutement d’infirmiers\": \"Le texte ne fixe ni nombre de recrutements ni calendrier…\" Same ruler for Trump: #150 \"stop the migrant invasion\", #155 \"large tax cuts for workers\" are unverifiable too. If you approve, I put the texts in at the desk; you still press C on each to confirm (about 2 seconds each), because confirming is publishing and stays your hand. List: data/candidates/vague-triage-20261125.json.",
+      "id": "desk-1210",
+      "t": "Desk review: 79 packs waiting",
+      "d": "33 batch-4 packs and 46 packs re-voted under rules 0.9. Unanimous rounds confirm in one click (0027); split rounds one by one. Several packs list criteria questions in their gaps: answer them at the desk. Start with: node src/desk.js. Tell me when a session is done and I rebuild the site.",
       "options": [
-        "Approve the texts",
-        "Show me 10 more first"
+        "Done a session",
+        "Not this week"
       ],
-      "placeholder": "Ids to change, or a wording you dislike"
+      "placeholder": "How far you got, or questions from the gaps"
     },
     {
-      "id": "vg-notpromise",
-      "t": "Vague items: 11 are not promises by your 24 Nov rules",
-      "d": "Remove from the workspace: #19 \"Former mieux\" (value statement); #21 fragment; #22 and #38 restate other items; #39 slogan \"l’hôpital hors les murs\"; #42 \"lutter contre les déserts médicaux\" (effort; the concrete means are #43–45); #83 \"continuer les concertations\"; #95 fragment; #142 list of technologies with no verb; #153 Trump \"STOP OUTSOURCING\" (slogan); #157 Trump \"defend our constitution\" (value).",
+      "id": "c24-pagecount",
+      "t": "Fix the PDF page counter (unblocks claim 24)?",
+      "d": "Some PDFs count double (342 pages counted, about 172 real), so transcription refuses them. It is high-risk code (0022): regression check first, one independent review, you merge. About one developer task.",
       "options": [
-        "Remove all 11",
-        "Keep some"
-      ],
-      "placeholder": "Ids to keep"
-    },
-    {
-      "id": "vg-concrete",
-      "t": "9 items name a concrete act but leave a word undefined",
-      "d": "Clearly checkable, mislabelled vague: #45 a rule regulating where doctors settle; #174 school success indicators published locally; #176 a pact offered to all teachers with higher pay. Concrete act, fuzzy word: #89 \"des millions de véhicules\"; #90 \"le premier avion bas carbone\"; #106 review State purchasing (\"buy local\"); #117 \"mener à bien la réforme de Schengen\"; #123 \"généraliser le SNU\"; #179 fixed fines for offences that \"empoisonnent le quotidien\". Option A sends the first 3 to the two judges (criteria written, a pack each: some cost); the 6 fuzzy ones stay unverifiable. Option B: all 9 unverifiable (cheapest, but #45/#174/#176 could in fact be checked).",
-      "options": [
-        "A: 3 to the judges, 6 unverifiable",
-        "B: all 9 unverifiable"
+        "Fix it",
+        "Leave c24 out"
       ]
     },
     {
-      "id": "vg-singles",
-      "t": "4 single vague cases",
-      "d": "#10 fragment \"soutien aux plateformes 3018/3020\" and #68 fragment on a \"simpler\" pension scheme (overlaps #80, #83): remove. #152 Trump \"End inflation\" and #158 \"Prevent world war three\": unverifiable (no rate given; an undefined event). Same ruler as Macron’s \"plein emploi\".",
+      "id": "c168-json",
+      "t": "Add a reader for the IMF JSON source (claim 168)?",
+      "d": "Claim 168's only official source is IMF COFER data in JSON. The pack tool has no JSON reader. Adding one is a new part (principle 5): it serves one claim today. My view: leave c168 for phase 2 unless more JSON sources come.",
       "options": [
-        "Agree",
-        "Different call"
-      ],
-      "placeholder": "Your call per id"
+        "Leave for phase 2",
+        "Add the reader"
+      ]
     },
     {
       "id": "note",
@@ -149,25 +147,32 @@
       "name": "1a Minimum technical version",
       "dates": "11/22 to 11/28",
       "line": "Fetch, analyse and present working end to end",
+      "s": "done"
+    },
+    {
+      "name": "1b Measurable items",
+      "dates": "11/29 to 12/22",
+      "line": "About 98 measurable promises (Macron, Trump): packs, 3 judges, your desk review",
       "s": "doing"
     },
     {
-      "name": "1b Three datasets",
-      "dates": "11/29 to 12/5",
-      "line": "Campaign manifestos of two to three leaders",
-      "s": "todo"
+      "name": "Checkpoint",
+      "dates": "12/15",
+      "line": "Count ready items; under about 50, cut scope",
+      "s": "todo",
+      "gate": true
     },
     {
       "name": "Launch",
-      "dates": "12/5",
+      "dates": "about 12/23",
       "line": "Every item has a source; launch checklist passed",
       "s": "todo",
       "gate": true
     },
     {
-      "name": "2 Quiet polishing",
-      "dates": "from December",
-      "line": "At least 3 people per week, no promotion",
+      "name": "2 Vague items and quiet polishing",
+      "dates": "after launch",
+      "line": "Vague promises and predictions (0021); at least 3 readers a week, no promotion",
       "s": "todo"
     },
     {
@@ -374,8 +379,8 @@
     },
     "jury": {
       "name": "AI jury",
-      "line": "Three vendors judge evidence packs independently: Claude and Codex on subscription, Gemini on API (key pending)",
-      "s": "doing"
+      "line": "Three judges on every pack: Claude and Codex on subscription, Mistral by hand through Le Chat; majority decides",
+      "s": "done"
     },
     "layer": {
       "name": "AI interface layer",
@@ -384,8 +389,8 @@
     },
     "desk": {
       "name": "Review desk",
-      "line": "Local page: you confirm flagged candidates and final verdicts by keyboard; Fable review today",
-      "s": "doing"
+      "line": "Local page: one-click confirm for unanimous verdicts, splits one by one; Admin page to correct or withdraw",
+      "s": "done"
     },
     "workspace": {
       "name": "Workspace",
@@ -404,12 +409,12 @@
     },
     "backup": {
       "name": "Daily backup",
-      "line": "Encrypted backup to another disk or the cloud",
-      "s": "todo"
+      "line": "Script copies the database and evidence to Google Drive (0020)",
+      "s": "done"
     },
     "site": {
       "name": "Public site",
-      "line": "Static pages generated only from the ledger, French and English; generator built and review passed, not yet deployed",
+      "line": "Static pages from the ledger, FR + EN; first real build on 9 Dec (48 items), not deployed",
       "s": "done"
     }
   },
@@ -838,37 +843,103 @@
       "id": "0010+",
       "t": "Mistral becomes the third judge now, after a terms check and the same isolation tests",
       "by": "You decided on the board",
-      "s": "in_progress"
+      "s": "done"
     },
     {
       "id": "0005+",
       "t": "Backup: the database and evidence are copied to your USB drive by a script after desk sessions; nothing else leaves the machine",
       "by": "You decided on the board",
-      "s": "in_progress"
+      "s": "done"
     },
     {
       "id": "0018",
       "t": "Cost discipline until launch: fresh coordinator conversation, architecture frozen, Fable only for the public record, one re-check at most, fewer bigger tasks, Sonnet for batch work, board 2-3 times a day",
       "by": "You decided in chat",
       "s": "done"
+    },
+    {
+      "id": "0019",
+      "t": "Verification-first AI coding: 'done' needs evidence; a bug gets a regression check first; a repeated error becomes a check",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0020",
+      "t": "Backups go to Google Drive (G:) by script",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0021",
+      "t": "Phase 1 publishes only checkable items; vague items and predictions wait for phase 2",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0022",
+      "t": "Starting trust level; high-risk code areas get one independent review; Codex code review",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0023",
+      "t": "The jury's majority decides; majority verdicts publish without a person and are marked unreviewed",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0024",
+      "t": "PDF sources transcribed with pdftotext first; a model only on error-prone pages",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0025",
+      "t": "Proportionate reading and checking: common sense, no overkill",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0026",
+      "t": "Mistral votes by hand through Le Chat on every pack",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0027",
+      "t": "Unanimous verdicts confirmed in one click; splits one by one; no undo countdown",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0028",
+      "t": "A promised measure counts as kept once the law that does it is in force (rules 0.9)",
+      "by": "You decided in chat",
+      "s": "done"
+    },
+    {
+      "id": "0029",
+      "t": "Admin page in the local desk: correct, withdraw an item, withdraw a person",
+      "by": "You decided in chat",
+      "s": "done"
     }
   ],
   "open": [
-  {
-   "t": "No off-machine copy until the weekend",
-   "d": "Backup deferred by you to the weekend. Until then a disk failure or theft would lose the database and the evidence files. Older copies in data/ are on the same disk."
-  },
+    {
+      "t": "Fable 5.2 out of credits",
+      "d": "Since 8 Dec Opus 5.5 has stood in for the reviews Fable should do (rules 0.9, Admin page). Recorded each time; a Fable re-check later is possible if you want it."
+    },
     {
       "t": "Legal consequences of the \"not news\" positioning",
       "d": "Defamation rules do not look at what a site calls itself. Ask a lawyer before promoting."
     },
     {
       "t": "Where to host the static site",
-      "d": "To be decided before launch on 5 December."
+      "d": "Still open. Needed before launch (about 23 Dec)."
     },
     {
-      "t": "Gemini API key",
-      "d": "Needed for the third judge. Until then two judges vote."
+      "t": "Data notes",
+      "d": "Sources 51 (wrong document), 55 and 57 (duplicates) must never go to a cutter; source 67 needs a new fetch; c46 fails the verbatim check on 2 excerpts (to investigate)."
     }
   ]
 }
@@ -1269,8 +1340,8 @@ td:last-child, th:last-child { width: 1%; white-space: nowrap; }
     }
     return '<h2>' + esc(m.headline) + '</h2>' +
       '<div class="card stack">' +
-        '<div class="dayline"><span>Two-week launch plan <strong>Day ' + m.day + ' of ' + m.totalDays + '</strong></span>' +
-        '<span>Checkpoints on day 7 and day 14, target launch date ' + esc(m.launch) + '</span></div>' +
+        '<div class="dayline"><span>Launch plan <strong>Day ' + m.day + ' of ' + m.totalDays + '</strong></span>' +
+        '<span>Target launch date ' + esc(m.launch) + '</span></div>' +
         '<div class="days" aria-hidden="true">' + cells + '</div>' +
       '</div>' +
       '<div class="grid g4">' + D.counts.map(function (c) {
