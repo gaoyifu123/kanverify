@@ -104,7 +104,9 @@ screens ≥ 1024 px the item's summary and detail layers sit side by side.
   ochre, blue, lavender, clay; numbers and contrast in `tokens.md`). Light and dark themes equal. Lists and
   timeline cards are white cards (8 px radius) on the paper background.
 - No photos, logos, flags, icons, mascots, meters. No motion. One exception (founder, 2026-12-10): the maker's
-  single-colour mark beside each AI juror's model name, as specified in `components.md` "Juror names and logos".
+  official mark, exactly as the maker supplies it, beside each AI juror's model name, as specified in `components.md`
+  "Juror names and logos". (Amended the same day: the first version said single-colour, but Anthropic supplies the
+  stand-alone Claude spark only in Clay #D97757; see that section.)
 - Labels for domains, source kinds and other codes: tables below.
 
 ### Fixed labels
