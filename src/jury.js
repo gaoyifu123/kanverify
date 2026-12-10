@@ -881,9 +881,9 @@ function currentVoteProblems(path, stem, pack, checked, ctx) {
   }
   return voteRecordProblems(vote, basename(path), stem, pack, checked, ctx);
 }
-function voteRecordProblems(vote, file, stem, pack, checked, ctx) {
-  // checkVote marks each quote's verbatim result on the vote it is given; the record itself stays as written.
-  const problems = [...juryVoteProblems(vote, file, stem), ...checkVote(structuredClone(vote), pack, checked, ctx)];
+function voteRecordProblems(vote, file, stem, pack, checked, ctx, marked = structuredClone(vote)) {
+  // checkVote marks each quote's verbatim result on the copy it is given (`marked`); the record itself stays as written.
+  const problems = [...juryVoteProblems(vote, file, stem), ...checkVote(marked, pack, checked, ctx)];
   const session = sameSessionProblem(pack, vote);
   return session ? [...problems, session] : problems;
 }
@@ -996,8 +996,12 @@ export function takeManualVote(db, packPath, replyText, { member, model, replace
     made_by: { role: 'judge', tool: 'manual', entered_by: 'founder', model_stated: stated },
     raw: { reply_text: String(replyText) },
   };
-  const problems = voteRecordProblems(vote, basename(file), basename(packStem(packPath)), pack, checked, ctx);
+  const marked = structuredClone(vote);
+  const problems = voteRecordProblems(vote, basename(file), basename(packStem(packPath)), pack, checked, ctx, marked);
   if (problems.length > 0) throw new Error(`refused, nothing written: ${problems.join('; ')}`);
+  // Evidence items (1-based) found only after decoding literal \n and \t (pack.js decodeEscapedBreaks); excerpt and reply stay as written.
+  const decoded = marked.evidence.flatMap((e, i) => (e.verbatim_after_decoding ? [i + 1] : []));
+  if (decoded.length > 0) vote.excerpts_matched_after_decoding_escapes = decoded;
   const superseded = existing.map((c) => supersedeVote(packPath, member, c)).filter(Boolean).map((f) => basename(f));
   writeJsonAtomic(file, vote);
   return { file, vote, ...(superseded.length > 0 && { superseded: superseded.join(', ') }) };

@@ -18,7 +18,7 @@ import {
   voteFileName,
 } from '../src/jury.js';
 import {
-  MAX_PACK_TOKENS, boundaryProblems, judgeTextRefusals, checkCandidatesFile, checkPack, checkVote, locateSpan, packPromptVersion, sha256Of, sourceUnits, startPack, unitsListing,
+  MAX_PACK_TOKENS, boundaryProblems, judgeTextRefusals, checkCandidatesFile, checkPack, checkVote, excerptCited, locateSpan, packPromptVersion, sha256Of, sourceUnits, startPack, unitsListing,
 } from '../src/pack.js';
 import { sameSessionProblem } from '../src/rules.js';
 import { CODEX_EVENTS, CODEX_VOTE_FACTS, TEST_JURY, claudeVoteRaw, codexOutFile, addClaim, addSource, claudeInitLine, freshDb } from './helpers.js';
@@ -1291,4 +1291,32 @@ test('stale vote (c156): vote makes the judge input again and moves the hand vot
   // The hand vote can be taken again without --replace, and then the round closes.
   takeFor(m, m.answer);
   assert.equal(closeRound(m.packPath, { jury: settings }).closed.round, 1);
+});
+
+// ---------------------------------------------------------------- 2026-12-10: Le Chat wrote line breaks as "\\n" inside its JSON strings
+
+test('escaped line breaks (Le Chat, c156/c169): an excerpt matched only after decoding literal \\n is taken, the reply kept as is, and recorded', (t) => {
+  const m = manualSetup(t);
+  // What Le Chat sent: the JSON text holds \\n, so the decoded excerpt holds a backslash and an n.
+  const answer = JSON.parse(m.answer);
+  answer.evidence[0].excerpt = 'Trente minutes\\nd’activité\\tphysique quotidienne';
+  const reply = chatReply(JSON.stringify(answer));
+  assert.match(reply, /minutes\\\\nd’activité/, 'the fixture has the shape of results/1.txt');
+  const r = takeFor(m, reply);
+  assert.equal(r.vote.raw.reply_text, reply, 'the reply is stored unchanged');
+  assert.equal(r.vote.evidence[0].excerpt, 'Trente minutes\\nd’activité\\tphysique quotidienne', 'the excerpt is stored as the judge wrote it');
+  assert.deepEqual(r.vote.excerpts_matched_after_decoding_escapes, [1]);
+  const tally = tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: MANUAL_JURY });
+  assert.deepEqual(tally.votes.find((v) => v.file === 'c1.vote-mistral-manual.json').problems, []);
+  // The desk and the translation step find the pack excerpt it cites.
+  const pack = JSON.parse(readFileSync(m.packPath, 'utf8'));
+  assert.ok(pack.excerpts.some((x) => excerptCited(x, r.vote.evidence[0])));
+  // Only \n and \t are decoded, and only to match: words not in the pack are still refused.
+  rmSync(r.file);
+  answer.evidence[0].excerpt = 'Trente minutes\\nde sport';
+  assert.throws(() => takeFor(m, chatReply(JSON.stringify(answer))), /excerpt not found verbatim/);
+  answer.evidence[0].excerpt = 'Trente minutes\\rd’activité physique quotidienne';
+  assert.throws(() => takeFor(m, chatReply(JSON.stringify(answer))), /excerpt not found verbatim/);
+  // An excerpt found as written records nothing.
+  assert.equal(takeFor(m, m.answer).vote.excerpts_matched_after_decoding_escapes, undefined);
 });
