@@ -1075,12 +1075,14 @@ ${p.pack.claim?.quote_original}`) ?? [];
     // entry's place in the log, to tell whether a send-back came after a reopen.
     actions.reopens = new Map();
     actions.holds = new Map();
+    actions.lastHold = new Map();
     actions.order = new Map();
     for (const [i, e] of actions.effective.entries()) {
       actions.order.set(e.id, i);
       if (e.queue !== 'admin') continue;
       if (e.action === 'reopen') actions.reopens.set(e.claim_id, e);
       if (e.action === 'hold_subject' || e.action === 'release_subject') actions.holds.set(e.subject_id, e);
+      if (e.action === 'hold_subject') actions.lastHold.set(e.subject_id, e);
     }
     for (const e of actions.effective) {
       if (e.action === 'hold_one_by_one') actions.held.add(e.item);
@@ -1173,7 +1175,11 @@ ${p.pack.claim?.quote_original}`) ?? [];
   /** The reopen from Admin still in force: it names the claim's newest ledger entry (desk-admin §4, §7). */
   function liveReopen(actions, claimId, newest = newestEntry(claimId)) {
     const r = actions.reopens.get(claimId);
-    return r && newest && r.publication_id === newest.id ? r : null;
+    if (!r || !newest || r.publication_id !== newest.id) return null;
+    // A subject withdrawal ends every reopen of its items made before it, also of an item already withdrawn (review 1).
+    const subjectId = db.prepare('SELECT subject_id FROM claims WHERE id = ?').get(claimId)?.subject_id;
+    const hold = actions.lastHold.get(subjectId);
+    return hold && actions.order.get(hold.id) > actions.order.get(r.id) ? null : r;
   }
   /** The hold on a subject, while its newest hold or release line is a hold (desk-admin §6.5). */
   function heldSince(actions, subjectId) {
@@ -1451,20 +1457,25 @@ ${p.pack.claim?.quote_original}`) ?? [];
   const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const subjectRow = (id) => db.prepare('SELECT * FROM subjects WHERE id = ?').get(id) ?? null;
   const claimRow = (id) => db.prepare('SELECT * FROM claims WHERE id = ?').get(id) ?? null;
-  /** Published items of a subject now, by claim id, with the ledger entry each is public under. */
+  /**
+   * Published items of a subject now, by claim id, with the ledger entry each is public under. The subject is the one
+   * of the public version (the snapshot), which is what the site builds person pages from (review 3).
+   */
   function publishedOf(subjectId) {
     return db.prepare(
-      `SELECT p.claim_id, p.id AS entry, p.snapshot FROM current_publications p JOIN claims c ON c.id = p.claim_id
-       WHERE c.subject_id = ? AND p.status = 'published' ORDER BY p.claim_id`
+      `SELECT p.claim_id, p.id AS entry, p.snapshot, c.subject_id AS workspace_subject FROM current_publications p JOIN claims c ON c.id = p.claim_id
+       WHERE json_extract(p.snapshot, '$.subject.id') = ? AND p.status = 'published' ORDER BY p.claim_id`
     ).all(subjectId);
   }
   function subjectSummary(subjectId, actions) {
     const s = subjectRow(subjectId);
-    const n = db.prepare(
-      `SELECT coalesce(sum(p.status = 'published'), 0) AS published, coalesce(sum(p.status = 'withdrawn'), 0) AS withdrawn,
-              coalesce(sum(p.id IS NULL), 0) AS unpublished
-       FROM claims c LEFT JOIN current_publications p ON p.claim_id = c.id WHERE c.subject_id = ?`
-    ).get(subjectId);
+    const n = {
+      ...db.prepare(
+        `SELECT coalesce(sum(status = 'published'), 0) AS published, coalesce(sum(status = 'withdrawn'), 0) AS withdrawn
+         FROM current_publications WHERE json_extract(snapshot, '$.subject.id') = ?`
+      ).get(subjectId),
+      unpublished: db.prepare('SELECT count(*) AS n FROM claims c WHERE c.subject_id = ? AND NOT EXISTS (SELECT 1 FROM publications p WHERE p.claim_id = c.id)').get(subjectId).n,
+    };
     const hold = heldSince(actions, subjectId);
     return { id: subjectId, name: s?.name ?? `subject #${subjectId}`, kind: s?.kind ?? null, ...n, held: hold ? { since: String(hold.at).slice(0, 10) } : null };
   }
@@ -1533,19 +1544,21 @@ ${p.pack.claim?.quote_original}`) ?? [];
 
   function adminSubject(subjectId, actions) {
     if (!subjectRow(subjectId)) return null;
-    const ids = db.prepare('SELECT c.id FROM claims c WHERE c.subject_id = ? AND EXISTS (SELECT 1 FROM publications p WHERE p.claim_id = c.id) ORDER BY c.id').all(subjectId);
+    const ids = db.prepare("SELECT claim_id AS id FROM current_publications WHERE json_extract(snapshot, '$.subject.id') = ? ORDER BY claim_id").all(subjectId);
+    // Review 1: the reopens a subject withdrawal would end, so the founder sees them go.
+    const reopened = ids.map((r) => r.id).filter((id) => liveReopen(actions, id));
     const published = publishedOf(subjectId).map((r) => {
       const s = JSON.parse(r.snapshot);
       return { id: r.claim_id, entry: r.entry, verdict: s.verdict.verdict, quote: s.claim.quote_original, lang: s.claim.lang };
     });
-    return { ...subjectSummary(subjectId, actions), items: ids.map((r) => itemRow(r.id, actions)), dryRun: published };
+    return { ...subjectSummary(subjectId, actions), items: ids.map((r) => itemRow(r.id, actions)), dryRun: published, reopened };
   }
 
   /** A1: the reopened items, the held subjects and the last 20 admin steps (a subject withdrawal is one line). */
   function adminHome(actions) {
     const reopened = [...actions.reopens.keys()].filter((id) => liveReopen(actions, id)).map((id) => itemRow(id, actions));
     const held = [...actions.holds.keys()].filter((id) => heldSince(actions, id)).map((id) => subjectSummary(id, actions));
-    const inLedger = (id) => !!db.prepare('SELECT 1 FROM publications WHERE id = ?').get(id);
+    const inLedger = (id, claimId) => !!db.prepare("SELECT 1 FROM publications WHERE id = ? AND claim_id = ? AND status = 'withdrawn'").get(id, claimId);
     const recent = [];
     const batches = new Map();
     for (const e of [...actions.effective].reverse()) {
@@ -1559,13 +1572,13 @@ ${p.pack.claim?.quote_original}`) ?? [];
           recent.push(b);
         }
         b.items.push(e.claim_id);
-        b.missing ||= !inLedger(e.publication_id);
+        b.missing ||= !inLedger(e.publication_id, e.claim_id);
         continue;
       }
       const name = (id) => subjectRow(id)?.name ?? `subject #${id}`;
       const text = e.action === 'reopen' ? `Reopened item #${e.claim_id}` : e.action === 'withdraw' ? `Withdrew item #${e.claim_id}`
         : e.action === 'release_subject' ? `Released the hold on ${name(e.subject_id)}` : `${e.action} ${e.item ?? ''}`;
-      recent.push({ at: when, text, note: e.action === 'withdraw' ? e.note_fr : e.action === 'release_subject' ? e.note : null, missing: e.action === 'withdraw' && !inLedger(e.publication_id) });
+      recent.push({ at: when, text, note: e.action === 'withdraw' ? e.note_fr : e.action === 'release_subject' ? e.note : null, missing: e.action === 'withdraw' && !inLedger(e.publication_id, e.claim_id) });
     }
     for (const b of recent) if (b.items) b.items.sort((x, y) => x - y);
     return { reopened, held, recent: recent.slice(0, 20) };
@@ -1601,7 +1614,11 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const hold = heldSince(actions, claim.subject_id);
     if (hold) throw new DeskError(heldMessage(claim.subject_id, hold));
     const next = `/verdicts?item=c${claimId}`;
-    if (liveReopen(actions, claimId, current)) return { toast: `Item #${claimId} is already reopened.`, next };
+    const live = liveReopen(actions, claimId, current);
+    const sentBack = actions.last.get(`verdict|c${claimId}`);
+    // A send-back after the reopen hides the item; R again is a new reopen, not "already reopened" (review 2).
+    const hidden = live && sentBack?.action === 'send_back' && actions.order.get(sentBack.id) > actions.order.get(live.id);
+    if (live && !hidden) return { toast: `Item #${claimId} is already reopened.`, next };
     if (!scan(entries).byClaim.has(claimId)) {
       throw new DeskError(`Item #${claimId} has no evidence pack among the folders this desk was started with. Start the desk with --packs <its pack folder>.`);
     }
@@ -1658,10 +1675,17 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const subjectId = Number(subject);
     const s = subjectRow(subjectId);
     if (!s) throw new DeskError('unknown subject');
-    const listed = publishedOf(subjectId).map((r) => [r.claim_id, r.entry]);
+    const rows = publishedOf(subjectId);
+    const listed = rows.map((r) => [r.claim_id, r.entry]);
     const shown = Array.isArray(list) ? list.map((x) => [claimIdOf(x?.item), Number(x?.entry)]).sort((a, b) => a[0] - b[0]) : null;
     if (!shown || JSON.stringify(shown) !== JSON.stringify(listed)) throw new DeskError('The list changed since the dry run: reload and look again');
     if (listed.length === 0) throw new DeskError(`${s.name} has nothing published to withdraw`);
+    // The hold and the queue go by the workspace subject; both must be this one, or the hold would miss the item (review 3).
+    for (const r of rows) {
+      if (r.workspace_subject === subjectId) continue;
+      const other = subjectRow(r.workspace_subject)?.name ?? `subject #${r.workspace_subject}`;
+      throw new DeskError(`item #${r.claim_id} belongs to ${other} in the workspace but to ${s.name} in its public version; confirm it again or correct the workspace first`);
+    }
     if (Number(count) !== listed.length) throw new DeskError(`type the number of items to withdraw (${listed.length}) to arm the button`);
     const p = checkPreset(preset, 3);
     const notes = publicNotes(noteFr, noteEn);

@@ -2517,3 +2517,54 @@ test('admin HTTP: /admin is served; POST /api/admin needs the token and Origin; 
   assert.equal(pubRows(s).at(-1).status, 'withdrawn');
   assert.match((await call(port, { path: '/admin?item=c1', headers: { Host: host } })).body, /Item #1 withdrawn \(ledger entry #2\)/, 'the toast shows on the next admin page');
 });
+
+// ---------------------------------------------------------------- Admin review findings (Opus review of 0029)
+
+const dryList = (s, id) => JSON.parse(/data-list="([^"]+)"/.exec(s.desk.adminPage({ subject: String(id) }))[1].replace(/&quot;/g, '"'));
+
+test('admin review 1: a reopen made before a subject withdrawal ends with it; releasing the hold does not bring the item back', (t) => {
+  const s = setup(t);
+  publishPackItem(s);
+  const a = vagueItem(s, 2);
+  const entryA = s.db.prepare('SELECT id FROM current_publications WHERE claim_id = ?').get(a).id;
+  s.desk.adminAction({ action: 'withdraw', item: `c${a}`, entry: entryA, preset: 1, ...NOTES });
+  const w = s.db.prepare('SELECT id FROM current_publications WHERE claim_id = ?').get(a).id;
+  s.desk.adminAction({ action: 'reopen', item: `c${a}`, entry: w });
+  assert.match(s.desk.adminPage({ subject: '1' }), new RegExp(`Reopened, ended by this withdrawal[\\s\\S]*#${a}`), 'the dry run names the reopen it ends');
+  s.desk.adminAction({ action: 'withdraw_subject', subject: 1, list: dryList(s, 1), count: 1, preset: 1, note_fr: 'Hors du champ.', note_en: 'Outside the scope.' });
+  s.desk.adminAction({ action: 'release_subject', subject: 1, note: 'Checked again.' });
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), [], 'the old reopen does not survive the subject withdrawal');
+  assert.throws(() => s.desk.verdictAction({ item: `c${a}`, action: 'confirm', shown: 'f'.repeat(64) }), /was withdrawn/);
+});
+
+test('admin review 2: reopen, send back, then R in Admin brings the item back with a new reopen line', (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  s.desk.adminAction({ action: 'reopen', item: 'c1', entry });
+  s.desk.verdictAction({ item: 'c1', action: 'send_back', reason: 1, note: 'Need the decree.' });
+  assert.equal(s.desk.verdictQueue().items.length, 0);
+  const n = adminLines(s).length;
+  s.desk.adminAction({ action: 'reopen', item: 'c1', entry });
+  assert.equal(adminLines(s).length, n + 1, 'a new reopen line');
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), ['c1']);
+});
+
+test('admin review 3: a subject withdrawal follows the public subject (the snapshot), and refuses when the workspace differs', (t) => {
+  const s = setup(t);
+  publishPackItem(s);
+  s.db.prepare("INSERT INTO subjects (kind, name, country) VALUES ('person', 'Other Person', 'FR')").run();
+  s.db.prepare('UPDATE claims SET subject_id = 2 WHERE id = 1').run();
+  const one = s.desk.adminPage({ subject: '1' });
+  assert.match(one, /1 published · 0 withdrawn/, 'the site shows item 1 under subject 1');
+  assert.doesNotMatch(s.desk.adminPage({ subject: '2' }), /These 1 items are public now/);
+  assert.throws(() => s.desk.adminAction({ action: 'withdraw_subject', subject: 1, list: dryList(s, 1), count: 1, preset: 1, ...NOTES }),
+    /item #1 belongs to Other Person in the workspace but to Test Subject in its public version/);
+  assert.equal(pubRows(s).length, 1, 'nothing written');
+});
+
+test('admin review 4: a logged withdrawal is "in the ledger" only if that entry is a withdrawal of that item', (t) => {
+  const s = setup(t);
+  const entry = publishPackItem(s);
+  appendFileSync(s.logPath, `${JSON.stringify({ id: 'forged', at: '2026-11-22T11:00:00+00:00', by: 'founder', queue: 'admin', item: 'c1', action: 'withdraw', scope: 'item', claim_id: 1, publication_id: entry, note_fr: 'x', note_en: 'y' })}\n`);
+  assert.match(s.desk.adminPage(), /Withdrew item #1 · “x” · <b>not in the ledger<\/b>/);
+});

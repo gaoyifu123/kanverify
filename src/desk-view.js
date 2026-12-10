@@ -998,6 +998,7 @@ ${x.held ? `<p class="ok-line">Held since the withdrawal of ${esc(x.held.since)}
   ]);
   const dry = `<p>These ${n} items are public now and would each get their own withdrawal:</p>
 <ul class="dry-run">${x.dryRun.map((i) => `<li><span class="mono">#${esc(i.id)}</span> ${verdictChip(i.verdict)} <q lang="${esc(i.lang)}">${esc(cut(String(i.quote), 80))}</q></li>`).join('')}</ul>
+${x.reopened.length ? `<p>Reopened, ended by this withdrawal: ${x.reopened.map((i) => `<span class="mono">#${esc(i)}</span>`).join(' ')}. Reopen again after releasing the hold if needed.</p>` : ''}
 ${x.unpublished ? `<p>Also: ${esc(x.unpublished)} item${x.unpublished === 1 ? '' : 's'} of ${esc(x.name)} ${x.unpublished === 1 ? 'is' : 'are'} not yet published (in the queues). They will be held: the desk will not confirm them until you release the hold here.</p>` : ''}`;
   const list64 = JSON.stringify(x.dryRun.map((i) => ({ item: `c${i.id}`, entry: i.entry })));
   const subjectDialog = n > 0 ? withdrawDialog({
