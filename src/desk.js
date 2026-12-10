@@ -1100,6 +1100,9 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const actions = deskActions(entries);
     const items = [];
     for (const entry of byClaim.values()) {
+      // Design desk-admin §7: an item whose newest ledger entry is a withdrawal stays out of the queue; only a reopen
+      // from Admin brings it back, so nobody re-publishes it by pressing C without deciding to.
+      if (newestEntry(entry.claim.id)?.status === 'withdrawn') continue;
       const la = actions.last.get(`verdict|c${entry.claim.id}`);
       // Sent back: away until something it was sent back for changes: the claim, its verdict or evidence
       // (Fable re-check C: a translation fixed in the workspace brings it back), or for a judged item the pack,
@@ -1126,8 +1129,19 @@ ${p.pack.claim?.quote_original}`) ?? [];
 
   function findVerdict(id) {
     const item = verdictQueue().items.find((x) => x.id === id);
-    if (!item) throw new DeskError(`${id} is not in the verdict queue`);
+    if (!item) {
+      const claimId = /^c(\d+)$/.exec(id)?.[1];
+      if (claimId && newestEntry(Number(claimId))?.status === 'withdrawn') {
+        throw new DeskError(`item #${claimId} was withdrawn; to publish it again, reopen it in Admin`);
+      }
+      throw new DeskError(`${id} is not in the verdict queue`);
+    }
     return item;
+  }
+
+  /** The claim's newest ledger entry (published or withdrawn), or null when it was never published. */
+  function newestEntry(claimId) {
+    return db.prepare('SELECT id, status, confirmed_at, note_fr, note_en, snapshot FROM current_publications WHERE claim_id = ?').get(claimId) ?? null;
   }
 
   function verdictAction({ item, action, seconds, reason, note, vote, fields, round, source, shown: shownSnapshot }) {

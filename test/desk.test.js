@@ -344,9 +344,9 @@ test('queue B: reject the claim saves everything first, undo restores it; publis
   [item] = s.desk.verdictQueue().items;
   s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 1 });
   withdraw(s.db, back.id, 'founder', { noteFr: 'Retiré.', noteEn: 'Withdrawn.' });
-  [item] = s.desk.verdictQueue().items;
-  assert.equal(item.published, 2, 'published, then withdrawn');
-  assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'reject_claim', reason: 1 }), /only be withdrawn/);
+  // A withdrawn item is out of the queue (desk-admin §7), so X cannot reach it there either.
+  assert.equal(s.desk.verdictQueue().items.length, 0);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'reject_claim', reason: 1 }), /was withdrawn/);
   assert.equal(claims(s.db).length, 1);
 });
 
@@ -2190,4 +2190,32 @@ test('0027 review blocker 1: a held or doubled C cannot confirm the next item un
   assert.match(client, /function tooSoon\(\)/);
   assert.match(client, /data\.action === 'confirm' && tooSoon\(\)/);
   assert.match(client, /if \(tooSoon\(\)\) return;/);
+});
+
+// ---------------------------------------------------------------- Admin (design/desk-admin.md, decision 0029)
+
+test('admin §7 regression: a withdrawn item does not come back into the verdict queue, and C is refused', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s);
+  const [item] = s.desk.verdictQueue().items;
+  s.desk.verdictAction({ item: item.id, round: roundOf(s, item.id), action: 'confirm', shown: shownOf(s, item.id), seconds: 3 });
+  assert.equal(s.desk.verdictQueue().items.length, 0, 'published and unchanged: done');
+  withdraw(s.db, item.claimId, 'founder', { noteFr: 'Retiré.', noteEn: 'Withdrawn.' });
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), [], 'a withdrawal does not put the item back in the queue');
+  assert.throws(() => s.desk.verdictAction({ item: item.id, round: 1, action: 'confirm', shown: 'f'.repeat(64), seconds: 1 }), /withdrawn/);
+  assert.equal(s.db.prepare("SELECT status FROM current_publications WHERE claim_id = ?").get(item.claimId).status, 'withdrawn', 'nothing re-published');
+});
+
+test('admin §7 regression: a withdrawn vague item does not come back either', (t) => {
+  const s = setup(t);
+  const claimId = addClaim(s.db, s.origin, {
+    quote_original: 'Nous baisserons Y.', quote_en: 'We will lower Y.', source_locator: '§2', verifiability: 'vague',
+    criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17',
+  });
+  s.desk.verdictAction({ item: `c${claimId}`, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.' } });
+  s.desk.verdictAction({ item: `c${claimId}`, action: 'confirm', shown: shownOf(s, `c${claimId}`), seconds: 2 });
+  withdraw(s.db, claimId, 'founder', { noteFr: 'Retiré.', noteEn: 'Withdrawn.' });
+  assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), []);
+  assert.throws(() => s.desk.verdictAction({ item: `c${claimId}`, action: 'confirm', shown: 'f'.repeat(64), seconds: 1 }), /withdrawn/);
 });
