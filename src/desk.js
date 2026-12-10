@@ -25,14 +25,14 @@ import { parseArgs } from 'node:util';
 import { DEFAULT_EVIDENCE_DIR, evidencePath } from './archive.js';
 import { openDatabase } from './db.js';
 import { candidateProblems, checkVerbatim } from './extract.js';
-import { confirm, hasUnconfirmedChanges, publicationBlockers } from './ledger.js';
+import { confirm, hasUnconfirmedChanges, publicationBlockers, withdraw } from './ledger.js';
 import { juryVoteProblems, readRounds, roundMembers, roundsFileName, sameCompanyProblems, voteContext } from './jury.js';
 import { publisherKey, sameSessionProblem, sessionsRecorded } from './rules.js';
 import {
   DEFAULT_TEXT_DIR, PACK_PROMPT_PATH, VERDICTS, checkCandidatesFile, checkPack, checkVote, excerptCited, readTranslations, sha256Of, sourceUnits, textSha256,
   translationsFileName, voteProblems, writeJsonAtomic,
 } from './pack.js';
-import { renderCandidatePage, renderVerdictPage } from './desk-view.js';
+import { renderAdminPage, renderCandidatePage, renderVerdictPage } from './desk-view.js';
 import { STANDARD_PATH, loadStandard, parseRuleList } from './standard.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -152,10 +152,15 @@ export function readActions(path) {
 }
 
 export function appendAction(path, fields, now = new Date()) {
+  return appendActions(path, [fields], now)[0];
+}
+
+/** Several entries in one write, so a step made of many lines (a subject withdrawal) is not left half logged. */
+export function appendActions(path, list, now = new Date()) {
   mkdirSync(dirname(path), { recursive: true });
-  const entry = { id: randomUUID(), at: localIso(now), by: 'founder', ...ENTRY_DEFAULTS, ...fields };
-  appendFileSync(path, `${JSON.stringify(entry)}\n`);
-  return entry;
+  const entries = list.map((fields) => ({ id: randomUUID(), at: localIso(now), by: 'founder', ...ENTRY_DEFAULTS, ...fields }));
+  appendFileSync(path, entries.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  return entries;
 }
 
 // Lines that record what happened around an item, not a decision on it: they never count as its last action
@@ -754,7 +759,7 @@ export function createDesk({
    */
   function scan(entries = readActions(logPath), world = worldKey()) {
     const globalKey = `${world}|${statKey(JUDGE_PROMPT_PATH)}|${statKey(PACK_PROMPT_PATH)}|${statKey(PRINCIPLES_PATH)}|${statKey(STANDARD_PATH)}`;
-    const allClaims = db.prepare('SELECT id, source_id, quote_original, verifiability FROM claims').all();
+    const allClaims = db.prepare('SELECT id, subject_id, source_id, quote_original, verifiability FROM claims').all();
     const claimsByQuote = new Map();
     for (const c of allClaims) {
       const k = `${c.source_id}
@@ -1066,6 +1071,17 @@ ${p.pack.claim?.quote_original}`) ?? [];
     actions.ticked = new Set();
     // Decision 0027: items unticked in the unanimous list are reviewed one by one, also after a restart.
     actions.held = new Set();
+    // Admin (design/desk-admin.md): the newest reopen per claim, the newest hold or release per subject, and each
+    // entry's place in the log, to tell whether a send-back came after a reopen.
+    actions.reopens = new Map();
+    actions.holds = new Map();
+    actions.order = new Map();
+    for (const [i, e] of actions.effective.entries()) {
+      actions.order.set(e.id, i);
+      if (e.queue !== 'admin') continue;
+      if (e.action === 'reopen') actions.reopens.set(e.claim_id, e);
+      if (e.action === 'hold_subject' || e.action === 'release_subject') actions.holds.set(e.subject_id, e);
+    }
     for (const e of actions.effective) {
       if (e.action === 'hold_one_by_one') actions.held.add(e.item);
       if (ACCEPTED.has(e.action) && e.claim_id !== null && e.claim_id !== undefined) actions.originOf.set(e.claim_id, e.action);
@@ -1100,15 +1116,19 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const actions = deskActions(entries);
     const items = [];
     for (const entry of byClaim.values()) {
+      const newest = newestEntry(entry.claim.id);
+      const reopen = liveReopen(actions, entry.claim.id, newest);
       // Design desk-admin §7: an item whose newest ledger entry is a withdrawal stays out of the queue; only a reopen
       // from Admin brings it back, so nobody re-publishes it by pressing C without deciding to.
-      if (newestEntry(entry.claim.id)?.status === 'withdrawn') continue;
+      if (newest?.status === 'withdrawn' && !reopen) continue;
+      // §6.5: a subject held after its withdrawal is not brought back by its next confirmed item.
+      if (heldSince(actions, entry.claim.subject_id)) continue;
       const la = actions.last.get(`verdict|c${entry.claim.id}`);
       // Sent back: away until something it was sent back for changes: the claim, its verdict or evidence
       // (Fable re-check C: a translation fixed in the workspace brings it back), or for a judged item the pack,
       // the closed round or the pack's translations file (D16: a new or changed file brings it back). A stray
-      // vote file outside the closed round changes nothing.
-      if (la?.action === 'send_back' && la.ws_sha256 === workspaceSha(entry.claim.id)
+      // vote file outside the closed round changes nothing. A reopen from Admin after the send-back brings it back.
+      if (la?.action === 'send_back' && !(reopen && actions.order.get(reopen.id) > actions.order.get(la.id)) && la.ws_sha256 === workspaceSha(entry.claim.id)
         && (entry.direct ? la.direct === true : la.pack_sha256 === entry.p.packSha256 && la.round_id === entry.roundId
           && (la.translations_sha256 ?? null) === (entry.p.translationsSha256 ?? null))) continue;
       let view;
@@ -1118,9 +1138,13 @@ ${p.pack.claim?.quote_original}`) ?? [];
         unlinked.push({ path: entry.p?.path ?? `item #${entry.claim.id}`, why: `cannot be shown: ${error.message}` });
         continue;
       }
-      // Done: the verdict is from the newest round and the ledger already says exactly this.
-      if (!view.stale && !view.early && view.current && view.after.snapshot === view.current) continue;
-      items.push({ ...view, batch: batchOf(entry), oneClick: isOneClick(view, actions.held), skippedAt: la?.action === 'skip' ? la.at : null });
+      // Done: the verdict is from the newest round and the ledger already says exactly this; unless reopened from Admin
+      // for a correction (desk-admin §4), which lasts until the next ledger entry of the claim.
+      if (!reopen && !view.stale && !view.early && view.current && view.after.snapshot === view.current) continue;
+      items.push({
+        ...view, batch: batchOf(entry), oneClick: isOneClick(view, actions.held), skippedAt: la?.action === 'skip' ? la.at : null,
+        reopen: reopen ? reopenInfo(newest) : null,
+      });
     }
     items.sort((a, b) => (a.skippedAt ? 1 : 0) - (b.skippedAt ? 1 : 0) || (a.skippedAt ?? '').localeCompare(b.skippedAt ?? '')
       || a.group - b.group || a.claimId - b.claimId);
@@ -1130,8 +1154,11 @@ ${p.pack.claim?.quote_original}`) ?? [];
   function findVerdict(id) {
     const item = verdictQueue().items.find((x) => x.id === id);
     if (!item) {
-      const claimId = /^c(\d+)$/.exec(id)?.[1];
-      if (claimId && newestEntry(Number(claimId))?.status === 'withdrawn') {
+      const claimId = Number(/^c(\d+)$/.exec(id)?.[1] ?? NaN);
+      const subjectId = db.prepare('SELECT subject_id FROM claims WHERE id = ?').get(claimId)?.subject_id;
+      const held = subjectId === undefined ? null : heldSince(deskActions(), subjectId);
+      if (held) throw new DeskError(heldMessage(subjectId, held));
+      if (newestEntry(claimId)?.status === 'withdrawn') {
         throw new DeskError(`item #${claimId} was withdrawn; to publish it again, reopen it in Admin`);
       }
       throw new DeskError(`${id} is not in the verdict queue`);
@@ -1142,6 +1169,28 @@ ${p.pack.claim?.quote_original}`) ?? [];
   /** The claim's newest ledger entry (published or withdrawn), or null when it was never published. */
   function newestEntry(claimId) {
     return db.prepare('SELECT id, status, confirmed_at, note_fr, note_en, snapshot FROM current_publications WHERE claim_id = ?').get(claimId) ?? null;
+  }
+  /** The reopen from Admin still in force: it names the claim's newest ledger entry (desk-admin §4, §7). */
+  function liveReopen(actions, claimId, newest = newestEntry(claimId)) {
+    const r = actions.reopens.get(claimId);
+    return r && newest && r.publication_id === newest.id ? r : null;
+  }
+  /** The hold on a subject, while its newest hold or release line is a hold (desk-admin §6.5). */
+  function heldSince(actions, subjectId) {
+    const h = actions.holds.get(subjectId);
+    return h?.action === 'hold_subject' ? h : null;
+  }
+  function heldMessage(subjectId, hold) {
+    const name = db.prepare('SELECT name FROM subjects WHERE id = ?').get(subjectId)?.name ?? `subject #${subjectId}`;
+    return `${name} is held since the withdrawal of ${String(hold.at).slice(0, 10)}; release the hold in Admin first`;
+  }
+  /** What the verdict page says about a reopened item: what is public now, or the withdrawal it would undo. */
+  function reopenInfo(newest) {
+    const withdrawn = newest.status === 'withdrawn';
+    return {
+      withdrawn, since: newest.confirmed_at.slice(0, 10), entry: newest.id, noteEn: withdrawn ? newest.note_en : null,
+      verdict: withdrawn ? null : JSON.parse(newest.snapshot).verdict?.verdict ?? null,
+    };
   }
 
   function verdictAction({ item, action, seconds, reason, note, vote, fields, round, source, shown: shownSnapshot }) {
@@ -1274,7 +1323,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
 
   function rejectClaim(claimId, fields) {
     const published = db.prepare('SELECT count(*) AS n FROM publications WHERE claim_id = ?').get(claimId).n;
-    if (published > 0) throw new DeskError('Published items can only be withdrawn; withdrawal is not done at the desk');
+    if (published > 0) throw new DeskError('Published items can only be withdrawn; withdraw it in Admin');
     return inTransaction(db, () => {
       const removed = workspaceOf(db, claimId);
       // Delete and log in one step: if either fails, neither is kept. The log keeps the whole item, rounds included.
@@ -1343,7 +1392,10 @@ ${p.pack.claim?.quote_original}`) ?? [];
   function undo() {
     const top = undoStack.at(-1);
     if (!top) throw new DeskError('nothing to undo since the desk was started');
-    if (top.action === 'confirm') throw new DeskError(`Written to the ledger (item #${top.claim_id}, entry #${top.publication_id}); it can only be withdrawn in the workspace`);
+    if (top.action === 'confirm') throw new DeskError(`Written to the ledger (item #${top.claim_id}, entry #${top.publication_id}); it can only be withdrawn, in Admin`);
+    // desk-admin §9: Z never undoes a withdrawal; publishing again (a reopen in Admin) is the only way back.
+    if (top.action === 'withdraw') throw new DeskError(`A withdrawal is public and stays in the history (${top.what}); to publish again, reopen the item in Admin`);
+    if (top.action === 'release_subject') throw new DeskError(`The hold on ${top.what} was released; Z does not put it back`);
     const done = inTransaction(db, () => {
       let toastText;
       let item = top.item;
@@ -1381,6 +1433,296 @@ ${p.pack.claim?.quote_original}`) ?? [];
     });
     undoStack.pop();
     return done;
+  }
+
+  // ------------------------------------------------ admin (design/desk-admin.md, decision 0029)
+  //
+  // The ledger is written only through withdraw() here and confirm() in verdictAction (a correction is a reopen, then
+  // the ordinary E and C). Everything the database has no place for is a log line under queue 'admin'.
+
+  function requireFounder() {
+    if (actor !== 'founder') throw new DeskError("Admin actions are the founder's only");
+  }
+  function claimIdOf(item) {
+    const m = /^c?(\d+)$/.exec(String(item ?? ''));
+    if (!m) throw new DeskError('unknown item');
+    return Number(m[1]);
+  }
+  const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const subjectRow = (id) => db.prepare('SELECT * FROM subjects WHERE id = ?').get(id) ?? null;
+  const claimRow = (id) => db.prepare('SELECT * FROM claims WHERE id = ?').get(id) ?? null;
+  /** Published items of a subject now, by claim id, with the ledger entry each is public under. */
+  function publishedOf(subjectId) {
+    return db.prepare(
+      `SELECT p.claim_id, p.id AS entry, p.snapshot FROM current_publications p JOIN claims c ON c.id = p.claim_id
+       WHERE c.subject_id = ? AND p.status = 'published' ORDER BY p.claim_id`
+    ).all(subjectId);
+  }
+  function subjectSummary(subjectId, actions) {
+    const s = subjectRow(subjectId);
+    const n = db.prepare(
+      `SELECT coalesce(sum(p.status = 'published'), 0) AS published, coalesce(sum(p.status = 'withdrawn'), 0) AS withdrawn,
+              coalesce(sum(p.id IS NULL), 0) AS unpublished
+       FROM claims c LEFT JOIN current_publications p ON p.claim_id = c.id WHERE c.subject_id = ?`
+    ).get(subjectId);
+    const hold = heldSince(actions, subjectId);
+    return { id: subjectId, name: s?.name ?? `subject #${subjectId}`, kind: s?.kind ?? null, ...n, held: hold ? { since: String(hold.at).slice(0, 10) } : null };
+  }
+  /** One item as a result row: what is public about it now, never the workspace. */
+  function itemRow(claimId, actions) {
+    const newest = newestEntry(claimId);
+    const snap = JSON.parse(newest.snapshot);
+    const word = liveReopen(actions, claimId, newest) ? 'Reopened for correction' : newest.status === 'withdrawn' ? 'Withdrawn'
+      : hasUnconfirmedChanges(db, claimId) ? 'Changed, not confirmed' : 'Published';
+    return {
+      id: claimId, entry: newest.id, status: newest.status, subject: snap.subject?.name ?? '', verdict: newest.status === 'published' ? snap.verdict.verdict : null,
+      quote: snap.claim.quote_original, lang: snap.claim.lang, word,
+    };
+  }
+
+  /** Search (desk-admin A1): an item number, or words of a subject's name or of a quote; published items only. */
+  function adminSearch(q, actions) {
+    const text = String(q ?? '').trim();
+    if (!text) return null;
+    const ever = db.prepare('SELECT c.id, c.subject_id, c.quote_original, c.quote_fr, c.quote_en FROM claims c WHERE EXISTS (SELECT 1 FROM publications p WHERE p.claim_id = c.id) ORDER BY c.id').all();
+    const num = /^(?:#|c)?(\d+)$/i.exec(text);
+    let items;
+    let subjects = [];
+    if (num) items = ever.filter((c) => c.id === Number(num[1]));
+    else {
+      const f = fold(text);
+      const named = new Set(db.prepare('SELECT id, name FROM subjects ORDER BY name, id').all().filter((s) => fold(s.name).includes(f)).map((s) => s.id));
+      subjects = [...named].filter((id) => ever.some((c) => c.subject_id === id));
+      items = ever.filter((c) => named.has(c.subject_id) || [c.quote_original, c.quote_fr, c.quote_en].some((x) => x && fold(x).includes(f)));
+    }
+    return {
+      q: text, subjectTotal: subjects.length, itemTotal: items.length,
+      subjects: subjects.slice(0, 50).map((id) => subjectSummary(id, actions)), items: items.slice(0, 50).map((c) => itemRow(c.id, actions)),
+    };
+  }
+
+  /** The ledger history of a claim, one line per entry, in the words of the site's History and Corrections. */
+  function historyOf(claimId) {
+    const rows = db.prepare('SELECT id, status, confirmed_at, note_en, snapshot FROM publications WHERE claim_id = ? ORDER BY id').all(claimId);
+    return rows.map((r, i) => {
+      const before = rows[i - 1];
+      const v = r.status === 'published' ? JSON.parse(r.snapshot).verdict.verdict : null;
+      const was = before?.status === 'published' ? JSON.parse(before.snapshot).verdict.verdict : null;
+      const kind = r.status === 'withdrawn' ? 'withdrawn' : i === 0 ? 'first' : before.status === 'withdrawn' ? 'again' : was !== v ? 'changed' : 'same';
+      return { id: r.id, date: r.confirmed_at.slice(0, 10), kind, verdict: v, was, note: r.note_en };
+    });
+  }
+
+  function adminItem(claimId, actions) {
+    const newest = newestEntry(claimId);
+    if (!newest) return null;
+    const history = historyOf(claimId);
+    const snap = JSON.parse(newest.snapshot);
+    const unconfirmed = hasUnconfirmedChanges(db, claimId);
+    const workspaceNow = unconfirmed ? db.prepare('SELECT snapshot FROM publishable WHERE claim_id = ?').get(claimId)?.snapshot ?? null : null;
+    const claim = claimRow(claimId);
+    const hold = claim ? heldSince(actions, claim.subject_id) : null;
+    return {
+      id: claimId, entry: newest.id, status: newest.status, since: newest.confirmed_at.slice(0, 10), firstPublished: history[0].date, history, snap,
+      notes: newest.status === 'withdrawn' ? { fr: newest.note_fr, en: newest.note_en } : null,
+      changed: unconfirmed ? (workspaceNow ? snapshotDiff(newest.snapshot, workspaceNow) : ['the workspace no longer passes the publication checks']) : [],
+      reopened: !!liveReopen(actions, claimId, newest), held: hold ? { since: String(hold.at).slice(0, 10), subject: claim.subject_id } : null,
+      row: itemRow(claimId, actions),
+    };
+  }
+
+  function adminSubject(subjectId, actions) {
+    if (!subjectRow(subjectId)) return null;
+    const ids = db.prepare('SELECT c.id FROM claims c WHERE c.subject_id = ? AND EXISTS (SELECT 1 FROM publications p WHERE p.claim_id = c.id) ORDER BY c.id').all(subjectId);
+    const published = publishedOf(subjectId).map((r) => {
+      const s = JSON.parse(r.snapshot);
+      return { id: r.claim_id, entry: r.entry, verdict: s.verdict.verdict, quote: s.claim.quote_original, lang: s.claim.lang };
+    });
+    return { ...subjectSummary(subjectId, actions), items: ids.map((r) => itemRow(r.id, actions)), dryRun: published };
+  }
+
+  /** A1: the reopened items, the held subjects and the last 20 admin steps (a subject withdrawal is one line). */
+  function adminHome(actions) {
+    const reopened = [...actions.reopens.keys()].filter((id) => liveReopen(actions, id)).map((id) => itemRow(id, actions));
+    const held = [...actions.holds.keys()].filter((id) => heldSince(actions, id)).map((id) => subjectSummary(id, actions));
+    const inLedger = (id) => !!db.prepare('SELECT 1 FROM publications WHERE id = ?').get(id);
+    const recent = [];
+    const batches = new Map();
+    for (const e of [...actions.effective].reverse()) {
+      if (e.queue !== 'admin' || e.action === 'hold_subject') continue;
+      const when = String(e.at).slice(0, 16).replace('T', ' ');
+      if (e.action === 'withdraw' && e.scope === 'subject') {
+        let b = batches.get(e.batch);
+        if (!b) {
+          b = { at: when, text: `Withdrew ${e.of} items of ${subjectRow(e.subject_id)?.name ?? `subject #${e.subject_id}`}`, note: e.note_fr, items: [], missing: false };
+          batches.set(e.batch, b);
+          recent.push(b);
+        }
+        b.items.push(e.claim_id);
+        b.missing ||= !inLedger(e.publication_id);
+        continue;
+      }
+      const name = (id) => subjectRow(id)?.name ?? `subject #${id}`;
+      const text = e.action === 'reopen' ? `Reopened item #${e.claim_id}` : e.action === 'withdraw' ? `Withdrew item #${e.claim_id}`
+        : e.action === 'release_subject' ? `Released the hold on ${name(e.subject_id)}` : `${e.action} ${e.item ?? ''}`;
+      recent.push({ at: when, text, note: e.action === 'withdraw' ? e.note_fr : e.action === 'release_subject' ? e.note : null, missing: e.action === 'withdraw' && !inLedger(e.publication_id) });
+    }
+    for (const b of recent) if (b.items) b.items.sort((x, y) => x - y);
+    return { reopened, held, recent: recent.slice(0, 20) };
+  }
+
+  /** The public reasons of a withdrawal: both languages, and not one text pasted into both (desk-admin §5). */
+  function publicNotes(noteFr, noteEn) {
+    if (!deskFilled(noteFr) || !deskFilled(noteEn)) throw new DeskError('write the public reason in French and in English');
+    if (noteFr.trim() === noteEn.trim()) throw new DeskError('the French and English reasons are the same text; write each in its own language');
+    if (/\{n\}/.test(noteFr + noteEn)) throw new DeskError('fill in the number of the item it repeats');
+    return { noteFr: noteFr.trim(), noteEn: noteEn.trim() };
+  }
+  function checkPreset(preset, max) {
+    const p = Number(preset);
+    if (!Number.isInteger(p) || p < 1 || p > max) throw new DeskError(`choose a reason, 1 to ${max}`);
+    return p;
+  }
+  function checkShownEntry(claimId, entry) {
+    const newest = newestEntry(claimId);
+    if (!newest) throw new DeskError(`item #${claimId} was never published; it is in the Verdicts queue`);
+    if (Number(entry) !== newest.id) throw new DeskError(`The public record of item #${claimId} changed since this page was shown; reload and look again`);
+    return newest;
+  }
+
+  /** R in A2 (§4, §7): back into the verdict queue, to be corrected and confirmed again, or published again. */
+  function adminReopen({ item, entry }) {
+    requireFounder();
+    const claimId = claimIdOf(item);
+    const current = checkShownEntry(claimId, entry);
+    const entries = readActions(logPath);
+    const actions = deskActions(entries);
+    const claim = claimRow(claimId);
+    const hold = heldSince(actions, claim.subject_id);
+    if (hold) throw new DeskError(heldMessage(claim.subject_id, hold));
+    const next = `/verdicts?item=c${claimId}`;
+    if (liveReopen(actions, claimId, current)) return { toast: `Item #${claimId} is already reopened.`, next };
+    if (!scan(entries).byClaim.has(claimId)) {
+      throw new DeskError(`Item #${claimId} has no evidence pack among the folders this desk was started with. Start the desk with --packs <its pack folder>.`);
+    }
+    undoStack.push(log({ queue: 'admin', item: `c${claimId}`, action: 'reopen', claim_id: claimId, publication_id: current.id }));
+    return { toast: `Item #${claimId} reopened ${current.status === 'withdrawn' ? 'to publish again' : 'for correction'}. Z to undo`, next };
+  }
+
+  /** "Cancel reopen" in A1: the same undo line Z writes, for a reopen that is not the last step. */
+  function adminCancelReopen({ item }) {
+    requireFounder();
+    const claimId = claimIdOf(item);
+    const live = liveReopen(deskActions(), claimId);
+    if (!live) throw new DeskError(`item #${claimId} is not reopened`);
+    log({ queue: 'admin', item: live.item, action: 'undo', undoes: live.id, claim_id: claimId });
+    const i = undoStack.findIndex((x) => x.id === live.id);
+    if (i >= 0) undoStack.splice(i, 1);
+    return { toast: `Reopen of item #${claimId} cancelled; edits made meanwhile stay in the workspace, not public.`, next: '/admin' };
+  }
+
+  /** A3 (§5): one withdrawn row with both reasons, and its log line, in one transaction. */
+  function adminWithdrawItem({ item, entry, preset, repeats, note_fr: noteFr, note_en: noteEn, seconds }) {
+    requireFounder();
+    seconds = cleanSeconds(seconds);
+    const claimId = claimIdOf(item);
+    const current = checkShownEntry(claimId, entry);
+    if (current.status !== 'published') throw new DeskError(`item #${claimId} is not public now: there is nothing to withdraw`);
+    const p = checkPreset(preset, 4);
+    let repeatsId = null;
+    if (p === 2) {
+      repeatsId = Number(repeats);
+      if (repeatsId === claimId) throw new DeskError('an item cannot repeat itself');
+      if (!Number.isInteger(repeatsId) || newestEntry(repeatsId)?.status !== 'published') throw new DeskError(`Item ${String(repeats ?? '')} is not published`);
+    }
+    const notes = publicNotes(noteFr, noteEn);
+    const id = inTransaction(db, () => {
+      const pubId = withdraw(db, claimId, 'founder', notes);
+      appendActions(logPath, [{
+        by: actor, queue: 'admin', item: `c${claimId}`, action: 'withdraw', scope: 'item', claim_id: claimId, quote_sha256: claimQuoteSha(claimRow(claimId)),
+        publication_id: pubId, withdrew: current.id, preset: p, ...(repeatsId !== null && { repeats: repeatsId }), note_fr: notes.noteFr, note_en: notes.noteEn, seconds,
+      }], now());
+      return pubId;
+    });
+    undoStack.push({ action: 'withdraw', what: `item #${claimId}` });
+    return {
+      toast: `Item #${claimId} withdrawn (ledger entry #${id}). It disappears from lists at the next site build; its page keeps the notice and the reason.`,
+      next: `/admin?item=c${claimId}`,
+    };
+  }
+
+  /** A5 (§6): every published item of a subject, exactly the list the dry run showed, then the hold; all or nothing. */
+  function adminWithdrawSubject({ subject, list, count, preset, note_fr: noteFr, note_en: noteEn, seconds }) {
+    requireFounder();
+    seconds = cleanSeconds(seconds);
+    const subjectId = Number(subject);
+    const s = subjectRow(subjectId);
+    if (!s) throw new DeskError('unknown subject');
+    const listed = publishedOf(subjectId).map((r) => [r.claim_id, r.entry]);
+    const shown = Array.isArray(list) ? list.map((x) => [claimIdOf(x?.item), Number(x?.entry)]).sort((a, b) => a[0] - b[0]) : null;
+    if (!shown || JSON.stringify(shown) !== JSON.stringify(listed)) throw new DeskError('The list changed since the dry run: reload and look again');
+    if (listed.length === 0) throw new DeskError(`${s.name} has nothing published to withdraw`);
+    if (Number(count) !== listed.length) throw new DeskError(`type the number of items to withdraw (${listed.length}) to arm the button`);
+    const p = checkPreset(preset, 3);
+    const notes = publicNotes(noteFr, noteEn);
+    const batch = randomUUID();
+    const share = seconds === null ? null : Math.round(seconds / listed.length);
+    const written = inTransaction(db, () => {
+      const lines = listed.map(([claimId, was]) => {
+        const pubId = withdraw(db, claimId, 'founder', notes);
+        return {
+          by: actor, queue: 'admin', item: `c${claimId}`, action: 'withdraw', scope: 'subject', subject_id: subjectId, batch, of: listed.length, claim_id: claimId,
+          quote_sha256: claimQuoteSha(claimRow(claimId)), publication_id: pubId, withdrew: was, preset: p, note_fr: notes.noteFr, note_en: notes.noteEn, seconds: share,
+        };
+      });
+      // Written once every row is in, in one append: a refused row leaves neither rows nor lines (acceptance check 3).
+      appendActions(logPath, [...lines, { by: actor, queue: 'admin', item: `s${subjectId}`, action: 'hold_subject', subject_id: subjectId, batch }], now());
+      return lines.length;
+    });
+    undoStack.push({ action: 'withdraw', what: `${written} items of ${s.name}` });
+    return {
+      toast: `Withdrew ${written} items of ${s.name}, one ledger entry each. They disappear from lists at the next site build; each page keeps the notice and the reason. ${s.name} is held.`,
+      next: `/admin?subject=${subjectId}`,
+    };
+  }
+
+  /** Release hold… (§6.5): one internal sentence, logged; never public. */
+  function adminRelease({ subject, note }) {
+    requireFounder();
+    const subjectId = Number(subject);
+    if (!heldSince(deskActions(), subjectId)) throw new DeskError('this subject is not held');
+    if (!deskFilled(note)) throw new DeskError('write one sentence on why the hold is released (internal, not public)');
+    const name = subjectRow(subjectId)?.name ?? `subject #${subjectId}`;
+    log({ queue: 'admin', item: `s${subjectId}`, action: 'release_subject', subject_id: subjectId, note: note.trim() });
+    undoStack.push({ action: 'release_subject', what: name });
+    return { toast: `Released the hold on ${name}; its items can be confirmed again.`, next: `/admin?subject=${subjectId}` };
+  }
+
+  function adminAction(body) {
+    const a = String(body.action ?? '');
+    if (a === 'reopen') return adminReopen(body);
+    if (a === 'cancel_reopen') return adminCancelReopen(body);
+    if (a === 'withdraw') return adminWithdrawItem(body);
+    if (a === 'withdraw_subject') return adminWithdrawSubject(body);
+    if (a === 'release_subject') return adminRelease(body);
+    throw new DeskError(`unknown admin action ${a}`);
+  }
+
+  function adminPage({ q = null, item = null, subject = null } = {}) {
+    const actions = deskActions();
+    const common = {
+      today: today(), counts: { candidates: candidateQueue().items.length, verdicts: verdictQueue().items.length },
+      toast: toast?.queue === 'admin' ? toast.text : null, date: localDate(now()), standard: loadStandard(),
+    };
+    if (item !== null) {
+      const id = /^c?(\d+)$/.exec(item)?.[1];
+      return renderAdminPage({ ...common, view: 'item', itemId: id ?? item, item: id ? adminItem(Number(id), actions) : null });
+    }
+    if (subject !== null) {
+      const id = Number(subject);
+      return renderAdminPage({ ...common, view: 'subject', subjectId: subject, subject: Number.isInteger(id) ? adminSubject(id, actions) : null });
+    }
+    return renderAdminPage({ ...common, view: 'home', search: adminSearch(q, actions), q, ...adminHome(actions) });
   }
 
   // ------------------------------------------------ today
@@ -1481,6 +1823,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
   return {
     candidateQueue, candidateView: (id) => findCandidate(id), verdictQueue, verdictView: (id) => findVerdict(id),
     candidateAction, verdictAction, confirmUnanimous, pageServed, checkNotTooSoon, undo, today, candidatePage, verdictPage,
+    adminAction, adminPage, adminSearch: (q) => adminSearch(q, deskActions()),
     setToast: (text, queue) => { toast = text ? { text, queue } : null; },
     beginWrite,
     markOpened,
@@ -1625,6 +1968,12 @@ function handleGet(desk, url, res, evidenceDir, req) {
     desk.pageServed();
     return send(res, 200, 'text/html; charset=utf-8', desk.verdictPage(url.searchParams.get('item'), { nonce: own, batch: own ? url.searchParams.get('batch') : null }));
   }
+  if (path === '/admin') {
+    // The 1-second guard of decision 0027 covers the two withdrawal writes too (desk-admin §2.6).
+    desk.pageServed();
+    const p = url.searchParams;
+    return send(res, 200, 'text/html; charset=utf-8', desk.adminPage({ q: p.get('q'), item: p.get('item'), subject: p.get('subject') }));
+  }
   if (Object.hasOwn(ASSETS, path)) {
     const [file, type] = ASSETS[path];
     return send(res, 200, type, readFileSync(file));
@@ -1656,7 +2005,14 @@ function handleGet(desk, url, res, evidenceDir, req) {
 
 function handlePost(desk, path, body, res) {
   desk.beginWrite();
-  const pageOf = (queue, item) => `/${queue === 'verdict' ? 'verdicts' : 'candidates'}${item ? `?item=${encodeURIComponent(item)}` : ''}`;
+  const pageOf = (queue, item) => `/${queue === 'verdict' ? 'verdicts' : queue === 'admin' ? 'admin' : 'candidates'}${item ? `?item=${encodeURIComponent(item)}` : ''}`;
+  if (path === '/api/admin') {
+    // Same Origin, token and JSON rules as /api/action (checked above for every POST).
+    if (['withdraw', 'withdraw_subject'].includes(body.action)) desk.checkNotTooSoon();
+    const r = desk.adminAction(body);
+    desk.setToast(r.toast, r.next.startsWith('/verdicts') ? 'verdict' : 'admin');
+    return sendJson(res, 200, { ok: true, toast: r.toast, next: r.next });
+  }
   if (path === '/api/action') {
     const queue = body.queue === 'verdict' ? 'verdict' : body.queue === 'candidate' ? 'candidate' : null;
     if (!queue) throw new DeskError('unknown queue');
