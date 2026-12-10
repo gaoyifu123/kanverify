@@ -316,9 +316,23 @@ blockquote.quote { font-family: var(--serif); }
 .jury-h, .jury-tally { font-weight: 600; line-height: 24px; }
 .jury-members { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s5); color: var(--ink); }
 .jury-row .jury-members { display: contents; }
-.jury-members li { display: inline-flex; align-items: center; gap: var(--s1); }
+.jury-members li { display: inline-flex; align-items: center; gap: var(--s1); white-space: nowrap; }
 .jury-members li.dissent { color: var(--ink-2); }
 .jury-line { color: var(--ink-2); }
+
+/* The juror's maker mark (components.md "Juror names and logos"): the maker's file as supplied, 16 px, cropped to the
+   drawn mark by its viewBox only; the clear space comes back as an 8 px gap to the name. Never tinted, never greyed
+   (not even for a dissenting member). Two copies, one shown per theme: the black mark light, the white mark dark. */
+.maker { display: inline-block; flex: none; width: 16px; height: 16px; }
+.maker-dark { display: none; }
+.jury-members li .maker { margin-right: var(--s1); }
+.juror { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .maker-light { display: none; }
+  :root:not([data-theme="light"]) .maker-dark { display: inline-block; }
+}
+:root[data-theme="dark"] .maker-light { display: none; }
+:root[data-theme="dark"] .maker-dark { display: inline-block; }
 
 .item-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); align-items: start; }
 .item-main { display: flex; flex-direction: column; gap: var(--s6); min-width: 0; }

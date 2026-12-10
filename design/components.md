@@ -206,14 +206,19 @@ A new *family* (e.g. a new OpenAI name that does not start with `gpt-`) needs on
 | openai, codex | `^gpt-(\d{1,2})(?!\d)` | GPT {n} | OpenAI Blossom | OpenAI |
 | anthropic, claude | `^claude-(opus\|sonnet\|haiku)-(\d{1,2})(?!\d)` | Opus {n} / Sonnet {n} / Haiku {n} | Claude mark | Anthropic |
 | anthropic, claude | `^claude-(\d{1,2})(?:-\d{1,2})?-(opus\|sonnet\|haiku)` (older order, `claude-3-5-sonnet`) | same | Claude mark | Anthropic |
-| mistral | `^mistral-(?:large\|medium\|small)-(\d{1,2})(?!\d)` | Mistral {n} | Mistral icon | Mistral AI |
-| gemini | `^gemini-(\d{1,2})(?!\d)` | Gemini {n} | not yet (see Logos) | Google |
+| mistral | `^mistral-(?:large\|medium\|small)-(\d{1,2})(?![\d.])` | Mistral {n} | Mistral icon | Mistral AI |
+| gemini | `^gemini-(\d{1,2})(?!\d)` | Gemini {n} | Gemini mark | Google |
 
 - `{n}` = the major version as an integer: `gpt-6.2-sol` → GPT 6; `claude-opus-5-5` → Opus 5; `Mistral Large 4` →
   Mistral 4. Everything after the major number (point version, `-sol`, `-pro`, dates) is dropped on the label and kept
   in the table's third column.
 - The number is one or two digits not followed by another digit, so date-stamped ids (`mistral-large-2411`) and
   aliases (`mistral-large-latest`) never produce a fake version; they fall to the fallback.
+- **Mistral only (code review, 2026-12-10):** a Mistral number followed by `.` and digits is a date name, not a
+  version (`Mistral Large 24.11`, `mistral-large-24.11` = November 2024), so it falls to the maker-name fallback
+  ("Mistral AI"), never "Mistral 24". Hence `(?![\d.])` on the Mistral line only: for OpenAI and Google a dot after
+  the major is a point version (`gpt-6.2-sol` → GPT 6). A future dotted Mistral version (`Mistral Large 4.1`) also
+  shows "Mistral AI" until someone adds a line; the fallback is the safe side.
 - Family words are written as the maker writes them: GPT upper case, Opus / Sonnet / Haiku / Mistral / Gemini with
   a capital. One space before the number. Same string in French and English (proper names, not translated).
 - **Fallback, known provider, no matching line:** show the maker's name from the company table (e.g. "OpenAI") with
@@ -224,7 +229,8 @@ A new *family* (e.g. a new OpenAI name that does not start with `gpt-`) needs on
   `claude-opus-5-1` via `claude`): add the full model id after the name in mono, as today: `Opus 5 (claude-opus-5-1)`.
   If the full ids are also identical, the build stops: the jury rule is "different models" (team/README.md), and the
   line could not tell the two votes apart.
-- **Order:** A–Z by display name, then by full model id. Today that reads GPT 6 · Mistral 4 · Opus 5. Never by
+- **Order:** A–Z by display name, **case-insensitive** (so Gemini before GPT), then by full model id. Today that
+  reads GPT 6 · Mistral 4 · Opus 5; with Gemini, Gemini 3 · GPT 6 · Mistral 4 · Opus 5. Never by
   agreement, never the maker first because of who they are.
 
 ### Anatomy and look
@@ -240,30 +246,23 @@ Jury block member (`li`), left to right: **logo · name · vote pattern**.
 </li>
 ```
 
-- **Logo size, one visual size for all three:** each mark is shown so that **its drawn bounds** (not its file's
+- **Logo size, one visual size for every maker:** each mark is shown so that **its drawn bounds** (not its file's
   canvas) fit a 16 × 16 px box, own proportions, centred. Built-in clear space is cropped *at display only* and given
   back as CSS spacing; the mark itself is never altered. SVG: the page sets the `viewBox` to the mark's bounds (paths
-  untouched). PNG: a 16 px box with `overflow: hidden`, the image scaled and offset inside it (file untouched). The
-  developer measures each mark's bounds once and writes them in the file's sidecar note. Without this the OpenAI
+  untouched). The developer measures each mark's bounds once and writes them in the file's sidecar note. Without this the OpenAI
   Blossom, which fills only about half of its 716 × 716 canvas, would render at about 8 px beside 16 px marks. The vote
   pattern stays 14 px. Line height stays 24 px; no new size.
 - **Gaps (the clear space given back):** logo to name 8 px (`--s2`) for every maker, the same for all; name to pattern
   4 px (`--s1`); between members 24 px (`--s5`, as today). 8 px at a 16 px mark is roughly the margin the OpenAI file
   carries around its Blossom.
-- **Colour (amended 2026-12-10, see below):** each mark exactly as its official page supplies it. No recolouring, no
-  redrawing, no tint, no grey. Per maker: OpenAI black SVG in the light theme, white SVG in the dark theme; Claude
-  spark in its official Clay colour (#D97757) in both themes; Mistral black PNG in the light theme, white PNG in the
-  dark theme. Theme switching follows the same rule the stylesheet uses for its dark tokens (two elements, one hidden
-  per theme; the Claude spark needs only one). The name next to the mark stays `--ink`.
-  *Why changed:* the spec first asked every maker for a single-colour black and white mark. The developer found
-  (2026-12-10) that Anthropic's press kit has no single-colour stand-alone Claude mark: only the Clay spark, and a
-  white full logo with the wordmark. Redrawing or recolouring the spark would break "as supplied", so the Clay spark
-  is used as is.
-  *Contrast of the Clay spark (#D97757, my calculation):* about 2.8:1 on white cards (`--surface` #ffffff) and 2.6:1 on
-  the paper (`--bg` #f7f6f3), **below the 3:1 for graphics in the light theme**; about 5.9:1 on `#20201d` and 6.5:1 on
-  `#161614` in the dark theme, which passes. Accepted only because the mark is not what tells the reader who voted:
-  the name beside it does that, in `--ink`, and the maker is in the accessible name. If the founder or the
-  accessibility review does not accept that, the fallback is "all or none": no logos.
+- **Colour: single colour, every maker the same.** The black SVG in the light theme, the white SVG in the dark theme,
+  for every maker. No brand colour, no gradient, no tint, no grey; the files are used as supplied. Theme switching
+  follows the same rule the stylesheet uses for its dark tokens (two elements, one hidden per theme). The name next to
+  the mark stays `--ink`. Reason: brand colours would make the jurors the most colourful thing on the page, above the
+  verdict chip, and would set one maker apart from another (principle 3, DESIGN.md rule 2).
+  *History, 2026-12-10:* a same-day amendment used the Claude spark in Clay (#D97757) and Mistral PNGs, because the
+  makers' own kits offered no one-colour SVG spark and the Mistral SVGs sat behind a bot check. The founder then
+  supplied the marks (OpenAI, Claude, Mistral, Gemini) as black and white SVGs, so that amendment is withdrawn.
 - **Dissenting member (I6):** the name and pattern turn `--ink-2` as today; **the logo does not** (OpenAI and Mistral
   forbid recolouring their marks; a grey logo is a recolour). The dissent is still marked by the muted name.
 - **Jury table first cell:** the same logo + name pair, same size and gap, no pattern (the verdict column has it in words).
@@ -280,8 +279,8 @@ The maker's name is not shown as text on the page any more; it stays in two plac
 - The logo's accessible name: `role="img"` with `aria-label` and a `<title>` = the maker, identical in French and
   English (proper names): **OpenAI**, **Anthropic**, **Mistral AI**, **Google**. A screen reader reads "OpenAI, GPT 6:
   Came true" / « OpenAI, GPT 6 : Réalisée » (French colon spacing as today).
-- The `<title>` is also the hover tooltip on desktop. No custom tooltip component. For the Mistral PNG the same is
-  `alt` + `title` on the `<img>`; the hidden theme's copy is `display: none`, so it is never read twice.
+- The `<title>` is also the hover tooltip on desktop. No custom tooltip component. The hidden theme's copy is
+  `display: none`, so it is never read twice.
 - The full model id stays visible in the "How it was decided" table, third column, unchanged.
 
 Alt text is therefore the maker, not "logo of …": the mark stands for the maker, and "logo" adds nothing for a
@@ -289,19 +288,17 @@ listener.
 
 ### Logos: which mark, where from
 
-Store each official file unchanged in the repo (e.g. `src/site-assets/makers/`), with a sidecar note per file:
-source page, date fetched, file name inside the kit, the mark's measured bounds. Nothing is ever loaded from a maker's
-server. SVG marks are **inlined** into each page (only the `viewBox` set at display; strip scripts and metadata on
-import, keep paths and fills as supplied). The Mistral PNGs are **copied** to the site's own `assets/` and shown with
-`<img alt="Mistral AI" title="Mistral AI">` (a copied file, not a data URI: one cached request instead of repeating
-the bytes on every item page). The developer fetches these; the designer did not download anything.
+Store each supplied file unchanged in the repo (e.g. `src/site-assets/makers/`), with a sidecar note per file:
+"supplied by the founder, 2026-12-10", the original file name, the mark's measured bounds. Nothing is ever loaded from
+a maker's server. The SVGs are **inlined** into each page (only the `viewBox` set at display; strip scripts and
+metadata on import, keep paths and fills as supplied).
 
-| Maker | Mark to use (as fetched 2026-12-10) | Official source | Notes |
+| Maker | Mark | Source | Brand page, for reference (checked 2026-12-10) |
 | --- | --- | --- | --- |
-| OpenAI | `OAI_OpenAI-Blossom_Black.svg` (light), `OAI_OpenAI-Blossom_White.svg` (dark); single path, viewBox 0 0 716 716 | https://openai.com/brand/ ("Download logos" in the Blossom section) | No colours may be added; approved colour format; prescribed spacing (given back as the 8 px gap); no implied endorsement |
-| Anthropic | `Claude Spark - Clay.svg`, both themes (the spark, not the Anthropic wordmark: the name shown is a Claude model) | https://www.anthropic.com/press-kit (zip) | The kit has no guidelines document and no single-colour stand-alone spark; the white full logo carries the wordmark and is not used |
-| Mistral AI | The **Icon**, official PNGs `Icon-Mistral-Black.png` (light) and `Icon-Mistral-White.png` (dark), from cms.mistral.ai | https://mistral.ai/brand | The SVG zip sits behind a bot check, which we do not bypass. Forbids recolouring, stretching, rotating, a frame, a coloured background. **Resolution:** the mark's drawn height in the PNG must be at least 64 px (16 px × 200% zoom × 2× screens); if it is smaller, say so before shipping: the mark would blur at 200% zoom. Never upscale or redraw |
-| Google (Gemini) | Not now | Google's brand centre: https://partnermarketinghub.withgoogle.com/brands/google-gemini/brand-introduction/ | Assets appear to need an application to the Partner Marketing Hub. No Gemini vote is on the site; decide when one is |
+| OpenAI | The Blossom (symbol only), black and white SVG | Supplied by the founder, 2026-12-10 | https://openai.com/brand/: no colours may be added; approved colour format; prescribed spacing (given back as the 8 px gap); no implied endorsement |
+| Anthropic | The Claude spark (not the Anthropic wordmark: the name shown is a Claude model), black and white SVG | Supplied by the founder, 2026-12-10 | https://www.anthropic.com/press-kit: the kit has no guidelines document, and its stand-alone spark is Clay only |
+| Mistral AI | The Icon, black and white SVG | Supplied by the founder, 2026-12-10 | https://mistral.ai/brand: offers Black / White icons; forbids recolouring, stretching, rotating, a frame, a coloured background |
+| Google | The Gemini mark, black and white SVG | Supplied by the founder, 2026-12-10 | https://partnermarketinghub.withgoogle.com/brands/google-gemini/brand-introduction/: assets and full guidelines appear to need an application. Shown only when a Gemini vote is on the site |
 
 **All or none.** Every juror on the public site gets a logo, or none does. If a maker's mark cannot be used as
 supplied (or at all), no juror shows a logo until that is settled with the founder; we do not show some makers with marks
@@ -316,8 +313,7 @@ and others without (principle 3, one ruler).
 - No per-model tallies, accuracy or agreement figures anywhere (unchanged; see Objections (d) of the jury line).
 
 Cut (principle 5): a legend of logos; logos on the method page; a "provided by" line; the maker's name as visible text
-next to every juror; a custom tooltip; Gemini's mark before Gemini votes. (Vendor colours were cut in the first
-version; since 2026-12-10 the Claude spark keeps its official Clay because no single-colour spark is supplied.)
+next to every juror; vendor colours; a custom tooltip.
 
 ## Principles relied on
 
@@ -326,9 +322,9 @@ shown on rows too), 2 (summary line on every row and card; dated chain on the it
 judged by, in plain words, on its page), 3 again (one rule set, shown the same way for every verdict and person), 5 (one
 component per job, native `<details>` for the accordion: no script needed to open a row).
 Juror names and logos (2026-12-10): 8 (who judged stays visible: the maker as the logo's accessible name and tooltip,
-the full model id in the table), 3 (one naming rule; one treatment for every maker: each mark as its maker supplies
-it, one visual size, one gap; all logos or none; A–Z order), 2 (the label is derived from the recorded id, never typed by hand), 5 (a data table, no new
-component, size or colour; Gemini's mark not added before Gemini votes).
+the full model id in the table), 3 (one naming rule; one treatment for every maker: single colour, black or white
+by theme, one visual size, one gap; all logos or none; A–Z order), 2 (the label is derived from the recorded id, never typed by hand), 5 (a data table, no new
+component, size or colour).
 
 ## Objections and risks
 
@@ -370,24 +366,21 @@ component, size or colour; Gemini's mark not added before Gemini votes).
   decided" table's third column, because that column is the record of what judged (principles 2 and 8) and the label
   rule throws information away. If he meant the table too, the column becomes "Instructions" only. (c) *Brand rules.*
   We use marks nominatively (to say which model voted), which brand pages allow only without implying endorsement or a
-  relationship; OpenAI's terms say the licence is revocable and asks for the "approved colour format". Using each
-  file as supplied, cropped only at display, is my reading of what is allowed; nobody has checked it with a lawyer, and
-  Anthropic's kit has no guidelines to check against. A footer line ("Model names
+  relationship; OpenAI's terms say the licence is revocable and asks for the "approved colour format". Single-colour
+  marks, cropped only at display, are my reading of what is allowed; nobody has checked it with a lawyer, and
+  Anthropic's kit has no guidelines to check against. **The four marks were supplied by the founder, not taken from
+  the makers' own kits** (2026-12-10): nobody has compared them with the official files, and Anthropic's kit offers no
+  one-colour stand-alone spark at all, so the black / white spark is not a file Anthropic publishes. If a maker objects,
+  the mark comes off for everyone (all or none). A footer line ("Model names
   and logos belong to their owners; their use does not imply endorsement.") would be the usual cover; I did not add it
   (principle 5) but would if the founder wants belt and braces. (d) *External assets.* DESIGN.md and decision 0004
   forbid third-party assets unless approved in `docs/decisions/`; the founder's words should be recorded there as a
   decision before the developer imports the files (coordinator's job, not mine). (e) *Mistral's model is stated, not
   reported.* Mistral votes are typed in by the founder (`model_reported: false`, `model_stated: "Mistral Large 4"`); the
   label "Mistral 4" looks as certain as "GPT 6", which the API reported. Same today with the company name, but a version
-  number makes it look more exact. (f) *Small sizes.* At 16 px the Mistral pixel icon and the Claude mark lose detail;
-  a PNG with less than 64 px of drawn mark blurs at 200% zoom. Check both themes at 100% and 200% before shipping; go
-  to 20 px only if they fail (24 px line height holds it). (h) *Unequal weight (2026-12-10 amendment).* With the Clay
-  spark the only coloured mark, Opus 5 stands out from GPT 6 and Mistral 4 in every jury line, and in the light theme
-  the spark is also below 3:1. That is a visible tilt towards one maker, which principle 3 and DESIGN.md rule 2 were
-  meant to prevent. I comply because the coordinator's rule (each mark as supplied) is the honest one and no
-  single-colour spark exists; the clean fixes are Anthropic supplying a one-colour spark, or the founder choosing "no
-  logos" under all-or-none. I would rather ship without logos than with one coloured one, and say so for the founder
-  to decide. (g) *Stitch fidelity.* Stitch has no logos; adding them is a visible
+  number makes it look more exact. (f) *Small sizes.* At 16 px the Mistral pixel icon and the Claude spark lose
+  detail; check both themes at 100% and 200% before shipping; go to 20 px only if they fail (24 px line height holds
+  it). (g) *Stitch fidelity.* Stitch has no logos; adding them is a visible
   change to I5. I put the vote pattern after the name (logo · name · pattern) rather than first, so two small marks
   never sit side by side; if the founder wants Stitch's order kept, it is pattern · logo · name.
 - Decision 0013's amendment says decision 0014 is "removed in record format 12", while the code and 0014 itself show

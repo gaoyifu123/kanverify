@@ -1,0 +1,115 @@
+{
+  "about": "Source notes for the jurors' maker marks (design/components.md \"Juror names and logos\", decision 0031). One entry per maker, one note per file: the black mark for the light theme, the white mark for the dark theme. The files are kept byte for byte as supplied, never edited. \"bounds\" is the drawn mark inside the file's canvas (x, y, width, height), measured once and used only as the viewBox on the page. The build stops if a file is missing, has no date, does not match its sha256, is not plain path markup, or is not pure black (light) or pure white (dark).",
+  "OpenAI": {
+    "light": {
+      "file": "openai-black.svg",
+      "source": "supplied by the founder, 2026-12-10",
+      "originalName": "openai.svg",
+      "date": "2026-12-10",
+      "sha256": "8a6030406f34ee761c3d60dd95cc49af8c3ca1c9f45b61a3d8648d60c91cba62",
+      "bounds": [
+        0.16,
+        0,
+        23.68,
+        24
+      ]
+    },
+    "dark": {
+      "file": "openai-white.svg",
+      "source": "supplied by the founder, 2026-12-10",
+      "originalName": "openai-light.svg",
+      "date": "2026-12-10",
+      "sha256": "5c94498ddd61f3cde18aee94d2d1a8a593329253bed24c3e84ec419890553f09",
+      "bounds": [
+        0.16,
+        0,
+        23.68,
+        24
+      ]
+    }
+  },
+  "Anthropic": {
+    "light": {
+      "file": "claude-black.svg",
+      "source": "supplied by the founder, 2026-12-10",
+      "originalName": "claude-dark.svg",
+      "date": "2026-12-10",
+      "sha256": "959728bb08046da6796415bb79530570ad67f0ce7dfde2785034b424d92ab3ee",
+      "bounds": [
+        0,
+        -0.1,
+        511.6,
+        512.2
+      ]
+    },
+    "dark": {
+      "file": "claude-white.svg",
+      "source": "supplied by the founder, 2026-12-10",
+      "originalName": "claude-light.svg",
+      "date": "2026-12-10",
+      "sha256": "23e75ec820738197a87b08b49a78d987d94519846821f32a2f2364032301e51f",
+      "bounds": [
+        0,
+        -0.1,
+        511.6,
+        512.2
+      ]
+    }
+  },
+  "Mistral AI": {
+    "light": {
+      "file": "mistral-black.svg",
+      "source": "supplied by the founder, 2026-12-10",
+      "originalName": "mistralai-light.svg",
+      "date": "2026-12-10",
+      "sha256": "17beed4ebefb1ad8d87a30b28379ba838032bfb528c2aa4f17fd58533e8c4b1a",
+      "bounds": [
+        0,
+        3.429,
+        24,
+        17.143
+      ]
+    },
+    "dark": {
+      "file": "mistral-white.svg",
+      "source": "supplied by the founder, 2026-12-10",
+      "originalName": "mistralai-dark.svg",
+      "date": "2026-12-10",
+      "sha256": "2a587d5c73bc77d156ce5c17020e7aa810082735a5626fe693936225315925e9",
+      "bounds": [
+        0,
+        3.429,
+        24,
+        17.143
+      ]
+    }
+  },
+  "Google": {
+    "light": {
+      "file": "gemini-black.svg",
+      "source": "supplied by the founder, 2026-12-10",
+      "originalName": "googlegemini-light.svg",
+      "date": "2026-12-10",
+      "sha256": "d3a5b5fdbfbe08cd0eb72cf03084566d33f7d56bb01f017a10de7a1b2a821abf",
+      "bounds": [
+        0,
+        0,
+        24,
+        24
+      ]
+    },
+    "dark": {
+      "file": "gemini-white.svg",
+      "source": "supplied by the founder, 2026-12-10",
+      "originalName": "googlegemini-dark.svg",
+      "date": "2026-12-10",
+      "sha256": "51e3aca06228f357ce574800923433e1e91595208dcccb08d425b79f870f39f3",
+      "bounds": [
+        0,
+        0,
+        24,
+        24
+      ]
+    }
+  }
+}

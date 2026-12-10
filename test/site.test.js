@@ -522,7 +522,8 @@ function juryLines(snap) {
       assert.ok(m, 'the item page has a jury block');
       const b = m[1];
       const one = (re) => (b.match(re) || [])[1] ?? null;
-      const members = [...b.matchAll(/<li data-v="([a-z_]+)"[^>]*><svg[\s\S]*?<\/svg><span>(.*?)<\/span><span class="visually-hidden">(.*?)<\/span><\/li>/g)];
+      // components.md "Juror names and logos": maker mark(s) · name · vote pattern · the vote as hidden text.
+      const members = [...b.matchAll(/<li data-v="([a-z_]+)"[^>]*>(?:<svg class="maker[^"]*"[\s\S]*?<\/svg>)+<span>(.*?)<\/span><svg class="swatch"[\s\S]*?<\/svg><span class="visually-hidden">(.*?)<\/span><\/li>/g)];
       return {
         tally: one(/<p class="jury-tally">([^<]*)<\/p>/),
         ratio: one(/<span class="jury-h">[^<]*<\/span><ul class="jury-members">[\s\S]*?<\/ul><span class="muted">([^<]*)<\/span>/),

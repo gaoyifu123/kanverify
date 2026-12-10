@@ -179,7 +179,7 @@ test('check 8 (site-v3 I5, I6): juries of 2, 3 and 4 members; one line when the 
   const jury = (id, lang = 'en') => page(`${lang}/claim/${id}/index.html`).match(/<div class="jury">([\s\S]*?<p class="jury-line">[^<]*<\/p>)/)[1];
   assert.match(jury(ids.came2), /<span class="jury-h">AI jury<\/span>[\s\S]*<span class="muted">2 \/ 2 Came true<\/span>/);
   assert.match(jury(ids.partly3), /AI jury: 2 of 3 say Partly came true/);
-  assert.match(jury(ids.partly3), /<li data-v="not_came_true" class="dissent">[\s\S]*?<span>Mistral AI<\/span><span class="visually-hidden">: Did not come true<\/span>/);
+  assert.match(jury(ids.partly3), /<li data-v="not_came_true" class="dissent">[\s\S]*?<span>Mistral AI<\/span><svg class="swatch"[\s\S]*?<\/svg><span class="visually-hidden">: Did not come true<\/span>/);
   assert.match(jury(ids.came4), /AI jury: 3 of 4 say Came true/);
   assert.equal((jury(ids.came4).match(/<li data-v=/g) || []).length, 4);
   // Changed by a person against a jury that voted as one: the jury's own line, then the person.
@@ -419,13 +419,15 @@ test('review F1: an open row lifts the line clamp on its quote and its summary (
   }
 });
 
-test('review F3: the jury table names the company, never the provider code; the person who confirmed is the last row (site-v3 I16, I17)', () => {
+test('review F3: the jury table names each juror by maker mark and model name, never the provider code; the person who confirmed is the last row (site-v3 I16, I17; components.md "Juror names and logos")', () => {
   for (const lang of ['en', 'fr']) {
     const h = page(`${lang}/claim/${ids.came4}/index.html`);
     const table = h.match(/<table>[\s\S]*?<\/table>/)[0];
-    const first = [...table.matchAll(/<tr><td>([^<]+)<\/td>/g)].map((m) => m[1]);
-    assert.deepEqual(first.slice(0, -1).sort(), ['Anthropic', 'Google', 'Mistral AI', 'OpenAI']);
-    assert.equal(first.at(-1), SITE_LABELS[lang].humanEditor);
+    const jurors = [...table.matchAll(/<tr><td><span class="juror"><svg class="maker[^"]*"[^>]*aria-label="([^"]+)">[\s\S]*?<\/svg><span>([^<]+)<\/span><\/span><\/td>/g)].map((m) => `${m[1]} · ${m[2]}`);
+    // The fixture's ids are made up ("anthropic-model"), so each falls back to the maker's name.
+    assert.deepEqual(jurors, ['Anthropic · Anthropic', 'Google · Google', 'Mistral AI · Mistral AI', 'OpenAI · OpenAI']);
+    const rows = [...table.matchAll(/<tr><td>(.*?)<\/td>/g)];
+    assert.equal(rows.at(-1)[1], SITE_LABELS[lang].humanEditor);
     assert.doesNotMatch(table, /<td>(mistral|anthropic|openai|gemini|claude|codex)<\/td>/);
   }
 });

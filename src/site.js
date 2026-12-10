@@ -22,10 +22,12 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from './db.js';
 import { loadStandard } from './standard.js';
+import { jurorLabel, loadMakers, makerMark } from './site-makers.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MOCKUPS = resolve(here, '../design/mockups');
 const ASSETS = resolve(here, 'site-assets');
+const MAKERS = join(ASSETS, 'makers'); // the jurors' maker marks and their source notes (decision 0031)
 const MARKER = '.kanverify-site';
 
 // Founder, 2026-11-22: the corrections address for now.
@@ -42,9 +44,6 @@ const NB = String.fromCharCode(160); // no-break space
 const NNB = String.fromCharCode(0x202f); // narrow no-break space (components.md "Jury line": before each French colon)
 // French elision: de → d’, que → qu’ before a vowel or h ("Promesse d’Emmanuel Macron"). An aspirated h is not detected.
 const elide = (word, next) => `${/^[aeiouyhàâäéèêëîïôöûüœæ]/iu.test(next) ? `${word.slice(0, -1)}’` : `${word} `}${next}`;
-// The jury block names the company (components.md "Jury line", principle 8); the model shows only beside a company
-// that sits twice, and in the jury table (site-v3 I5, I16). A provider not in this table stops the build.
-const COMPANY = { anthropic: 'Anthropic', claude: 'Anthropic', openai: 'OpenAI', codex: 'OpenAI', gemini: 'Google', mistral: 'Mistral AI' };
 
 // The snapshot shapes this code can show (the snapshot's "format", db/schema.sql publishable).
 // A shape not listed here stops the build rather than being shown wrongly.
@@ -1153,7 +1152,8 @@ function claimPage(lang, m, claim) {
   // Earlier rounds stay in the snapshot but are not shown or counted as this verdict's jury; a
   // verdict that rests on no round (written from the wording alone) shows no jury.
   const jury = (s.jury || []).filter((j) => Number.isInteger(v.based_on_round) && j.round === v.based_on_round);
-  const juryBlock = juryLineHtml(lang, c.id, cur, v, jury);
+  const jurors = jurorsOf(m, cur, jury);
+  const juryBlock = juryLineHtml(lang, cur, v, jurors);
 
   // I4: the date after the chip, by verdict. An outcome confirmed on or before the deadline (EA-1, RN-1, SK-1)
   // stands as of the day it was confirmed, not as of a deadline still to come.
@@ -1241,13 +1241,14 @@ function claimPage(lang, m, claim) {
     const basisLine = c.deadline ? `<p class="muted">${c.deadline_basis === 'inferred' ? L.basisInferred(fmt(c.deadline, lang)) : L.basisStated(c.type)}</p>` : '';
     rows.push(layer(null, L.criteria, `${criteria ? `<p>${esc(criteria)}</p>` : ''}<p class="muted">${L.verif[c.verifiability]}</p>${basisLine}`));
   }
-  if (jury.length) {
-    // I16: Stitch's three columns; a vote's reasoning is never published (db/schema.sql), so the third is the model.
+  if (jurors.length) {
+    // I16: Stitch's three columns; a vote's reasoning is never published (db/schema.sql), so the third is the model:
+    // the full recorded id, while the first cell shows the maker's mark and the model's display name.
     const human = reviewed ? `\n              <tr><td>${L.humanEditor}</td><td>${esc(L.v[v.verdict])}</td><td class="muted">${L.confirmedOnShort(fmt(cur.date, lang))}</td></tr>` : '';
     rows.push(layer(`decided-${c.id}`, L.howDecided, `<div class="table-scroll"><table>
             <thead><tr><th scope="col">${L.reviewer}</th><th scope="col">${L.verdictCol}</th><th scope="col">${L.model}</th></tr></thead>
             <tbody>
-              ${jury.map((j) => `<tr><td>${esc(COMPANY[j.provider])}</td><td>${esc(L.v[j.verdict])}</td><td class="muted"><span class="mono">${esc(j.model)}</span> · <span class="mono">${esc(j.prompt_version)}</span></td></tr>`).join('\n              ')}${human}
+              ${jurors.map((j) => `<tr><td><span class="juror">${j.mark}<span>${esc(j.label)}</span></span></td><td>${esc(L.v[j.verdict])}</td><td class="muted"><span class="mono">${esc(j.model)}</span> · <span class="mono">${esc(j.prompt_version)}</span></td></tr>`).join('\n              ')}${human}
             </tbody>
           </table></div>`));
   }
@@ -1303,20 +1304,50 @@ function claimPage(lang, m, claim) {
 }
 
 /**
+ * The counted votes as shown (components.md "Juror names and logos"): display name from the recorded id, the maker's
+ * mark, A–Z by name then full id. Two members with the same name carry their full id; the same id twice, an unknown
+ * provider or a maker without a mark stops the build (every juror shows a logo, or none does). A known maker whose id
+ * matches no family is shown by the maker's name, with one warning per build.
+ */
+function jurorsOf(m, cur, jury) {
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const list = jury.map((j) => {
+    let label;
+    try {
+      label = jurorLabel(j.provider, j.model);
+    } catch (error) {
+      throw new Error(`Ledger entry ${cur.id}: ${error.message}. Nothing was written.`);
+    }
+    const model = String(j.model ?? '');
+    if (label.fallback && !m.warned.has(`${j.provider} ${model}`)) {
+      m.warned.add(`${j.provider} ${model}`);
+      console.warn(`Warning: jury provider "${j.provider}" model "${model}" matches no line of the juror name table (src/site-makers.js); shown as "${label.maker}".`);
+    }
+    const mark = makerMark(m.makers, label.maker);
+    if (!mark) {
+      throw new Error(`Ledger entry ${cur.id}: no logo for ${label.maker} (${j.provider} ${model}). Every juror shows a logo, or none does (design/components.md "Juror names and logos"). Nothing was written.`);
+    }
+    return { ...j, model, maker: label.maker, label: label.name, mark };
+  }).sort((a, b) => cmp(a.label.toLowerCase(), b.label.toLowerCase()) || cmp(a.label, b.label) || cmp(a.model, b.model)); // A–Z ignoring case: Gemini before GPT
+  return list.map((x, i) => {
+    const same = list.filter((y) => y.label === x.label);
+    if (same.length > 1 && list.some((y, k) => k !== i && y.label === x.label && y.model === x.model)) {
+      throw new Error(`Ledger entry ${cur.id}: two jury members with the same model "${x.model}" in one round. Nothing was written.`);
+    }
+    return { ...x, name: same.length > 1 ? `${esc(x.label)} (<span class="mono">${esc(x.model)}</span>)` : esc(x.label) };
+  });
+}
+
+/**
  * The jury block under the verdict (I5, I6). A jury that voted as one: one line, "AI jury", each member's icon and
  * company, then "k / n {verdict}". A divided jury: the tally (votes equal to the published verdict; "AI jury" alone
  * when none is), the members, a member that voted otherwise in muted ink. Each vote is written as text for a screen
  * reader. Then the person line, found by comparing the published verdict with the counted votes. Without a counted
- * vote: the person line only. Stops the build on a provider not in COMPANY, or on decided_by = 'jury' with no vote
- * for the verdict.
+ * vote: the person line only. Stops the build on decided_by = 'jury' with no vote for the verdict.
+ * Members (components.md "Juror names and logos"): maker's mark · model name · vote pattern, from jurorsOf.
  */
-function juryLineHtml(lang, claimId, cur, v, jury) {
+function juryLineHtml(lang, cur, v, jury) {
   const L = T[lang];
-  for (const j of jury) {
-    if (!Object.hasOwn(COMPANY, j.provider)) {
-      throw new Error(`Ledger entry ${cur.id}: unknown jury provider "${j.provider}" has no company name. Nothing was written.`);
-    }
-  }
   const agree = jury.filter((j) => j.verdict === v.verdict).length;
   if (v.decided_by === 'jury' && agree === 0) {
     throw new Error(`Ledger entry ${cur.id}: decided by the jury, but no counted vote is "${v.verdict}". Nothing was written.`);
@@ -1326,17 +1357,10 @@ function juryLineHtml(lang, claimId, cur, v, jury) {
   const person = `<p class="jury-line">${isReviewed(cur) ? L.juryPerson[kase](date) : L.juryPerson.majority(date)}</p>`;
   if (!jury.length) return `<div class="jury">${person}</div>`;
   const asOne = jury.every((j) => j.verdict === jury[0].verdict);
-  const perCompany = new Map();
-  for (const j of jury) perCompany.set(COMPANY[j.provider], (perCompany.get(COMPANY[j.provider]) || 0) + 1);
-  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  const members = jury
-    .map((j) => ({ name: COMPANY[j.provider], model: String(j.model ?? ''), verdict: j.verdict }))
-    .sort((a, b) => cmp(a.name, b.name) || cmp(a.model, b.model))
-    .map((x) => {
-      const name = perCompany.get(x.name) > 1 ? `${esc(x.name)} (<span class="mono">${esc(x.model)}</span>)` : esc(x.name);
-      const dissent = !asOne && x.verdict !== v.verdict;
-      return `<li data-v="${x.verdict}"${dissent ? ' class="dissent"' : ''}>${voteIcon(x.verdict)}<span>${name}</span><span class="visually-hidden">${L.juryMember('', esc(L.v[x.verdict]))}</span></li>`;
-    });
+  const members = jury.map((x) => {
+    const dissent = !asOne && x.verdict !== v.verdict;
+    return `<li data-v="${x.verdict}"${dissent ? ' class="dissent"' : ''}>${x.mark}<span>${x.name}</span>${voteIcon(x.verdict)}<span class="visually-hidden">${L.juryMember('', esc(L.v[x.verdict]))}</span></li>`;
+  });
   if (asOne) {
     return `<div class="jury">
       <div class="jury-row"><span class="jury-h">${L.juryHeading}</span><ul class="jury-members">${members.join('')}</ul><span class="muted">${esc(L.juryRatio(jury.length, jury.length, L.v[jury[0].verdict]))}</span></div>
@@ -1482,7 +1506,7 @@ function rootPage() {
  * For the tests only (design/site-v2.md §6 check 7): the model and the pages, so a test can set one entry's review
  * state to false before B1 adds it to the ledger. The build does not use this.
  */
-export const forTests = Object.freeze({ model, homePage, subjectPage, topicPage, claimPage, correctionsPage });
+export const forTests = Object.freeze({ model: (db, makersDir = MAKERS) => withMakers(model(db), makersDir), homePage, subjectPage, topicPage, claimPage, correctionsPage });
 
 /**
  * index.json for one language (ia.md section 2), nothing else: no excerpt, URL, hash, jury,
@@ -1514,6 +1538,13 @@ function rulesVersions(m) {
   return [...out].sort();
 }
 
+/** The jurors' maker marks (all of them, or the build stops) and the set of fallback warnings already printed. */
+function withMakers(m, makersDir) {
+  m.makers = loadMakers(makersDir);
+  m.warned = new Set();
+  return m;
+}
+
 /** Refuses to replace a folder the generator did not make. */
 function checkOutDir(outDir) {
   if (!existsSync(outDir)) return;
@@ -1527,15 +1558,15 @@ function checkOutDir(outDir) {
  * Writes the French and English sites into outDir. Reads the ledger only.
  * @param {import('node:sqlite').DatabaseSync} db
  * @param {string} outDir
- * @param {{ today?: string, rename?: typeof renameSync }} [options] today: YYYY-MM-DD, passed to the home page,
+ * @param {{ today?: string, rename?: typeof renameSync, makersDir?: string }} [options] today: YYYY-MM-DD, passed to the home page,
  *   which no longer uses it (item pages read the build machine's date for "Passed"); rename: for tests that
- *   simulate a failed swap
+ *   simulate a failed swap; makersDir: the jurors' maker marks and their notes (default src/site-assets/makers)
  * @returns {{ files: string[], items: number, claims: number, subjects: number }}
  */
-export function buildSite(db, outDir, { today = localToday(), rename = renameSync } = {}) {
+export function buildSite(db, outDir, { today = localToday(), rename = renameSync, makersDir = MAKERS } = {}) {
   outDir = resolve(outDir);
   checkOutDir(outDir);
-  const m = model(db);
+  const m = withMakers(model(db), makersDir);
   // Everything is written to a sibling folder first. The previous site is replaced only
   // once every page has rendered, and nothing from it survives (a page that should no
   // longer exist, such as a subject whose items were all withdrawn, is gone).
