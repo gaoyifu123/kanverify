@@ -11,9 +11,9 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-10 21:37:52",
+    "updated": "2026-12-10 21:56:34",
     "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "156, 169, 170 re-voted under rules 0.10: three votes each, in agreement, ready at the desk. Two jury bugs fixed (stale vote counted; Le Chat line breaks refused). Next: automate the Mistral step so you stop copy-pasting. Checkpoint 15 Dec; launch about 23 Dec. Nothing is published."
+    "headline": "Desk done for 156, 169, 170 (rules 0.10). French elision fixed; site rebuilt locally: 87 published items, not deployed. Checkpoint 15 Dec; launch about 23 Dec. Nothing is published."
   },
   "counts": [
     {
@@ -23,12 +23,12 @@
     },
     {
       "label": "Waiting at the desk",
-      "value": "3",
-      "target": "156, 169, 170: re-voted under 0.10, ready; 77 has no jury round yet"
+      "value": "0",
+      "target": "77 has no jury round yet"
     },
     {
       "label": "Tests",
-      "value": "585",
+      "value": "587",
       "target": "All passing on main"
     },
     {
@@ -101,24 +101,15 @@
     "Rules 0.10 (SK-1) and judge-0.10 merged into main (10 Dec); 3f gained two OC-4 examples after a Fable check",
     "Re-vote of 156, 169, 170 under rules 0.10 (10 Dec); criteria of 169, 170 rewritten broad as the quote",
     "Jury fixes merged (10 Dec): no round closes on a stale vote; Le Chat escaped line breaks accepted without editing replies",
-    "Mistral stays by hand (you chose C, 10 Dec), as one copyable instruction per batch; you make, rename and drag no files; I read the replies"
+    "Mistral stays by hand (you chose C, 10 Dec), as one copyable instruction per batch; you make, rename and drag no files; I read the replies",
+    "Desk for 156, 169, 170 done (10 Dec); French elision fixed; site rebuilt locally, 87 items, not deployed"
   ],
   "next": [
-    "You: desk for 156, 169, 170",
-    "Then: rebuild the site and fix the French title elision (\"d'Emmanuel\")",
-    "15 Dec checkpoint: count ready items; cut scope if under about 50"
+    "15 Dec checkpoint: count ready items; cut scope if under about 50 (87 now)",
+    "Next batch of claims through the pipeline (Mistral as one paste)",
+    "Deploy only on your word"
   ],
   "needs": [
-    {
-      "id": "desk-1211",
-      "t": "Desk: 3 items re-voted under 0.10",
-      "d": "156 (no tax on tips), 169 (Social Security and Medicare, no cuts), 170 (retirement age). Three votes each, all agree. Start with: cd C:\\Users\\gaoyi\\Desktop\\KANVERIFY; node src/desk.js",
-      "options": [
-        "Done",
-        "Later"
-      ],
-      "placeholder": "Anything that looked wrong"
-    },
     {
       "id": "note",
       "t": "Anything else to tell me",
