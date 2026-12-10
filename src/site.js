@@ -1328,7 +1328,7 @@ function jurorsOf(m, cur, jury) {
       throw new Error(`Ledger entry ${cur.id}: no logo for ${label.maker} (${j.provider} ${model}). Every juror shows a logo, or none does (design/components.md "Juror names and logos"). Nothing was written.`);
     }
     return { ...j, model, maker: label.maker, label: label.name, mark };
-  }).sort((a, b) => cmp(a.label, b.label) || cmp(a.model, b.model));
+  }).sort((a, b) => cmp(a.label.toLowerCase(), b.label.toLowerCase()) || cmp(a.label, b.label) || cmp(a.model, b.model)); // A–Z ignoring case: Gemini before GPT
   return list.map((x, i) => {
     const same = list.filter((y) => y.label === x.label);
     if (same.length > 1 && list.some((y, k) => k !== i && y.label === x.label && y.model === x.model)) {

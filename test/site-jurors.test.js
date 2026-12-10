@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSite } from '../src/site.js';
-import { jurorLabel } from '../src/site-makers.js';
+import { jurorLabel, makerMark } from '../src/site-makers.js';
 import { siteV2Fixture } from './site-fixture.js';
 import { REAL_MAKERS, makersFixture, putSvg, sha256 } from './makers-fixture.js';
 
@@ -24,7 +24,6 @@ test('display name: family and major version from the recorded id, by a fixed ru
     ['anthropic', 'claude-3-5-sonnet', 'Anthropic', 'Sonnet 3'],
     ['anthropic', 'claude-3-haiku', 'Anthropic', 'Haiku 3'],
     ['mistral', 'Mistral Large 4', 'Mistral AI', 'Mistral 4'],
-    ['mistral', 'mistral_medium_3.2', 'Mistral AI', 'Mistral 3'],
     ['gemini', 'gemini-4-pro', 'Google', 'Gemini 4'],
   ];
   for (const [provider, model, maker, name] of cases) {
@@ -41,6 +40,11 @@ test('display name: a date-stamped id, an alias or an unknown family of a known 
     ['openai', 'o9-preview', 'OpenAI'],
     ['anthropic', 'claude-opus', 'Anthropic'],
     ['gemini', 'gemini-pro', 'Google'],
+    // Mistral date names (YY.MM), and so any dotted Mistral number (components.md, code review 2026-12-10).
+    ['mistral', 'Mistral Large 24.11', 'Mistral AI'],
+    ['mistral', 'mistral-large-24.11', 'Mistral AI'],
+    ['mistral', 'Mistral Small 24.09', 'Mistral AI'],
+    ['mistral', 'mistral_medium_3.2', 'Mistral AI'],
   ]) {
     assert.deepEqual(jurorLabel(provider, model), { maker, name: maker, fallback: true }, `${provider} ${model}`);
   }
@@ -110,7 +114,7 @@ test('jury block: logo · model name · vote pattern, A–Z by name, the maker a
 
 test('jury block: a Gemini vote shows "Gemini N" with Google\'s mark', () => {
   const { en } = build(snap('came_true', [['gemini', 'came_true', 'gemini-4-pro'], ['openai', 'came_true', 'gpt-6.2-sol']]));
-  assert.deepEqual(members(en).map((m) => [m[0][0], m[1]]), [['OpenAI', 'GPT 6'], ['Google', 'Gemini 4']]);
+  assert.deepEqual(members(en).map((m) => [m[0][0], m[1]]), [['Google', 'Gemini 4'], ['OpenAI', 'GPT 6']]);
 });
 
 test('jury block: each mark as supplied, black in the light theme and white in the dark, cropped only by the viewBox', () => {
@@ -120,7 +124,7 @@ test('jury block: each mark as supplied, black in the light theme and white in t
     .map((m) => ({ cls: m[1], viewBox: m[2], maker: m[3], body: m[4] }));
   const notes = JSON.parse(readFileSync(join(REAL_MAKERS, 'makers.json'), 'utf8'));
   const expected = [];
-  for (const maker of ['OpenAI', 'Google', 'Mistral AI', 'Anthropic']) { // GPT 6 · Gemini 4 · Mistral 4 · Opus 5
+  for (const maker of ['Google', 'OpenAI', 'Mistral AI', 'Anthropic']) { // A–Z ignoring case: Gemini 4 · GPT 6 · Mistral 4 · Opus 5
     for (const [theme, colour] of [['light', '#000'], ['dark', '#fff']]) {
       const note = notes[maker][theme];
       const d = readFileSync(join(REAL_MAKERS, note.file), 'utf8').match(/<path[^>]* d="([^"]+)"/)[1];
@@ -227,4 +231,34 @@ test('the colour a browser would draw: path style, then a valid path fill, then 
     const dir = makersFixture((notes, d) => putSvg(notes, d, 'OpenAI', 'dark', content));
     assert.match(build(jury, dir).en, new RegExp(`<path d="M0 0H10V10Z" fill="${colour}"/>`), content);
   }
+});
+
+test('any fill that is not pure black or white stops the build, on the path, in its style or on the root; only an invalid hex is ignored', () => {
+  const jury = snap('came_true', TODAYS_JURY);
+  const svg = (inner, root = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"${root}>${inner}</svg>`;
+  for (const v of ['red', 'none', '#0000', '#00000080', 'currentColor', 'transparent']) {
+    for (const content of [
+      svg(`<path d="M0 0H10V10Z" fill="${v}"/>`),
+      svg(`<path d="M0 0H10V10Z" style="fill:${v}"/>`),
+      svg('<path d="M0 0H10V10Z" fill="#000"/>', ` fill="${v}"`), // even where the path overrides it
+    ]) {
+      const message = new RegExp(`openai-black\\.svg draws in ${v}, not black`);
+      assert.throws(() => build(jury, makersFixture((notes, dir) => putSvg(notes, dir, 'OpenAI', 'light', content))), message, content);
+    }
+  }
+});
+
+test('makers.json: bounds are four finite numbers with a positive size; file is a bare file name', () => {
+  const jury = snap('came_true', TODAYS_JURY);
+  for (const bounds of [[0, 0, 24], ['0', 0, 24, 24], [0, 0, 24, -1], [0, 0, 0, 24], null]) {
+    assert.throws(() => build(jury, makersFixture((notes) => { notes.OpenAI.light.bounds = bounds; })), /openai-black\.svg has no valid bounds/, JSON.stringify(bounds));
+  }
+  for (const file of ['../openai-black.svg', 'sub/openai-black.svg', 'sub\\openai-black.svg', 'C:openai-black.svg', '']) {
+    assert.throws(() => build(jury, makersFixture((notes) => { notes.OpenAI.light.file = file; })), /is not a bare file name/, file);
+  }
+});
+
+test('the maker name is escaped in the accessible name and the tooltip', () => {
+  const html = makerMark(new Map([['A"<&>', [{ cls: 'maker', viewBox: '0 0 1 1', svg: '' }]]]), 'A"<&>');
+  assert.equal(html, '<svg class="maker" width="16" height="16" viewBox="0 0 1 1" role="img" aria-label="A&quot;&lt;&amp;&gt;"><title>A&quot;&lt;&amp;&gt;</title></svg>');
 });
