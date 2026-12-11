@@ -1,6 +1,7 @@
 # Source rule: no evidence, no claim
 
-Version 0.7 (2026-12-11). 0.7: rule 1 also accepts a verbatim interview (full transcript or video), decision 0034.
+Version 0.8 (2026-12-11). 0.8: rule 1 also accepts the same quote reported by two serious media, decision 0035.
+0.7: rule 1 also accepts a verbatim interview (full transcript or video), decision 0034.
 0.6: the renunciation lines derived from verdict-standard.md 0.6, rule RN-1 (record
 format 12; decisions 0013 amendment and 0015): only an explicit, precise reversal of the same promise, cited only for
 "did not come true"; format 11's "ends the wait" is gone. Evidence rules carry their ids (EV-1, EV-2). 0.5: the renunciation lines brought in line with decision 0013 and record format 11
@@ -19,6 +20,9 @@ media and commentators.
    (or their own campaign) published, or from an interview where we have their exact words in a full transcript or
    a video of them saying it (decision 0034); quoted verbatim with page, section or timestamp. A journalist's summary
    or partial quote is not enough. Candidates' election promises are not recorded (decision 0033).
+   **Or (decision 0035):** the same words, in quotation marks, reported by at least two serious media from different
+   publishers, each saying clearly where and when they were said, and not one copying the other or the same wire.
+   A paraphrase without quotation marks is not enough. This is still only the origin of a claim, never evidence.
 2. **A verdict needs evidence (EV-1):** one document issued by an official body, **or** two independent sources from
    different publishers that each establish the fact themselves.
 3. **Statements are leads, not evidence (EV-2).** Nobody's statement counts as evidence, including the speaker's own.
