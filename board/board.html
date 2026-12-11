@@ -11,9 +11,9 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-11 14:58:26",
+    "updated": "2026-12-11 15:06:56",
     "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "Claim search done for all 144 people: 64 have a dated claim with an official source, 47 only a news report, 33 nothing yet. One question for you: election promises of candidates. Nothing is published."
+    "headline": "Election promises of candidates left out (your choice, decision 0033). Second pass on the 144 people is running: official sources, swaps for empty slots, more long-term claims. Nothing waits on you. Nothing is published."
   },
   "counts": [
     {
@@ -111,25 +111,16 @@
     "Themes: 3 key issues each, and 3 people per region (US, EU, China, rest) drafted for all 12 (11 Dec)",
     "Coordinator handover to KV-main-4 (11 Dec); first 48-person grid drafted from the 144 (cap 3 per person)",
     "People: you chose all 144 slots, no cap (11 Dec, in chat); Amodei stays, Claude steps aside on his claims (0032)",
-    "Claim search for all 144 (11 Dec): 64 usable with an official source (38 new, 26 kept), 47 news only, 33 nothing found; 3 Chinese slots filled (Zhang Jingbo, space; Zhang Ke and Wang Wenjun, health insurance)"
+    "Claim search for all 144 (11 Dec): 64 usable with an official source (38 new, 26 kept), 47 news only, 33 nothing found; 3 Chinese slots filled (Zhang Jingbo, space; Zhang Ke and Wang Wenjun, health insurance)",
+    "Decision 0033 (11 Dec, your choice): candidates' election promises are not recorded; their dated predictions still can be"
   ],
   "next": [
-    "Second pass on the 144: open the primary pages for the 47 \"news only\" claims; swap people who have nothing checkable",
+    "Second pass on the 144 (running): official source for the 47 \"news only\" claims; swap people with nothing checkable or only election promises; more >5-year claims",
     "15 Dec checkpoint: count ready items; cut scope if under about 50 (87 now)",
     "Next batch of claims through the pipeline (Mistral as one paste)",
     "Deploy only on your word"
   ],
   "needs": [
-    {
-      "id": "campaign-promises",
-      "t": "Election promises (\"if I am elected, I will...\") : record them?",
-      "d": "144 people include opposition figures and candidates: Le Pen, Bardella, Mélenchon, Farage, Badenoch, Mamdani... Their promises only apply if they win.\n\nWe already did this: Macron and Trump campaign promises were recorded before they took office. The 24 Nov rule \"conditionals = reject\" was about conditions inside a promise (\"if the economy allows\").\n\nMy recommendation: record them. If the person wins, the promise is checked like any other. If they lose, it closes as \"not tested\" (no verdict). Same rule for everyone.\n\nOther findings (no decision needed): about a third of claims are an institution's target, not the person's own words, and long-term (>5 years) claims are too few compared with 5:3:2. I fix both in the second pass.",
-      "options": [
-        "Record them (not tested if they lose)",
-        "Leave them out"
-      ],
-      "placeholder": ""
-    },
     {
       "id": "note",
       "t": "Anything else to tell me",
