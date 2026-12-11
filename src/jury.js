@@ -10,14 +10,15 @@
 //               a subagent following team/run/judge-subscription.md (superseded).
 //    On the API channel, each through its adapter in src/ai/ with its key from .env.
 //    Which channel each member uses (subscription, api or off) and its model is a setting in
-//    src/jury-members.json, not code; a member that cannot vote on its channel does not vote.
+//    src/jury-members.json, not code; a member that cannot vote on its channel does not vote, nor
+//    one whose company the claim's speaker belongs to (step_aside, decision 0032).
 //    Stages, each reading files beside the pack <name>.pack.json:
 //      judge-input  pack -> <name>.judge-input.md, the exact text every judge gets
 //      vote         every member that is on -> <name>.vote-<provider>-<channel>.json
 //      tally        every vote file -> checks, comparison -> <name>.result.json and a report; then
 //                   closes a jury round: appends one line to <name>.rounds.jsonl (pack sha256, the
 //                   vote files, their sha256 and text, time, round number) once every member that is
-//                   on has voted on this pack. The review desk reads votes only through closed
+//                   on and does not step aside for the claim has voted on this pack. The review desk reads votes only through closed
 //                   rounds (step-back 2026-11-23): only this step knows when a set of votes is complete.
 //
 // 2. The earlier dry run (search, archive, judge, report on a run file), which sends whole
@@ -505,8 +506,9 @@ export const JURY_CONFIG_PATH = fileURLToPath(new URL('./jury-members.json', imp
 
 /**
  * The jury members from the settings (a path, or the parsed object for tests), in a fixed order:
- * [{ provider, channel, model, route }]; route is null when the member is off or its channel has no
- * adapter. A typo (unknown member, field or channel, a missing model) is an error, never a default.
+ * [{ provider, channel, model, route, stepAside }]; route is null when the member is off or its channel has no
+ * adapter; stepAside is the subjects.id list of speakers it never judges (decision 0032).
+ * A typo (unknown member, field or channel, a missing model) is an error, never a default.
  */
 export function loadJury(config = JURY_CONFIG_PATH) {
   const c = typeof config === 'string' ? JSON.parse(readFileSync(config, 'utf8')) : config;
@@ -514,6 +516,12 @@ export function loadJury(config = JURY_CONFIG_PATH) {
   if (c?.kind !== 'kanverify-jury-members' || c?.format !== 1) throw bad('kind must be kanverify-jury-members, format 1');
   const members = c.members ?? {};
   for (const name of Object.keys(members)) if (!Object.hasOwn(JURY_ROUTES, name)) throw bad(`unknown member ${name}`);
+  const aside = c.step_aside ?? {};
+  if (typeof aside !== 'object' || Array.isArray(aside)) throw bad('step_aside must be an object: member -> list of subject ids');
+  for (const [name, ids] of Object.entries(aside)) {
+    if (!Object.hasOwn(JURY_ROUTES, name)) throw bad(`step_aside: unknown member ${name}`);
+    if (!Array.isArray(ids) || !ids.every((id) => Number.isInteger(id) && id > 0)) throw bad(`step_aside: ${name} must be a list of subject ids (whole numbers)`);
+  }
   return Object.keys(JURY_ROUTES).map((provider) => {
     const m = members[provider];
     if (!m) throw bad(`member ${provider} is missing (set its channel to off to leave it out)`);
@@ -522,8 +530,28 @@ export function loadJury(config = JURY_CONFIG_PATH) {
     if (m.channel !== 'off' && !JURY_ROUTES[provider][m.channel]) throw bad(`${provider}: no ${m.channel} adapter yet; choose ${VOTE_CHANNELS.filter((ch) => JURY_ROUTES[provider][ch]).join(' or ')} or off`);
     const model = typeof m.model === 'string' && m.model.trim() ? m.model.trim() : null;
     if (m.channel !== 'off' && !model) throw bad(`${provider}: a model is needed on channel ${m.channel}`);
-    return Object.freeze({ provider, channel: m.channel, model, route: m.channel === 'off' ? null : JURY_ROUTES[provider][m.channel] });
+    return Object.freeze({
+      provider, channel: m.channel, model, route: m.channel === 'off' ? null : JURY_ROUTES[provider][m.channel], stepAside: Object.freeze([...(aside[provider] ?? [])]),
+    });
   });
+}
+
+/** The subject of a pack's claim (claims.subject_id by the pack's claim_id), or null when the pack names no claim in the database. */
+export function claimSubjectId(db, pack) {
+  const id = pack?.claim?.claim_id;
+  return Number.isInteger(id) ? db.prepare('SELECT subject_id FROM claims WHERE id = ?').get(id)?.subject_id ?? null : null;
+}
+
+/**
+ * Why `member` does not judge a claim by `subjectId` (decision 0032), or null when it does. A member with a
+ * step-aside list cannot be judged safe for a claim whose speaker is unknown: that is an error, not a yes.
+ */
+export function stepAsideReason(member, subjectId) {
+  if (member.stepAside.length === 0) return null;
+  if (!Number.isInteger(subjectId)) {
+    throw new Error(`jury settings: ${member.provider} steps aside for some speakers (decision 0032) and this claim's speaker is unknown (the pack names no claim_id in the database)`);
+  }
+  return member.stepAside.includes(subjectId) ? `steps aside: the claim's speaker (subject ${subjectId}) is on ${member.provider}'s step-aside list (decision 0032)` : null;
 }
 
 /**
@@ -701,12 +729,25 @@ export function sameCompanyProblems(entries) {
   return out;
 }
 
-/** The members that are not off: the jury whose votes are compared and needed to close a round. */
-export function juryOn(config = JURY_CONFIG_PATH) {
-  const on = loadJury(config).filter((m) => m.channel !== 'off');
+/**
+ * The jury of one claim: `on`, the members that are not off and do not step aside for the claim's speaker
+ * (decision 0032), whose votes are compared and needed to close a round; `aside`, provider -> why, for
+ * members that are on but step aside.
+ */
+export function juryForClaim(config = JURY_CONFIG_PATH, subjectId = null) {
+  const all = loadJury(config).filter((m) => m.channel !== 'off');
   // Fable review 9 F9: one vote is not a jury's agreement, and none closes nothing.
-  if (on.length < 2) throw new Error(`jury settings: ${on.length} member(s) on; votes are compared and rounds closed only with at least two`);
-  return on;
+  if (all.length < 2) throw new Error(`jury settings: ${all.length} member(s) on; votes are compared and rounds closed only with at least two`);
+  const aside = new Map();
+  for (const m of all) {
+    const why = stepAsideReason(m, subjectId);
+    if (why) aside.set(m.provider, why);
+  }
+  const on = all.filter((m) => !aside.has(m.provider));
+  if (on.length < 2) {
+    throw new Error(`jury settings: ${on.length} member(s) left for this claim after ${[...aside.keys()].join(', ')} stepped aside (decision 0032); votes are compared and rounds closed only with at least two`);
+  }
+  return { on, aside };
 }
 
 /** <dir>/<name>.pack.json -> <dir>/<name>; every file of the flow is named from it. */
@@ -915,6 +956,9 @@ export async function runPackVotes(db, packPath, {
   const members = loadJury(jury);
   const { pack, packSha256, checked } = readPack(db, packPath, checkOptions);
   if (checked.problems.length > 0) throw new Error(`the pack fails its checks: ${checked.problems.join('; ')}`);
+  const subjectId = claimSubjectId(db, pack);
+  // Asked before anything is written: an unknown speaker under step-aside lists stops the run.
+  const asideOf = new Map(members.filter((m) => m.channel !== 'off').map((m) => [m.provider, stepAsideReason(m, subjectId)]));
   writeFileSync(`${packStem(packPath)}.judge-input.md`, judgeInputText(pack, packSha256, today));
   const { promptVersion, systemSha256 } = packJudgeRequest(pack, today);
   const ctx = { packSha256, promptVersion, systemSha256, today };
@@ -923,6 +967,7 @@ export async function runPackVotes(db, packPath, {
   for (const member of members) {
     const { provider, channel, model, route } = member;
     if (channel === 'off') { outcomes.push({ provider, channel, skipped: 'off in the jury settings' }); continue; }
+    if (asideOf.get(provider)) { outcomes.push({ provider, channel, skipped: asideOf.get(provider) }); continue; }
     // Review 9 R2: a member with a valid vote on this pack, prompt and judge-input date does not vote again.
     const own = voteFileName(packPath, provider, channel);
     if (existsSync(own) && currentVoteProblems(own, stem, pack, checked, ctx).length === 0) {
@@ -975,13 +1020,18 @@ function byHandLine(packPath, provider) {
  * `replySavedAt` (the reply file's modified time, ms) refuses a reply saved before the judge input was last made.
  * @returns {{ file: string, vote: object, superseded?: string }}
  */
-export function takeManualVote(db, packPath, replyText, { member, model, replace = false, replySavedAt = null, checkOptions = {}, now = () => new Date() } = {}) {
+export function takeManualVote(db, packPath, replyText, {
+  member, model, replace = false, replySavedAt = null, checkOptions = {}, now = () => new Date(), jury = JURY_CONFIG_PATH,
+} = {}) {
   const route = JURY_ROUTES[member]?.manual;
   if (!route) throw new Error(`${member} has no manual channel; one of: ${Object.keys(JURY_ROUTES).filter((p) => JURY_ROUTES[p].manual).join(', ')}`);
   const stated = typeof model === 'string' ? model.trim() : '';
   if (!stated) throw new Error('give the model name you saw in the chat: --model "<name>"');
   const { pack, packSha256, checked } = readPack(db, packPath, checkOptions);
   if (checked.problems.length > 0) throw new Error(`the pack fails its checks: ${checked.problems.join('; ')}`);
+  const settings = loadJury(jury).find((m) => m.provider === member);
+  const aside = settings ? stepAsideReason(settings, claimSubjectId(db, pack)) : null;
+  if (aside) throw new Error(`refused: ${member} ${aside}`);
   const ctx = voteContext(packPath, packSha256);
   if (ctx.problem) throw new Error(`refused: ${ctx.problem}`);
   // `vote` and `judge-input` make the judge input again; a reply saved before that answered an earlier one.
@@ -1028,8 +1078,8 @@ export function takeManualVote(db, packPath, replyText, { member, model, replace
  * and all are the same; 'incomplete' while any member is missing or voided.
  */
 export function tallyPack(db, packPath, { checkOptions = {}, jury = JURY_CONFIG_PATH } = {}) {
-  const on = juryOn(jury);
   const { pack, packSha256, checked } = readPack(db, packPath, checkOptions);
+  const { on, aside } = juryForClaim(jury, claimSubjectId(db, pack));
   const ctx = voteContext(packPath, packSha256);
   const { promptVersion } = ctx;
   const stem = basename(packStem(packPath));
@@ -1044,7 +1094,8 @@ export function tallyPack(db, packPath, { checkOptions = {}, jury = JURY_CONFIG_
     const identity = juryVoteProblems(vote, f, stem);
     const problems = [...identity, ...(ctx.problem ? [ctx.problem] : checkVote(vote, pack, checked, ctx))];
     // The same jury as closeRound: a vote of a member that is off is not counted.
-    if (identity.length === 0 && !on.some((m) => m.provider === vote.provider)) problems.push(`${vote.provider} is off in the jury settings; its vote is not counted`);
+    if (identity.length === 0 && aside.has(vote.provider)) problems.push(`${vote.provider} ${aside.get(vote.provider)}; its vote is not counted`);
+    else if (identity.length === 0 && !on.some((m) => m.provider === vote.provider)) problems.push(`${vote.provider} is off in the jury settings; its vote is not counted`);
     // Decision 0012 A2, as at the desk: no vote counts on a pack without a program-stamped session, nor from that session.
     const session = sameSessionProblem(pack, vote);
     if (session) problems.push(session);
@@ -1072,6 +1123,7 @@ export function tallyPack(db, packPath, { checkOptions = {}, jury = JURY_CONFIG_
     pack_problems: checked.problems, pack_tokens_estimate: checked.tokens,
     prompt_version: promptVersion, system_sha256: ctx.systemSha256, judge_input_made: ctx.today, tallied_at: new Date().toISOString(),
     members,
+    stepped_aside: [...aside].map(([provider, why]) => ({ provider, why })),
     agreement: given.length === members.length ? (distinct.size === 1 ? 'agree' : 'disagree') : 'incomplete',
     agreement_among_given: given.length === 0 ? null : distinct.size === 1 ? 'agree' : 'disagree',
     votes,
@@ -1147,12 +1199,13 @@ export function roundMembers(round) {
  * votes: [{file, sha256, text}], closed_at } (format 2) to <name>.rounds.jsonl. `jury` is the members that
  * were on in the jury settings; only their votes (juryVoteProblems) about this version of the pack are in
  * it, everything else is left out. Nothing is written while the judge input is stale, a member that is on
- * has not voted on this pack yet (on either channel), or one company has more than one vote. Closing
+ * has not voted on this pack yet (on either channel), or one company has more than one vote. `subjectId` is the
+ * claim's speaker (claimSubjectId): a member that steps aside for it (decision 0032) is not in the round. Closing
  * again with the same files and jury changes nothing. A round is never rewritten or renumbered.
  * @returns {{ closed: object|null, already?: boolean, problem?: string, leftOut: string[] }}
  */
-export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFIG_PATH } = {}) {
-  const on = juryOn(jury);
+export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFIG_PATH, subjectId = null } = {}) {
+  const { on, aside } = juryForClaim(jury, subjectId);
   const bytes = readFileSync(packPath);
   const packSha256 = sha256Of(bytes);
   const pack = JSON.parse(bytes.toString('utf8'));
@@ -1174,6 +1227,7 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
     if (vote?.pack_sha256 !== packSha256) { leftOut.push(f); continue; }
     // Only votes of the members that are on go into a round (the same test as tally and the desk).
     if (juryVoteProblems(vote, f, stem).length > 0) { leftOut.push(`${f} (not a vote of a jury member)`); continue; }
+    if (aside.has(vote.provider)) { leftOut.push(`${f} (${vote.provider} ${aside.get(vote.provider)})`); continue; }
     if (!on.some((m) => m.provider === vote.provider)) { leftOut.push(`${f} (${vote.provider} is off in the jury settings)`); continue; }
     // A vote made for another judge input (an earlier date, prompt or system text) is not a vote of this round.
     const stale = ctx.problem ? null : staleVoteProblem(vote, ctx);
@@ -1398,7 +1452,7 @@ async function main(argv) {
       } else {
         const result = tallyPack(db, file);
         process.stdout.write(renderTally(result, JSON.parse(readFileSync(file, 'utf8'))));
-        const r = closeRound(file);
+        const r = closeRound(file, { subjectId: claimSubjectId(db, JSON.parse(readFileSync(file, 'utf8'))) });
         if (r.problem) console.log(r.problem);
         else console.log(`${r.already ? 'Round already closed with these votes' : 'Closed jury round'} ${r.closed.round}: ${r.closed.votes.map((v) => v.file).join(', ')} -> ${basename(roundsFileName(file))}`);
         if (r.leftOut.length > 0) console.log(`Left out (not about this version of the pack): ${r.leftOut.join(', ')}`);

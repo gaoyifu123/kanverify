@@ -130,7 +130,36 @@ export function sourceUnits(source, { evidenceDir = DEFAULT_EVIDENCE_DIR, textDi
       return { error: `the Légifrance file of source ${source.id} is not valid JSON` };
     }
   }
+  if (source.media_type === 'application/json') {
+    // Official figures from an API (World Bank, BLS): one record a unit, so an excerpt names its record by §N.
+    try {
+      return { kind: 'paragraph', basis: 'json', units: jsonRecords(JSON.parse(bytes.toString('utf8'))).map((text, i) => ({ unit: i + 1, text })), missing: [] };
+    } catch {
+      return { error: `the JSON file of source ${source.id} is not valid JSON` };
+    }
+  }
   return { error: `source ${source.id} has media type ${source.media_type}, which is not handled` };
+}
+
+/**
+ * The records of a JSON document, each serialized compactly on one line: every element of its outermost
+ * arrays (arrays inside them are opened too; an array inside a record stays in the record). A document
+ * with no record in an array is one record. Fields beside the outermost arrays (a status line) are not kept.
+ */
+function jsonRecords(doc) {
+  const out = [];
+  const walk = (v) => {
+    if (Array.isArray(v)) {
+      for (const x of v) {
+        if (Array.isArray(x)) walk(x);
+        else out.push(JSON.stringify(x));
+      }
+    } else if (v !== null && typeof v === 'object') {
+      for (const x of Object.values(v)) walk(x);
+    }
+  };
+  walk(doc);
+  return out.length > 0 ? out : [JSON.stringify(doc)];
 }
 
 /** [1, 2, 3, 5] -> "1-3, 5", the form parseUnitList reads. */

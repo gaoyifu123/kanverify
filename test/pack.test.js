@@ -1339,3 +1339,136 @@ test('review of fix/tally-stale-vote, item 3: a member skipped as unavailable ha
   assert.match(outcomes.find((o) => o.provider === 'mistral').superseded ?? '', /vote-mistral-api\.json/);
   assert.equal(existsSync(voteFileName(m.packPath, 'mistral', 'api')), false);
 });
+
+// ---------------------------------------------------------------- 2026-12-11: official figures as JSON (World Bank, BLS)
+
+// The World Bank API's shape: [metadata, [records...]], here pretty-printed as an archive might hold it.
+const WORLD_BANK_JSON = JSON.stringify([
+  { page: 1, pages: 1, per_page: 50, total: 2, sourceid: '2', lastupdated: '2026-10-28' },
+  [
+    { indicator: { id: 'NY.GDP.MKTP.KD.ZG', value: 'GDP growth (annual %)' }, country: { id: 'FR', value: 'France' }, countryiso3code: 'FRA', date: '2025', value: 1.1, unit: '', obs_status: '', decimal: 1 },
+    { indicator: { id: 'NY.GDP.MKTP.KD.ZG', value: 'GDP growth (annual %)' }, country: { id: 'FR', value: 'France' }, countryiso3code: 'FRA', date: '2024', value: 1.2, unit: '', obs_status: '', decimal: 1 },
+  ],
+], null, 2);
+// The BLS API's shape: an object whose records are in Results.series; "message" is an array too.
+const BLS_JSON = JSON.stringify({
+  status: 'REQUEST_SUCCEEDED', responseTime: 120, message: ['No Data Available for Series LNS14000000 Year: 2019'],
+  Results: { series: [{ seriesID: 'LNS14000000', data: [{ year: '2025', period: 'M10', periodName: 'October', value: '4.1', footnotes: [{}] }] }] },
+}, null, 2);
+
+test('sourceUnits: a JSON source other than Légifrance gives one compact line per record of its outermost arrays', (t) => {
+  const s = setup(t);
+  const add = (text, over = {}) => addSource(s.db, 'statistic', {
+    sha256: storeEvidenceBytes(s.evidenceDir, Buffer.from(text)).sha256, media_type: 'application/json', url: `https://example.org/${over.url ?? 'json'}`, ...over,
+  });
+  const wb = sourceUnits(sourceRowOf(s, add(WORLD_BANK_JSON, { url: 'wb' })), s.opts);
+  const parsed = JSON.parse(WORLD_BANK_JSON);
+  assert.deepEqual(wb, {
+    kind: 'paragraph', basis: 'json', missing: [],
+    units: [parsed[0], ...parsed[1]].map((r, i) => ({ unit: i + 1, text: JSON.stringify(r) })),
+  });
+  const bls = sourceUnits(sourceRowOf(s, add(BLS_JSON, { url: 'bls' })), s.opts);
+  const b = JSON.parse(BLS_JSON);
+  assert.deepEqual(bls.units, [
+    { unit: 1, text: JSON.stringify(b.message[0]) }, { unit: 2, text: JSON.stringify(b.Results.series[0]) },
+  ]);
+  assert.deepEqual(checkVerbatim('"year":"2025","period":"M10","periodName":"October","value":"4.1"', bls.units), { verbatim: true, verbatim_unit: 2 });
+  // No array at all: the whole document is one unit.
+  assert.deepEqual(sourceUnits(sourceRowOf(s, add('{ "a": 1, "b": { "c": "d" } }', { url: 'flat' })), s.opts).units, [{ unit: 1, text: '{"a":1,"b":{"c":"d"}}' }]);
+  assert.match(sourceUnits(sourceRowOf(s, add('{ not json', { url: 'bad' })), s.opts).error, /is not valid JSON/);
+});
+
+test('checkPack: an excerpt quoted from a World Bank JSON record passes, with §N for the record', (t) => {
+  const s = setup(t);
+  const wb = addSource(s.db, 'statistic', {
+    sha256: storeEvidenceBytes(s.evidenceDir, Buffer.from(WORLD_BANK_JSON)).sha256, media_type: 'application/json', url: 'https://api.worldbank.org/v2/x', publisher: 'World Bank',
+  });
+  const pack = clone(s.pack);
+  pack.sources.push(s.meta(wb));
+  pack.excerpts.push({ source_id: wb, locator: '§3', pdf_page: null, text: '"countryiso3code":"FRA","date":"2024","value":1.2' });
+  started(pack, [s.ids.law, s.ids.report, s.ids.statement, wb]);
+  assert.deepEqual(checkPack(s.db, pack, s.opts).problems, []);
+  pack.excerpts.at(-1).locator = '§2';
+  assert.match(checkPack(s.db, pack, s.opts).problems.join(), /starts in §3/);
+});
+
+// ---------------------------------------------------------------- decision 0032: a maker's model never judges its own company's claims
+
+const ALTMAN = 38;
+const STEP_JURY = { ...jury({ mistral: { channel: 'manual', model: 'le-chat' } }), step_aside: { openai: [ALTMAN], anthropic: [37] } };
+/** A pack whose claim (claim_id) is by subject `subjectId`, its judge input made on 2026-11-22. */
+function claimBy(t, subjectId) {
+  const s = setup(t);
+  if (subjectId !== 1) s.db.prepare("INSERT INTO subjects (id, kind, name, country) VALUES (?, 'person', ?, 'US')").run(subjectId, `Speaker ${subjectId}`);
+  s.pack.claim.claim_id = addClaim(s.db, s.ids.origin, { subject_id: subjectId });
+  started(s.pack, s.pack.header.given_sources);
+  const { packPath, answer } = packFile(s);
+  const packSha256 = sha256Of(readFileSync(packPath));
+  return { s, packPath, packSha256, answer };
+}
+const openaiVote = (m) => ({ ...voteFor(m.s, m.packSha256, { created_at: new Date().toISOString() }), provider: 'openai', via: 'codex-cli', model: 'gpt-6.2-sol', ...CODEX_VOTE_FACTS });
+
+test('0032: a claim by Sam Altman (subject 38) is judged without GPT and its round closes on Claude and Mistral', async (t) => {
+  const m = claimBy(t, ALTMAN);
+  const codexRun = fakeRun(m.answer);
+  const outcomes = await runPackVotes(m.s.db, m.packPath, {
+    jury: STEP_JURY, today: '2026-11-22', checkOptions: m.s.opts,
+    askOptions: { adapters: { codex: createCodexAdapter({ run: codexRun }), claude: createClaudeAdapter({ run: fakeClaudeRun(m.answer) }) }, env: {} },
+  });
+  assert.match(outcomes[0].skipped, /^steps aside: the claim's speaker \(subject 38\) is on openai's step-aside list \(decision 0032\)/);
+  assert.equal(codexRun.calls.length, 0, 'GPT is never asked');
+  assert.equal(outcomes[1].verdict, 'partly_came_true');
+  assert.match(outcomes[3].byHand, /^mistral votes by hand/);
+  takeFor(m, chatReply(m.answer), { jury: STEP_JURY, now: () => new Date() });
+  let result = tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: STEP_JURY });
+  assert.deepEqual(result.members.map((x) => [x.provider, x.verdict]), [['anthropic', 'partly_came_true'], ['mistral', 'partly_came_true']]);
+  assert.equal(result.agreement, 'agree');
+  assert.deepEqual(result.stepped_aside.map((x) => x.provider), ['openai']);
+  const r = closeRound(m.packPath, { jury: STEP_JURY, subjectId: ALTMAN });
+  assert.deepEqual(r.closed.jury.map((x) => x.provider), ['anthropic', 'mistral']);
+  // A GPT vote that turns up anyway is refused by tally and left out of the round.
+  writeFileSync(voteFileName(m.packPath, 'openai', 'subscription'), JSON.stringify(openaiVote(m)));
+  result = tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: STEP_JURY });
+  const gpt = result.votes.find((v) => v.provider === 'openai');
+  assert.equal(gpt.valid, false);
+  assert.match(gpt.problems.join(), /openai steps aside: .*subject 38.*; its vote is not counted/);
+  assert.equal(result.agreement, 'agree');
+  const again = closeRound(m.packPath, { jury: STEP_JURY, subjectId: ALTMAN });
+  assert.equal(again.already, true);
+  assert.ok(again.leftOut.some((f) => /^c1\.vote-openai-subscription\.json \(openai steps aside/.test(f)));
+  // Without the claim's speaker, a jury with step-aside lists closes nothing.
+  assert.throws(() => closeRound(m.packPath, { jury: STEP_JURY }), /speaker is unknown/);
+});
+
+test('0032: a member that steps aside cannot hand in a vote, and a claim left with one member is an error', (t) => {
+  const m = claimBy(t, ALTMAN);
+  writeFileSync(join(m.s.packDir, 'c1.judge-input.md'), judgeInputText(m.s.pack, m.packSha256, '2026-11-22'));
+  const mistralAside = { ...STEP_JURY, step_aside: { mistral: [ALTMAN] } };
+  assert.throws(() => takeFor(m, chatReply(m.answer), { jury: mistralAside }), /refused: mistral steps aside: the claim's speaker \(subject 38\)/);
+  assert.deepEqual(readdirSync(m.s.packDir).filter((f) => f.includes('.vote-')), []);
+  const two = { ...TEST_JURY, step_aside: { openai: [ALTMAN] } };
+  assert.throws(() => tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: two }), /1 member\(s\) left for this claim after openai stepped aside .*at least two/);
+  assert.throws(() => closeRound(m.packPath, { jury: two, subjectId: ALTMAN }), /at least two/);
+});
+
+test('0032: other speakers keep the whole jury; a pack without claim_id is refused when lists exist', async (t) => {
+  const m = claimBy(t, 1);
+  const codexRun = fakeRun(m.answer);
+  const outcomes = await runPackVotes(m.s.db, m.packPath, {
+    jury: STEP_JURY, today: '2026-11-22', checkOptions: m.s.opts,
+    askOptions: { adapters: { codex: createCodexAdapter({ run: codexRun }), claude: createClaudeAdapter({ run: fakeClaudeRun(m.answer) }) }, env: {} },
+  });
+  assert.deepEqual(outcomes.slice(0, 2).map((o) => o.verdict), ['partly_came_true', 'partly_came_true']);
+  assert.deepEqual(tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: STEP_JURY }).members.map((x) => x.provider), ['openai', 'anthropic', 'mistral']);
+  const s = setup(t);
+  const { packPath } = packFile(s);
+  await assert.rejects(runPackVotes(s.db, packPath, { jury: STEP_JURY, today: '2026-11-22', checkOptions: s.opts, askOptions: { adapters: {}, env: {} } }), /speaker is unknown/);
+});
+
+test('0032: the repository settings list who steps aside, and a typo in the lists is an error', () => {
+  const real = loadJury();
+  assert.deepEqual(Object.fromEntries(real.map((x) => [x.provider, x.stepAside])), { openai: [38], anthropic: [37], gemini: [], mistral: [] });
+  assert.throws(() => loadJury({ ...TEST_JURY, step_aside: { google: [1] } }), /step_aside: unknown member google/);
+  assert.throws(() => loadJury({ ...TEST_JURY, step_aside: { openai: ['38'] } }), /step_aside: openai must be a list of subject ids/);
+  assert.throws(() => loadJury({ ...TEST_JURY, step_aside: [38] }), /step_aside must be an object/);
+});

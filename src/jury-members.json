@@ -7,5 +7,7 @@
     "anthropic": { "channel": "subscription", "model": "claude-opus-5-5" },
     "gemini": { "channel": "off", "model": null },
     "mistral": { "channel": "manual", "model": "le-chat" }
-  }
+  },
+  "step_aside_note": "Decision 0032: a maker's model never judges its own company's claims. step_aside lists, per member, the subjects.id of the speakers whose claims it does not judge: the company itself and its leaders (subsidiaries included). openai = OpenAI: 38 Sam Altman. anthropic = Anthropic: 37 Dario Amodei. gemini = Google / Alphabet: none yet. mistral = Mistral AI: none yet. Each claim still needs at least two members that vote.",
+  "step_aside": { "openai": [38], "anthropic": [37] }
 }
