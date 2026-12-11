@@ -31,3 +31,10 @@
   for the new people (claims 191-233 range), nothing published.
 - Left in queue A: Medvedev x2 (same label twice, reject at the desk), Macron EPR2 (quote cut needs a re-review),
   Altman x2 (no page date), Amodei (0032), phase-2 items. 0032 step-aside not yet in code: build before votes.
+
+## Evening (desk, batch P1)
+
+- Mistral's 12 hand votes taken in and tallied; 45 cited excerpts translated (all packs "translations OK").
+- Desk: the founder published 6 unanimous verdicts (c201 came true; c206, c213, c224, c225, c232 did not) and accepted 19 new claims (234–252). The 6 split verdicts (c202, c207, c210, c211, c222, c233) wait at the desk.
+- Sources 234 and 235 (Altman blog posts) got their dates from the pages' own `data-unix-time`: 2025-01-05 (US Pacific; 2025-01-06 UTC) and 2025-06-10. Backup: `data/kanverify.before-altman-dates-20261211.db`.
+- Claim 240 (Macron EPR2): criteria check only electricity from 2038, not the "14 EPR2 reactors" in the quote. The founder chose to leave it as it is. Objection (principle 6): the criteria are narrower than the quote.
