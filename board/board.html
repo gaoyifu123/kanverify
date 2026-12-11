@@ -11,9 +11,9 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-11 11:27:00",
+    "updated": "2026-12-11 11:38:44",
     "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "12 themes now: health, and the rich and inequality, added from the magazine covers. Next: step 2, the most important issues within each theme. Nothing is published."
+    "headline": "Per theme: 3 key issues and 3 people per region (US, EU, China, rest) drafted for all 12 themes: 144 slots, 141 filled. Roles checked for Dec 2026 (UK PM is now Burnham; US Congress turns Democratic in Jan). Your call: how many to start with, and a cap per person. Nothing is published."
   },
   "counts": [
     {
@@ -107,7 +107,8 @@
     "Themes step 1 approved: 10 visionary themes (11 Dec)",
     "Decision 0032: a maker's model never judges its own company's claims; tech heads go in 'other' (11 Dec)",
     "Magazine covers read (11 Dec): 301 covers, 14 magazines, via Viapresse, Readly/Cafeyn and publishers' pages",
-    "Themes: health, and the rich and inequality, added after 402 magazine covers (11 Dec); 12 themes"
+    "Themes: health, and the rich and inequality, added after 402 magazine covers (11 Dec); 12 themes",
+    "Themes: 3 key issues each, and 3 people per region (US, EU, China, rest) drafted for all 12 (11 Dec)"
   ],
   "next": [
     "15 Dec checkpoint: count ready items; cut scope if under about 50 (87 now)",
@@ -116,14 +117,25 @@
   ],
   "needs": [
     {
-      "id": "people-20",
-      "t": "A balanced first list of 20 people (10 politics : 6 economy : 4 other)",
-      "d": "Fixed slots so neither France nor politics dominates: France 6, US 7, UK 2, Canada 1, rest of world 4. POLITICS (10): Trump (US), Zohran Mamdani (US, NYC mayor; cover seen only in the AI summary, to verify), Andy Burnham (UK PM), Nigel Farage (UK opposition), Mark Carney (Canada PM, not on any cover; head-of-government rule), Macron, Le Pen, Mélenchon (France), Putin, Zelensky. ECONOMY (6): Vincent Bolloré, Gabriel Zucman (inequality), Arthur Mensch (Mistral, AI) / Warren Buffett, Jeff Bezos, Jensen Huang. OTHER (4): Pope Leo XIV, Elon Musk (tech), Gwynne Shotwell (SpaceX, space), Robert F. Kennedy Jr. (US health). Every name is from the covers except Carney.",
+      "id": "people-grid",
+      "t": "People per theme and region: start with how many?",
+      "d": "Drafted: 12 themes x 4 regions x 3 = 144 slots, 141 filled (3 Chinese slots open). Examples: Rivalry: Trump, Hegseth, Sen. Reed / Kubilius, Merz, Macron / Xi, Dong Jun, Wang Yi / Putin, Rutte, Streeting. AI and jobs: Labor Sec. Sonderling, Sanders, Amodei / Mînzatu, Virkkunen, Mensch / Wang Xiaoping, Li Qiang, Robin Li / Hassabis, Vaishnaw (India), Narayan (UK). Health: RFK Jr., Lilly CEO Ricks, Sanders / Várhelyi, Rist, Novo CEO Doustdar / Lei Haichao + 2 open / Tedros, Yvette Cooper, Nadda (India). Full lists: docs/research/theme-people-1-6 and 7-12 (local). About half the example claims still have to be found in the original source. My recommendation: start with 1 office-holder per region per theme (48 people), add the rest later.",
       "options": [
-        "Approve",
+        "Start with 48 (1 per region)",
+        "All 144",
         "Approve with changes"
       ],
-      "placeholder": "Swap names here"
+      "placeholder": "Names to swap"
+    },
+    {
+      "id": "people-cap",
+      "t": "Cap per person? Trump fills 7 of 12 themes, Xi 5, Li Qiang 5",
+      "d": "Following the rule puts the same heads of government in most themes. A cap (for example 3 themes per person, picking their strongest) spreads the list over more people. Also: Dario Amodei (Anthropic, our jury's vendor) is in AI and jobs; under 0032 Claude never votes on his claims, and dropping only him would break one ruler.",
+      "options": [
+        "Cap at 3 themes",
+        "No cap"
+      ],
+      "placeholder": ""
     },
     {
       "id": "note",
