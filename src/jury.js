@@ -959,6 +959,8 @@ export async function runPackVotes(db, packPath, {
   const subjectId = claimSubjectId(db, pack);
   // Asked before anything is written: an unknown speaker under step-aside lists stops the run.
   const asideOf = new Map(members.filter((m) => m.channel !== 'off').map((m) => [m.provider, stepAsideReason(m, subjectId)]));
+  // A claim left with fewer than two members after stepping aside is refused before anyone is asked.
+  if ([...asideOf.values()].some(Boolean)) juryForClaim(jury, subjectId);
   writeFileSync(`${packStem(packPath)}.judge-input.md`, judgeInputText(pack, packSha256, today));
   const { promptVersion, systemSha256 } = packJudgeRequest(pack, today);
   const ctx = { packSha256, promptVersion, systemSha256, today };
@@ -1199,16 +1201,18 @@ export function roundMembers(round) {
  * votes: [{file, sha256, text}], closed_at } (format 2) to <name>.rounds.jsonl. `jury` is the members that
  * were on in the jury settings; only their votes (juryVoteProblems) about this version of the pack are in
  * it, everything else is left out. Nothing is written while the judge input is stale, a member that is on
- * has not voted on this pack yet (on either channel), or one company has more than one vote. `subjectId` is the
- * claim's speaker (claimSubjectId): a member that steps aside for it (decision 0032) is not in the round. Closing
+ * has not voted on this pack yet (on either channel), or one company has more than one vote. With `db`, the
+ * claim's speaker is read from the database (claimSubjectId): a member that steps aside for it (decision 0032)
+ * is not in the round, and the round line records the speaker and who stepped aside. Closing
  * again with the same files and jury changes nothing. A round is never rewritten or renumbered.
  * @returns {{ closed: object|null, already?: boolean, problem?: string, leftOut: string[] }}
  */
-export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFIG_PATH, subjectId = null } = {}) {
-  const { on, aside } = juryForClaim(jury, subjectId);
+export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFIG_PATH, db = null } = {}) {
   const bytes = readFileSync(packPath);
   const packSha256 = sha256Of(bytes);
   const pack = JSON.parse(bytes.toString('utf8'));
+  const subjectId = db ? claimSubjectId(db, pack) : null;
+  const { on, aside } = juryForClaim(jury, subjectId);
   const ctx = voteContext(packPath, packSha256);
   const stem = basename(packStem(packPath));
   const dir = dirname(packPath);
@@ -1271,6 +1275,7 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
   const record = {
     kind: ROUND_KIND, format: 2, round: Math.max(0, ...rounds.map((r) => r.round)) + 1, claim: pack.claim?.key ?? null,
     pack_file: basename(packPath), pack_sha256: packSha256, jury: roundJury, votes: kept, closed_at: now().toISOString(),
+    subject_id: subjectId, stepped_aside: [...aside].map(([provider, why]) => ({ provider, why })),
   };
   const path = roundsFileName(packPath);
   const line = JSON.stringify(record);
@@ -1302,6 +1307,7 @@ export function renderTally(result, pack) {
     if (v.summary_en) out.push(`  - EN：${v.summary_en}`);
     if (v.open_question_en) out.push(`  - 还缺什么：${v.open_question_fr} / ${v.open_question_en}`);
   }
+  for (const a of result.stepped_aside ?? []) out.push(`- ${a.provider}: stepped aside (${a.why})`);
   const among = result.agreement === 'incomplete' && result.agreement_among_given ? `（已有的票之间：${AGREEMENT_ZH[result.agreement_among_given]}）` : '';
   out.push('', `**是否一致**：${AGREEMENT_ZH[result.agreement]}${among}`, '', '创始人确认：', '', '---', '');
   return out.join('\n');
@@ -1452,7 +1458,7 @@ async function main(argv) {
       } else {
         const result = tallyPack(db, file);
         process.stdout.write(renderTally(result, JSON.parse(readFileSync(file, 'utf8'))));
-        const r = closeRound(file, { subjectId: claimSubjectId(db, JSON.parse(readFileSync(file, 'utf8'))) });
+        const r = closeRound(file, { db });
         if (r.problem) console.log(r.problem);
         else console.log(`${r.already ? 'Round already closed with these votes' : 'Closed jury round'} ${r.closed.round}: ${r.closed.votes.map((v) => v.file).join(', ')} -> ${basename(roundsFileName(file))}`);
         if (r.leftOut.length > 0) console.log(`Left out (not about this version of the pack): ${r.leftOut.join(', ')}`);

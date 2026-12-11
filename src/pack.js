@@ -132,11 +132,16 @@ export function sourceUnits(source, { evidenceDir = DEFAULT_EVIDENCE_DIR, textDi
   }
   if (source.media_type === 'application/json') {
     // Official figures from an API (World Bank, BLS): one record a unit, so an excerpt names its record by §N.
+    const text = bytes.toString('utf8').replace(/^\uFEFF/, '');
+    let doc;
     try {
-      return { kind: 'paragraph', basis: 'json', units: jsonRecords(JSON.parse(bytes.toString('utf8'))).map((text, i) => ({ unit: i + 1, text })), missing: [] };
+      doc = JSON.parse(text);
     } catch {
       return { error: `the JSON file of source ${source.id} is not valid JSON` };
     }
+    const changed = jsonChangedByParsing(text);
+    if (changed) return { error: `the JSON file of source ${source.id} cannot be quoted as archived: ${changed}` };
+    return { kind: 'paragraph', basis: 'json', units: jsonRecords(doc).map((t, i) => ({ unit: i + 1, text: t })), missing: [] };
   }
   return { error: `source ${source.id} has media type ${source.media_type}, which is not handled` };
 }
@@ -160,6 +165,43 @@ function jsonRecords(doc) {
   };
   walk(doc);
   return out.length > 0 ? out : [JSON.stringify(doc)];
+}
+
+/**
+ * Why re-serializing valid JSON `text` would change what it says, or null: a duplicate key (one value is
+ * dropped), an integer beyond Number.MAX_SAFE_INTEGER (rounded), or integer-like keys that JavaScript moves
+ * ahead of the others. Units are quoted as figures from the archive, so these are refused, never normalized.
+ */
+const NUMBER_AT = /-?\d+(\.\d+)?([eE][-+]?\d+)?/y;
+function jsonChangedByParsing(text) {
+  const objects = [];
+  const intKey = (k) => /^(0|[1-9]\d*)$/.test(k) && Number(k) < 2 ** 32 - 1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '{') objects.push({ keys: [], wantKey: true });
+    else if (ch === '[') objects.push(null);
+    else if (ch === '}' || ch === ']') {
+      const o = objects.pop();
+      if (!o) continue;
+      const dup = o.keys.find((k, j) => o.keys.indexOf(k) !== j);
+      if (dup !== undefined) return `duplicate key ${JSON.stringify(dup)}`;
+      const order = [...o.keys.filter(intKey).sort((a, b) => a - b), ...o.keys.filter((k) => !intKey(k))];
+      if (order.some((k, j) => k !== o.keys[j])) return `keys ${o.keys.map((k) => JSON.stringify(k)).join(', ')} would be reordered`;
+    } else if (ch === ',' && objects.at(-1)) objects.at(-1).wantKey = true;
+    else if (ch === '"') {
+      let end = i + 1;
+      while (text[end] !== '"') end += text[end] === '\\' ? 2 : 1;
+      const top = objects.at(-1);
+      if (top?.wantKey) { top.keys.push(JSON.parse(text.slice(i, end + 1))); top.wantKey = false; }
+      i = end;
+    } else if (/[-\d]/.test(ch)) {
+      NUMBER_AT.lastIndex = i;
+      const num = NUMBER_AT.exec(text)[0];
+      if (/^-?\d+$/.test(num) && !Number.isSafeInteger(Number(num))) return `integer ${num} is beyond what can be kept exactly`;
+      i += num.length - 1;
+    }
+  }
+  return null;
 }
 
 /** [1, 2, 3, 5] -> "1-3, 5", the form parseUnitList reads. */

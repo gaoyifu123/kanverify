@@ -4,10 +4,17 @@
 - Decided by: the founder, on the board (card "ai-conflict", option 2).
 - Principles: 8 (independence from AI vendors), 3 (one ruler: the same step-aside for every maker), 6 (the conflict
   is stated, not hidden).
-- Changes: none yet in code. When a claim by an AI company's leader or the company itself enters the record, the
-  jury for that claim leaves out the model made by that company (e.g. no Claude vote on an Anthropic claim, no GPT
-  vote on an OpenAI claim). To be built before the first such claim is recorded: the jury run and the round check
-  must refuse a vote from the claim's own maker, and the site says which juror stepped aside and why.
+- Changes: when a claim by an AI company's leader or the company itself enters the record, the jury for that
+  claim leaves out the model made by that company (e.g. no Claude vote on an Anthropic claim, no GPT vote on an
+  OpenAI claim). The founder confirmed on 2026-12-11 that Altman's claims are judged by Claude and Mistral.
+  - In code (2026-12-11): the jury settings (`src/jury-members.json`, `step_aside`: member -> the subject ids of the
+    speakers it does not judge; openai: 38 Sam Altman, anthropic: 37 Dario Amodei). `src/jury.js`: `vote` does not
+    ask a member that steps aside and says why; `take` refuses its vote; `tally` and closing a round count only
+    the other members (still at least two a claim); the round line records the speaker and who stepped aside.
+  - Not yet: the review desk (`src/desk.js`) does not re-check the step-aside lists itself; it counts the votes of
+    the jury the round line names, which `closeRound` already leaves the stepping-aside member out of. A re-check
+    there conflicts with the desk rule that the verdict page never reads the jury settings (desk v2 review 1);
+    to be decided. The site and the desk do not show which juror stepped aside and why.
 
 ## Why
 
