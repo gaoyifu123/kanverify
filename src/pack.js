@@ -169,7 +169,8 @@ function jsonRecords(doc) {
 
 /**
  * Why re-serializing valid JSON `text` would change what it says, or null: a duplicate key (one value is
- * dropped), an integer beyond Number.MAX_SAFE_INTEGER (rounded), or integer-like keys that JavaScript moves
+ * dropped), an integer beyond Number.MAX_SAFE_INTEGER (rounded), a number with more than 15 significant digits
+ * or out of range (rounded, null or 0), or integer-like keys that JavaScript moves
  * ahead of the others. Units are quoted as figures from the archive, so these are refused, never normalized.
  */
 const NUMBER_AT = /-?\d+(\.\d+)?([eE][-+]?\d+)?/y;
@@ -197,7 +198,14 @@ function jsonChangedByParsing(text) {
     } else if (/[-\d]/.test(ch)) {
       NUMBER_AT.lastIndex = i;
       const num = NUMBER_AT.exec(text)[0];
-      if (/^-?\d+$/.test(num) && !Number.isSafeInteger(Number(num))) return `integer ${num} is beyond what can be kept exactly`;
+      if (/^-?\d+$/.test(num)) {
+        if (!Number.isSafeInteger(Number(num))) return `integer ${num} is beyond what can be kept exactly`;
+        i += num.length - 1;
+        continue;
+      }
+      // 15 significant digits always survive a double; more may not, and out-of-range values become null or 0.
+      const digits = num.replace(/^-/, '').replace(/[eE].*$/, '').replace('.', '').replace(/^0+/, '').replace(/0+$/, '');
+      if (!Number.isFinite(Number(num)) || digits.length > 15 || (digits.length > 0 && Number(num) === 0)) return `number ${num} cannot be kept exactly`;
       i += num.length - 1;
     }
   }

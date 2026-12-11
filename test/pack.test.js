@@ -435,7 +435,7 @@ ${req.prompt}`);
   // A later day, so the earlier vote is not current (the same day it would be kept: review 9 R2).
   const failing = async (args) => (args[0] === '--version' ? { code: 0, stdout: '2.1.330' } : { code: 1, stdout: '', stderr: 'usage limit reached' });
   const again = await runPackVotes(s.db, packPath, {
-    jury: jury({ openai: { channel: 'off', model: null } }), today: '2026-11-23', checkOptions: s.opts,
+    jury: jury({ openai: { channel: 'off', model: null }, mistral: { channel: 'manual', model: 'le-chat' } }), today: '2026-11-23', checkOptions: s.opts,
     askOptions: { adapters: { claude: createClaudeAdapter({ run: failing }) }, env: {} },
   });
   const claudeOutcome = again.find((o) => o.provider === 'anthropic');
@@ -526,7 +526,7 @@ test('jury settings: switching a member to the API changes the adapter used, and
   const api = fakeApi('anthropic', 'ANTHROPIC_API_KEY', answer);
   const claudeRun = fakeClaudeRun(answer);
   const adapters = { anthropic: api.adapter, claude: createClaudeAdapter({ run: claudeRun }) };
-  const onApi = jury({ openai: { channel: 'off', model: null }, anthropic: { channel: 'api', model: 'claude-api-model' } });
+  const onApi = jury({ openai: { channel: 'off', model: null }, anthropic: { channel: 'api', model: 'claude-api-model' }, mistral: { channel: 'manual', model: 'le-chat' } });
   const [, viaApi] = await runPackVotes(s.db, packPath, { jury: onApi, today: '2026-11-22', checkOptions: s.opts, askOptions: { adapters, env: { ANTHROPIC_API_KEY: 'k' } } });
   assert.deepEqual([viaApi.provider, viaApi.channel, viaApi.verdict], ['anthropic', 'api', 'partly_came_true']);
   assert.equal(api.calls.length, 1);
@@ -540,7 +540,7 @@ test('jury settings: switching a member to the API changes the adapter used, and
   assert.deepEqual([anthropic.channel, anthropic.voted_channel, anthropic.verdict], ['subscription', 'api', 'partly_came_true']);
 
   // Back to the subscription: the command-line tool is used, and the API vote is moved aside first (one company, one vote).
-  const onSub = jury({ openai: { channel: 'off', model: null } });
+  const onSub = jury({ openai: { channel: 'off', model: null }, mistral: { channel: 'manual', model: 'le-chat' } });
   const [, viaSub] = await runPackVotes(s.db, packPath, { jury: onSub, today: '2026-11-22', checkOptions: s.opts, askOptions: { adapters, env: { ANTHROPIC_API_KEY: 'k' } } });
   assert.deepEqual([viaSub.channel, viaSub.verdict], ['subscription', 'partly_came_true']);
   assert.match(viaSub.superseded, /^c1\.superseded-\d{8}T\d{6}-\d+\.vote-anthropic-api\.json$/);
@@ -610,7 +610,7 @@ test('jury settings: only a command-line tool that does not start is "not found"
   }
   const codexSpawn = createCodexAdapter({ run: async () => { throw enoent('spawn codex'); } });
   outcomes = await runPackVotes(s.db, packPath, {
-    jury: jury({ anthropic: { channel: 'off', model: null } }), today: '2026-11-22', checkOptions: s.opts, askOptions: { adapters: { codex: codexSpawn }, env: {} },
+    jury: jury({ anthropic: { channel: 'off', model: null }, mistral: { channel: 'manual', model: 'le-chat' } }), today: '2026-11-22', checkOptions: s.opts, askOptions: { adapters: { codex: codexSpawn }, env: {} },
   });
   assert.equal(outcomes[0].skipped, 'codex-cli: the command-line tool was not found (not installed, or not on PATH)');
   // The check the real adapters make before a call, with an empty PATH.
@@ -1391,6 +1391,24 @@ test('sourceUnits: a JSON file whose records would not re-serialize to its own c
   assert.deepEqual(units('[{"2": 1, "10": 2, "b": "9007199254740993"}, {"x": 1.5e300}]').units.map((u) => u.text), ['{"2":1,"10":2,"b":"9007199254740993"}', '{"x":1.5e+300}']);
   // A UTF-8 byte order mark is not part of the JSON.
   assert.deepEqual(units('\uFEFF[{"a": "b"}]').units, [{ unit: 1, text: '{"a":"b"}' }]);
+});
+
+test('sourceUnits: a JSON number that parsing would change in value is refused; a pure change of form is not', (t) => {
+  const s = setup(t);
+  let n = 0;
+  const units = (text) => sourceUnits(sourceRowOf(s, addSource(s.db, 'statistic', {
+    sha256: storeEvidenceBytes(s.evidenceDir, Buffer.from(text)).sha256, media_type: 'application/json', url: `https://example.org/n${n++}`,
+  })), s.opts);
+  assert.match(units('[{"x": 1e400}]').error, /number 1e400 cannot be kept exactly/);
+  assert.match(units('[{"x": -1e-400}]').error, /number -1e-400 cannot be kept exactly/);
+  for (const num of ['12345678901234567890.5', '1.2345678901234567891e19', '0.12345678901234567891']) {
+    assert.match(units(`[{"x": ${num}}]`).error, new RegExp(`number ${num.replace(/\./g, '\\.')} cannot be kept exactly`));
+  }
+  // 15 significant digits, trailing zeros and another way of writing the same value are kept.
+  assert.deepEqual(units('[{"a": 1.50, "b": 1E2, "c": 0.000123456789012345, "d": 2.5000000000000000000, "e": 0}]').units.map((u) => u.text),
+    ['{"a":1.5,"b":100,"c":0.000123456789012345,"d":2.5,"e":0}']);
+  // A 16-digit integer within Number.MAX_SAFE_INTEGER is exact: kept.
+  assert.deepEqual(units('[{"id": 9007199254740991}]').units.map((u) => u.text), ['{"id":9007199254740991}']);
 });
 
 test('checkPack: an excerpt quoted from a World Bank JSON record passes, with §N for the record', (t) => {

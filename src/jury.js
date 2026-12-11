@@ -959,8 +959,8 @@ export async function runPackVotes(db, packPath, {
   const subjectId = claimSubjectId(db, pack);
   // Asked before anything is written: an unknown speaker under step-aside lists stops the run.
   const asideOf = new Map(members.filter((m) => m.channel !== 'off').map((m) => [m.provider, stepAsideReason(m, subjectId)]));
-  // A claim left with fewer than two members after stepping aside is refused before anyone is asked.
-  if ([...asideOf.values()].some(Boolean)) juryForClaim(jury, subjectId);
+  // A claim with fewer than two members, after stepping aside, is refused before anyone is asked.
+  juryForClaim(jury, subjectId);
   writeFileSync(`${packStem(packPath)}.judge-input.md`, judgeInputText(pack, packSha256, today));
   const { promptVersion, systemSha256 } = packJudgeRequest(pack, today);
   const ctx = { packSha256, promptVersion, systemSha256, today };
