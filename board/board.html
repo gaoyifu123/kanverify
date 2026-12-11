@@ -11,9 +11,9 @@
   "meta": {
     "day": 19,
     "totalDays": 32,
-    "updated": "2026-12-11 11:38:44",
+    "updated": "2026-12-11 14:43:14",
     "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "Per theme: 3 key issues and 3 people per region (US, EU, China, rest) drafted for all 12 themes: 144 slots, 141 filled. Roles checked for Dec 2026 (UK PM is now Burnham; US Congress turns Democratic in Jan). Your call: how many to start with, and a cap per person. Nothing is published."
+    "headline": "New coordinator (KV-main-4). Your two open questions are merged into one list: 48 people, 1 per theme and region, max 3 themes each. One tap to approve; then I find a dated claim with its source for each. Nothing is published."
   },
   "counts": [
     {
@@ -108,7 +108,8 @@
     "Decision 0032: a maker's model never judges its own company's claims; tech heads go in 'other' (11 Dec)",
     "Magazine covers read (11 Dec): 301 covers, 14 magazines, via Viapresse, Readly/Cafeyn and publishers' pages",
     "Themes: health, and the rich and inequality, added after 402 magazine covers (11 Dec); 12 themes",
-    "Themes: 3 key issues each, and 3 people per region (US, EU, China, rest) drafted for all 12 (11 Dec)"
+    "Themes: 3 key issues each, and 3 people per region (US, EU, China, rest) drafted for all 12 (11 Dec)",
+    "Coordinator handover to KV-main-4 (11 Dec); first 48-person grid drafted from the 144 (cap 3 per person)"
   ],
   "next": [
     "15 Dec checkpoint: count ready items; cut scope if under about 50 (87 now)",
@@ -117,25 +118,15 @@
   ],
   "needs": [
     {
-      "id": "people-grid",
-      "t": "People per theme and region: start with how many?",
-      "d": "Drafted: 12 themes x 4 regions x 3 = 144 slots, 141 filled (3 Chinese slots open). Examples: Rivalry: Trump, Hegseth, Sen. Reed / Kubilius, Merz, Macron / Xi, Dong Jun, Wang Yi / Putin, Rutte, Streeting. AI and jobs: Labor Sec. Sonderling, Sanders, Amodei / Mînzatu, Virkkunen, Mensch / Wang Xiaoping, Li Qiang, Robin Li / Hassabis, Vaishnaw (India), Narayan (UK). Health: RFK Jr., Lilly CEO Ricks, Sanders / Várhelyi, Rist, Novo CEO Doustdar / Lei Haichao + 2 open / Tedros, Yvette Cooper, Nadda (India). Full lists: docs/research/theme-people-1-6 and 7-12 (local). About half the example claims still have to be found in the original source. My recommendation: start with 1 office-holder per region per theme (48 people), add the rest later.",
+      "id": "people-48",
+      "t": "First 48 people: go with this list?",
+      "d": "One office-holder per theme and region, max 3 themes per person (both my recommendations together). Order: US · EU · China · rest.\n\n1 Rivalry, rearmament:  Trump · Merz · Xi · Putin\n2 Ageing, pensions:  Bessent · Lecornu · Wang Xiaoping · Takaichi\n3 Migration, workforce:  Mullin (DHS) · Brunner · Li Qiang · Mahmood (UK)\n4 Public debt:  Bessent · Lescure · Lan Fo'an · Healey (UK)\n5 Democracy, trust:  Trump · Macron · Xi · Modi\n6 Energy switch:  Wright · Jørgensen · Zheng Shanjie · Fahnbulleh (UK)\n7 End of petrol car:  Zeldin (EPA) · Hoekstra · Li Lecheng · Gadkari (India)\n8 AI and jobs:  Sonderling · Mînzatu · Wang Xiaoping · Vaishnaw (India)\n9 Rich, inequality:  Mamdani (NYC) · Lescure · Zheng Shanjie · Lula\n10 Climate, net zero:  Trump · Hoekstra · Xi · Fahnbulleh (UK)\n11 Moon and space:  Isaacman (NASA) · Kubilius · Shan Zhongde · Narayanan (ISRO)\n12 Health:  RFK Jr. · Várhelyi · Lei Haichao · Nadda (India)\n\n38 different people. Trump and Xi 3 themes each; nobody more. No company heads yet, so the Amodei question waits. Risk: only governing sides; opposition (Le Pen, Sanders, Farage...) comes in the next step, so each event is still covered from all sides later. Next after your OK: find one dated claim with its original source for each (half are still \"to find\").",
       "options": [
-        "Start with 48 (1 per region)",
-        "All 144",
-        "Approve with changes"
+        "Go with these 48",
+        "All 144 instead",
+        "Swap some names"
       ],
-      "placeholder": "Names to swap"
-    },
-    {
-      "id": "people-cap",
-      "t": "Cap per person? Trump fills 7 of 12 themes, Xi 5, Li Qiang 5",
-      "d": "Following the rule puts the same heads of government in most themes. A cap (for example 3 themes per person, picking their strongest) spreads the list over more people. Also: Dario Amodei (Anthropic, our jury's vendor) is in AI and jobs; under 0032 Claude never votes on his claims, and dropping only him would break one ruler.",
-      "options": [
-        "Cap at 3 themes",
-        "No cap"
-      ],
-      "placeholder": ""
+      "placeholder": "e.g. theme 9 US: Sanders instead of Mamdani"
     },
     {
       "id": "note",
@@ -1093,7 +1084,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .need { border-top: 1px solid var(--line-strong); padding-block: 14px; display: flex; flex-direction: column; gap: 8px; }
 .need:first-of-type { border-top: 0; }
 .need-title { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: 16px; }
-.need-desc { color: var(--ink-2); font-size: 14px; max-width: 52em; }
+.need-desc { color: var(--ink-2); font-size: 14px; max-width: 52em; white-space: pre-line; }
 .need-warn { color: var(--wait); font-size: 13px; font-weight: 500; }
 .opts { display: flex; flex-wrap: wrap; gap: 8px; }
 .opt {
