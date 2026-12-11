@@ -20,3 +20,14 @@
 - Horizon mix is short-term (about 3:3:4 instead of 5:3:2); several claims fall due 31 Dec 2026.
 - About a third of "ready" claims are an institution's target announced by the person; borderline under rule 1.
 - Some official sites (kremlin.ru, cbo.gov, senate.gov, pib.gov.in) block automated reading; those need a person.
+
+## Later the same afternoon
+
+- Intake of the people round: 70 "ready" re-checked against rule 1, 32 candidates; independent review; 16 auto-imported.
+- Founder: second round must have more predictions than promises. Prediction search (44 found, 29 passed intake),
+  two-media rescue (decision 0035, 9 kept), hedged predictions count (decision 0036, my objection recorded there).
+- Founder approved the desk card for 19 flagged claims (Altman: Claude and Mistral judge, GPT steps aside);
+  applied with scripts/apply-triage.mjs, logged as coordinator with the approval. Workspace: 24 predictions, 19 promises
+  for the new people (claims 191-233 range), nothing published.
+- Left in queue A: Medvedev x2 (same label twice, reject at the desk), Macron EPR2 (quote cut needs a re-review),
+  Altman x2 (no page date), Amodei (0032), phase-2 items. 0032 step-aside not yet in code: build before votes.
