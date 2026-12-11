@@ -1,6 +1,7 @@
 # Source rule: no evidence, no claim
 
-Version 0.6 (2026-11-23). 0.6: the renunciation lines derived from verdict-standard.md 0.6, rule RN-1 (record
+Version 0.7 (2026-12-11). 0.7: rule 1 also accepts a verbatim interview (full transcript or video), decision 0034.
+0.6: the renunciation lines derived from verdict-standard.md 0.6, rule RN-1 (record
 format 12; decisions 0013 amendment and 0015): only an explicit, precise reversal of the same promise, cited only for
 "did not come true"; format 11's "ends the wait" is gone. Evidence rules carry their ids (EV-1, EV-2). 0.5: the renunciation lines brought in line with decision 0013 and record format 11
 (drift found by Fable review 6, B7); wording only, no new rule. 0.4: restored and consolidated after the file was found reverted to an early 0.1 draft
@@ -15,7 +16,9 @@ media and commentators.
 ## Four rules
 
 1. **Claims only from the speaker's own words.** A promise or prediction is recorded only from material the person
-   (or their own campaign) published, quoted verbatim with page or section.
+   (or their own campaign) published, or from an interview where we have their exact words in a full transcript or
+   a video of them saying it (decision 0034); quoted verbatim with page, section or timestamp. A journalist's summary
+   or partial quote is not enough. Candidates' election promises are not recorded (decision 0033).
 2. **A verdict needs evidence (EV-1):** one document issued by an official body, **or** two independent sources from
    different publishers that each establish the fact themselves.
 3. **Statements are leads, not evidence (EV-2).** Nobody's statement counts as evidence, including the speaker's own.
