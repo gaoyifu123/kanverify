@@ -519,7 +519,7 @@ test('review 4: decisions are keyed by file and quote, so reordering a candidate
 });
 
 /** Appends a round line the way closeRound writes one, for a set of votes closeRound refuses (to test the desk's own guard). */
-function forceRound(packPath, files, jury) {
+function forceRound(packPath, files, jury, extra = {}) {
   const dir = join(packPath, '..');
   const rounds = readRounds(packPath);
   const votes = files.map((file) => {
@@ -528,7 +528,7 @@ function forceRound(packPath, files, jury) {
   });
   appendFileSync(roundsFileName(packPath), `${JSON.stringify({
     kind: 'kanverify-jury-round', format: 1, round: Math.max(0, ...rounds.map((r) => r.round)) + 1, claim: 'C1', pack_file: 'c1.pack.json',
-    pack_sha256: sha256Of(readFileSync(packPath)), ...(jury && { jury }), votes, closed_at: new Date().toISOString(),
+    pack_sha256: sha256Of(readFileSync(packPath)), ...(jury && { jury }), votes, closed_at: new Date().toISOString(), ...extra,
   })}\n`);
 }
 
@@ -2621,4 +2621,38 @@ test('review of fix/tally-stale-vote, item 2: a vote valid at the desk but not r
   assert.match(g.problems.join(), /not recorded in round 1/);
   assert.equal(item.valid.length, 2);
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM jury_votes').get().n, 2, 'nothing is added to the round');
+});
+
+// ---------------------------------------------------------------- decision 0032: what a round line says about who stepped aside
+
+const BOTH_VOTES = ['c1.vote-anthropic-subscription.json', 'c1.vote-openai-subscription.json'];
+
+test('0032: the desk voids a vote from a member the round line names as stepped aside', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true']);
+  const [claim] = claims(s.db);
+  const why = `steps aside: the claim's speaker (subject ${claim.subject_id}) is on openai's step-aside list (decision 0032)`;
+  forceRound(packPathOf(s), BOTH_VOTES, readRounds(packPathOf(s)).at(-1).jury, { subject_id: claim.subject_id, stepped_aside: [{ provider: 'openai', why }] });
+  const [item] = s.desk.verdictQueue().items;
+  const gpt = item.p.votes.find((v) => v.vote.provider === 'openai');
+  assert.equal(gpt.valid, false);
+  assert.match(gpt.problems.join(), /openai stepped aside for this claim's speaker \(decision 0032\); not counted/);
+  assert.equal(item.valid.length, 1);
+  assert.deepEqual(s.db.prepare('SELECT provider FROM jury_votes').all().map((r) => r.provider), ['anthropic'], 'only the vote that counts is ingested');
+});
+
+test('0032: a round line whose speaker is not the claim\'s speaker in the database is a stop, and the page still opens', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true']);
+  const [claim] = claims(s.db);
+  forceRound(packPathOf(s), BOTH_VOTES, readRounds(packPathOf(s)).at(-1).jury, { subject_id: claim.subject_id + 1, stepped_aside: [] });
+  const [item] = s.desk.verdictQueue().items;
+  assert.match(item.stops.join(), new RegExp(`names speaker \\(subject ${claim.subject_id + 1}\\), but the claim's speaker is subject ${claim.subject_id}`));
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM jury_votes').get().n, 0, 'nothing ingested from that round');
+  assert.match(s.desk.verdictPage(item.id), /cannot be confirmed/);
+  // A round line with subject_id but no list of who stepped aside is malformed: a stop too.
+  forceRound(packPathOf(s), BOTH_VOTES, readRounds(packPathOf(s)).at(-1).jury, { subject_id: claim.subject_id });
+  assert.match(s.desk.verdictQueue().items[0].stops.join(), /stepped_aside is not a list/);
 });

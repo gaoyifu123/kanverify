@@ -756,6 +756,25 @@ export function createDesk({
   const isDirect = (claim) => ['vague', 'hedged'].includes(claim.verifiability);
 
   /**
+   * Decision 0032, from the round line only (the desk never reads the jury settings): a round that names its
+   * claim's speaker must name the speaker the database has, or it cannot be confirmed; a vote of a member it
+   * lists under stepped_aside is not counted. Round lines without subject_id are as before. Returns a copy of
+   * the cached pack entry when anything changes, so the cache is never changed.
+   */
+  function steppedAsideChecked(p, claim) {
+    if (!p.closed || !Object.hasOwn(p.closed, 'subject_id')) return p;
+    const { subject_id: named, stepped_aside: aside } = p.closed;
+    const problems = [];
+    if (named !== claim.subject_id) problems.push(`the round names speaker (subject ${named}), but the claim's speaker is subject ${claim.subject_id}`);
+    if (!Array.isArray(aside)) problems.push('the round names a speaker but its stepped_aside is not a list');
+    const out = new Set(Array.isArray(aside) ? aside.map((a) => a?.provider) : []);
+    const votes = p.votes.map((v) => (v.member && out.has(v.vote.provider)
+      ? { ...v, valid: false, problems: [...v.problems, `${v.vote.provider} stepped aside for this claim's speaker (decision 0032); not counted`] } : v));
+    if (problems.length === 0 && votes.every((v, i) => v === p.votes[i])) return p;
+    return { ...p, votes, roundProblems: [...p.roundProblems, ...problems], validSig: roundSig(votes.filter((v) => v.valid).map((v) => voteRow(v.vote))) };
+  }
+
+  /**
    * Decision 0003 (every vote recorded): only votes written to jury_votes for the round count. A vote that did not
    * count when the round was written (say, an escaped line break before 2026-12-10) and passes the checks now is not
    * counted, so it can neither be adopted under that round nor lift it to two valid votes. Returns p, or a copy.
@@ -808,7 +827,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
       }
       if (!claim) { unlinked.push({ path: f.path, why: 'no single workspace claim matches this pack' }); continue; }
       if (isDirect(claim)) { unlinked.push({ path: f.path, why: `item #${claim.id} is vague or hedged: it is confirmed at the desk without pack or jury` }); continue; }
-      byClaim.set(claim.id, { claim, packs: [...(byClaim.get(claim.id)?.packs ?? []), p] });
+      byClaim.set(claim.id, { claim, packs: [...(byClaim.get(claim.id)?.packs ?? []), steppedAsideChecked(p, claim)] });
     }
     const ingested = ingestedRounds(entries);
     const out = new Map();

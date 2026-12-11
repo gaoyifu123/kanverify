@@ -1494,6 +1494,9 @@ test('0032: other speakers keep the whole jury; a pack without claim_id is refus
   const result = tallyPack(m.s.db, m.packPath, { checkOptions: m.s.opts, jury: settings });
   assert.deepEqual(result.members.map((x) => x.provider), ['openai', 'anthropic', 'mistral']);
   assert.deepEqual(result.stepped_aside, []);
+  // A round closed without the database does not know the speaker, so it names none (the desk then checks nothing).
+  const closed = closeRound(m.packPath, { jury: TEST_JURY }).closed;
+  assert.ok(closed && !Object.hasOwn(closed, 'subject_id') && !Object.hasOwn(closed, 'stepped_aside'));
   const s = setup(t);
   const { packPath } = packFile(s);
   await assert.rejects(runPackVotes(s.db, packPath, { jury: settings, today: '2026-11-22', checkOptions: s.opts, askOptions: { adapters: {}, env: {} } }), /speaker is unknown/);

@@ -1203,7 +1203,7 @@ export function roundMembers(round) {
  * it, everything else is left out. Nothing is written while the judge input is stale, a member that is on
  * has not voted on this pack yet (on either channel), or one company has more than one vote. With `db`, the
  * claim's speaker is read from the database (claimSubjectId): a member that steps aside for it (decision 0032)
- * is not in the round, and the round line records the speaker and who stepped aside. Closing
+ * is not in the round, and the round line records the speaker and who stepped aside (only when the speaker is known). Closing
  * again with the same files and jury changes nothing. A round is never rewritten or renumbered.
  * @returns {{ closed: object|null, already?: boolean, problem?: string, leftOut: string[] }}
  */
@@ -1275,7 +1275,8 @@ export function closeRound(packPath, { now = () => new Date(), jury = JURY_CONFI
   const record = {
     kind: ROUND_KIND, format: 2, round: Math.max(0, ...rounds.map((r) => r.round)) + 1, claim: pack.claim?.key ?? null,
     pack_file: basename(packPath), pack_sha256: packSha256, jury: roundJury, votes: kept, closed_at: now().toISOString(),
-    subject_id: subjectId, stepped_aside: [...aside].map(([provider, why]) => ({ provider, why })),
+    // Only a round that knows its claim's speaker names it; the desk holds such a round to the database.
+    ...(subjectId !== null && { subject_id: subjectId, stepped_aside: [...aside].map(([provider, why]) => ({ provider, why })) }),
   };
   const path = roundsFileName(packPath);
   const line = JSON.stringify(record);

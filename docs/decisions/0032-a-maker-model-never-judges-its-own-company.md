@@ -11,10 +11,10 @@
     speakers it does not judge; openai: 38 Sam Altman, anthropic: 37 Dario Amodei). `src/jury.js`: `vote` does not
     ask a member that steps aside and says why; `take` refuses its vote; `tally` and closing a round count only
     the other members (still at least two a claim); the round line records the speaker and who stepped aside.
-  - Not yet: the review desk (`src/desk.js`) does not re-check the step-aside lists itself; it counts the votes of
-    the jury the round line names, which `closeRound` already leaves the stepping-aside member out of. A re-check
-    there conflicts with the desk rule that the verdict page never reads the jury settings (desk v2 review 1);
-    to be decided. The site and the desk do not show which juror stepped aside and why.
+    The review desk (`src/desk.js`) never reads the jury settings (desk v2 review 1); from the round line it
+    stops a round whose speaker differs from the claim's speaker in the database, and does not count a vote of a
+    member the round lists as stepped aside. Round lines without a speaker (all earlier ones) are as before.
+  - Not yet: the site and the desk do not show which juror stepped aside and why.
 
 ## Why
 
