@@ -10,7 +10,9 @@
 
 ## How it is applied
 
-- Both media archived as `media` sources; the claim's source is the earlier or fuller one; the other is listed with it.
+- Both articles are archived with kind `statement` (a record of someone's words: an origin, never evidence; no code
+  change, the database already accepts it as an origin). The claim's source is the earlier or fuller one; the second
+  is archived too and named in the candidates file and the intake report (the record format holds one origin).
 - Not two: one outlet repeating another, or both carrying the same agency wire (same rule as EV-1 for evidence).
 - Not enough: paraphrase, partial quote cut mid-sentence, quote whose time or occasion is unclear.
 - Translated quotes: the wording must match in substance in both; the original language is kept where one gives it.
