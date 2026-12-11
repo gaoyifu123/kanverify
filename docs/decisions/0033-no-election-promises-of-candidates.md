@@ -11,7 +11,8 @@
 
 - Predictions by opposition figures (about the world, not about what they would do) when dated and checkable.
 - Promises by office-holders, including what they promise within the office they hold (an MP's bill, a mayor's plan).
-- If a candidate wins and takes office, their promises from then on are recorded like anyone's.
+- If a candidate wins and takes office, their promises are recorded like anyone's, including the campaign
+  promises they made before (as was done for Macron and Trump): the condition "if elected" has then been met.
 
 ## Why
 
