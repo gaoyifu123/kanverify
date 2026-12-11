@@ -8,956 +8,988 @@
   The founder's replies under "Waiting on you" are not here; they live in the board's database (collection answers, document name is the item id).
 -->
 <script type="application/json" id="board-data">{
-  "meta": {
-    "day": 19,
-    "totalDays": 32,
-    "updated": "2026-12-11 17:29:45",
-    "launch": "about Dec 23 (checkpoint Dec 15)",
-    "headline": "Paused. 43 claims of the new people in the workspace (24 predictions, 19 promises). First 13 past-due ones: 9 voted by Codex and Claude. Next: finish a small code fix, last 3 packs, then one Mistral paste. Nothing is published."
+ "meta": {
+  "day": 19,
+  "totalDays": 32,
+  "updated": "2026-12-11 23:15:44",
+  "launch": "about Dec 23 (checkpoint Dec 15)",
+  "headline": "Six-month roadmap drafted by three agents (16 decisions for you). Batch P1: 6 verdicts published, 6 split ones wait at the desk. Batch P2 (Amodei, Hansen, Medvedev x2) voted by Codex and Claude; one Mistral paste in the morning."
+ },
+ "counts": [
+  {
+   "label": "Confirmed items",
+   "value": "93",
+   "target": "Distinct items in the ledger (132 confirmations incl. re-votes); 6 added on 11 Dec"
   },
-  "counts": [
-    {
-      "label": "Confirmed items",
-      "value": "87",
-      "target": "In the ledger; 75 confirmed at the desk on 10 Dec. Site rebuild next"
-    },
-    {
-      "label": "Waiting at the desk",
-      "value": "0",
-      "target": "77 has no jury round yet"
-    },
-    {
-      "label": "Tests",
-      "value": "604",
-      "target": "All passing on main"
-    },
-    {
-      "label": "Jury",
-      "value": "3",
-      "target": "Codex + Claude on subscription, Mistral by hand through Le Chat (0026); majority decides (0023)"
-    }
-  ],
-  "done": [
-    "Principles, team, collaboration rules; project open source on GitHub (code AGPL v3, docs CC BY 4.0, site content CC BY-NC-SA 4.0)",
-    "Record format 9: workspace and ledger, six verdicts, bilingual, person IDs, renunciation rule; independently reviewed",
-    "Evidence archive with security checks; official sources: Légifrance (France) and the Federal Register (US)",
-    "AI interface layer (four vendors interchangeable); Codex connected through your ChatGPT subscription",
-    "Manifestos archived (Macron 2022, Trump 2024); 492 candidates extracted, 427 after cleaning",
-    "New low-cost pipeline: evidence packs cut on subscription, judges vote on packs; 10-claim dry run at zero API cost",
-    "Static site generator (French and English, translation first with the original underneath), browser-tested",
-    "Design frozen: palette B, two sizes and weights, timeline home, person and topic pages",
-    "Review desk built, security-reviewed by Opus and browser-tested; Fable review today",
-    "Link mailbox read every morning at 08:30",
-    "Board, interface and new documents now in English",
-    "Source rule restored to its full version (0.4) after it was found reverted to an early draft; content matches your decisions",
-    "Judge prompt rewritten once as judge-0.5 and passed Fable review",
-    "Your 11 board answers applied (decision 0013, verdict standard 0.4, judge prompt judge-0.6)",
-    "PRINCIPLES.md: English text first, Chinese original underneath; judges now get the English text",
-    "Claude command line: terms checked, installed",
-    "Desk rebuilt on explicitly closed jury rounds, plus the 5 smaller re-check fixes; renunciation rule in code",
-    "Review desk passed Fable's second re-check; committed and tagged fable-desk-2026-11-23",
-    "Evidence-pack rules drafted (team/run/pack-prompt.md, pack-0.1)",
-    "Fable review 6 (pack rules, judge-prompt changes) done: sent back, report saved",
-    "Record format 11 built; real database upgraded (backup kept)",
-    "Fable review 7 (record format 11): core passed, narrow send-back",
-    "Record format 11 passed Fable's re-check; committed and tagged fable-record-format-11-2026-11-23",
-    "Pack rules 0.2 + judge prompt 0.7 in one pass; method docs brought in line (source rule 0.5, verdict standard 0.5)",
-    "Evidence-pack rules (pack-0.2) passed Fable's re-check; committed and tagged fable-pack-rules-2026-11-23",
-    "Site shows a renunciation as \"the wait ends here\", not as evidence (code review passed, committed)",
-    "Renunciation step-back closed by your choice (simplify)",
-    "Record format 12 built: rules written once (verdict standard 0.6), verdicts record their rules, simpler renunciation; database upgraded with backup",
-    "Record format 12 and rules 0.8 passed Fable; committed (tags fable-record-format-12-2026-11-23, rules-0.8)",
-    "Daily log written (docs/log/2026-11-23.md)",
-    "Claude command line installed and signed in by you; checked working",
-    "Claude judge isolated through the command line; test run on your computer passed (6 of 6); committed",
-    "Item page: one line with each AI juror's vote, person first (code review passed)",
-    "Judges switchable between subscription and API by setting (code review passed)",
-    "Source 4: missing pages 5-6 transcribed (old file kept)",
-    "Fable review 9 saved (docs/log/2026-11-24-fable-review-9.md)",
-    "Subjects created: Macron (1), Trump (2); 148 Macron promises imported, 48 to queue A",
-    "Sources 8, 22, 26 transcribed; source 3 dated 2024-07-13 (first archived copy)",
-    "Trump's promise page dated 2024-07-13 (first archived copy); 25 Trump promises imported, 7 to queue A",
-    "3 trial evidence packs cut and checked",
-    "Both judges passed Fable review 9 after 3 re-checks; committed and tagged",
-    "First real votes: 3 trial claims, both judges agree on each",
-    "Fable review 10: the database-upgrade design passed with conditions",
-    "Retirement trial pack cut and checked (pages 2 and 136 blank, as you confirmed)",
-    "Database format 13 live (last restructuring; growable lists for policy areas and source kinds); Fable review 11 passed it",
-    "Usage review done; decision 0018 adopted",
-    "Mistral judge parked (code kept, off); USB backup script written; handoff note written",
-    "Queue A: 143 of 150 applied in one batch (scripts/apply-triage.mjs, logged as coordinator with your approval; one code review)",
-    "Queue A rules set by you: continue-with-no-measure = effort (reject); vague restatement of a concrete promise = drop; cut clauses, slogans, conditionals = reject; deadlines stay as in the standard (d’ici 2027 = 2027-12-31, fin de la décennie = 2030-12-31; confirmed 25 Nov)",
-    "Vague items moved to phase 2; phase 1 publishes only checkable items (0021); the four vague-item cards closed",
-    "Backups to Google Drive by script (0020); last run 7 Dec",
-    "Verification-first coding rules in force; high-risk areas get one independent review (0022)",
-    "PDFs transcribed with pdftotext first (0024); proportionate reading (0025)",
-    "Batch 1 (25 items) voted and translated; one-click confirm for unanimous verdicts (0027)",
-    "Rules 0.9: a measure in force counts as kept (0028); 46 packs re-voted",
-    "Batch 4: 33 new packs fetched, cut, voted by 3 judges and translated (7 claims have no official source: no pack)",
-    "First real site build, local only: 157 files, 48 items, FR + EN, checked at phone width",
-    "Admin page in the desk: correct, withdraw an item, withdraw a person (0029), reviewed, merged to main",
-    "Rules 0.10 (SK-1, decision 0030) built and passed Fable review and re-check; 578 tests; waits for merge after the desk",
-    "Desk session of 10 Dec: 75 items confirmed under rules 0.9; two sided with the one-judge minority, both traced to OC-4 not applied by two judges",
-    "Rules 0.10 (SK-1) and judge-0.10 merged into main (10 Dec); 3f gained two OC-4 examples after a Fable check",
-    "Re-vote of 156, 169, 170 under rules 0.10 (10 Dec); criteria of 169, 170 rewritten broad as the quote",
-    "Jury fixes merged (10 Dec): no round closes on a stale vote; Le Chat escaped line breaks accepted without editing replies",
-    "Mistral stays by hand (you chose C, 10 Dec), as one copyable instruction per batch; you make, rename and drag no files; I read the replies",
-    "Desk for 156, 169, 170 done (10 Dec); French elision fixed; site rebuilt locally, 87 items, not deployed",
-    "Site jurors shown by model name + maker logo (decision 0031, 10 Dec); logos supplied by you; reviewed twice",
-    "Themes step 1 approved: 10 visionary themes (11 Dec)",
-    "Decision 0032: a maker's model never judges its own company's claims; tech heads go in 'other' (11 Dec)",
-    "Magazine covers read (11 Dec): 301 covers, 14 magazines, via Viapresse, Readly/Cafeyn and publishers' pages",
-    "Themes: health, and the rich and inequality, added after 402 magazine covers (11 Dec); 12 themes",
-    "Themes: 3 key issues each, and 3 people per region (US, EU, China, rest) drafted for all 12 (11 Dec)",
-    "Coordinator handover to KV-main-4 (11 Dec); first 48-person grid drafted from the 144 (cap 3 per person)",
-    "People: you chose all 144 slots, no cap (11 Dec, in chat); Amodei stays, Claude steps aside on his claims (0032)",
-    "Claim search for all 144 (11 Dec): 64 usable with an official source (38 new, 26 kept), 47 news only, 33 nothing found; 3 Chinese slots filled (Zhang Jingbo, space; Zhang Ke and Wang Wenjun, health insurance)",
-    "Decision 0033 (11 Dec, your choice): candidates' election promises are not recorded; their dated predictions still can be",
-    "Second pass on the 144 (11 Dec): 70 ready (official source read), 34 news only, 40 empty; 10 people swapped (e.g. Sanders to Bill Gates, Robin Li to Kai-Fu Lee, Bardella to Macron); files docs/research/theme-claims-*-pass2 (local)",
-    "Decision 0034 (11 Dec, your choice): a claim may come from an interview with a full transcript or video; source rule 0.7",
-    "New people, intake (11 Dec): 70 \"ready\" claims re-checked against rule 1; 32 survived (most were not the person's own words); independent review; 16 clean ones entered the workspace (Merz, Macron, Wang Yi, Li Qiang x4, Lei Haichao, Takaichi, Trump x2, Fahnbulleh, Zhao Leji, Toyoda, Tedros); 7 vague ones wait for phase 2",
-    "Predictions round (11 Dec, your request): 44 found from visionary voices; 29 passed intake; 7 clean entered the workspace (Gordon Chang 2012 \"China will fall\", Yi Fuxian x2, Pettis, Fukuyama, Attali, Myllyvirta). Workspace now: 8 predictions, 15 promises (new people)",
-    "Decision 0035 (your rule): a quote reported by two serious media can be a claim's origin; source rule 0.8. A search for dropped leads under this rule is running",
-    "Decision 0036 (your choice, 11 Dec): every prediction with a time range counts now, also \"likely\", \"could\", \"may\"; the exact words are shown next to the verdict",
-    "Two-media search (0035): 11 dropped leads rescued, 9 of them predictions (e.g. Medvedev, Scholz, LeCun, Modi, Musk)",
-    "After 0035/0036 (11 Dec): 11 more claims entered (Yan Xuetong, Rutte, Khosla x2, Attali, Kurzweil, Alexandre, Davidson, Musk robotaxi, Musk Starship, Trump Ukraine 24 hours). New people's claims in the workspace: 17 predictions, 17 promises",
-    "Your desk call applied (11 Dec): 9 kept, 5 dropped, Altman judged by Claude and Mistral (GPT steps aside). New people's claims in the workspace: 24 predictions, 19 promises",
-    "Batch P1 (13 past-due claims of the new people): evidence found; 10 packs cut; Codex and Claude voted on 9 (e.g. Lichtman, Trump 24 hours, Tedros, Macron under-15 ban: did not come true; Trump mail-in order: came true)",
-    "Code (11 Dec, branch, not yet in main): JSON sources can be cut into packs; decision 0032 step-aside in the jury (GPT out on Altman, Claude out on Amodei); 611 tests; first review sent back, fixes made, desk check being finished"
-  ],
-  "next": [
-    "After the pause: finish the desk check, re-review, merge; cut the last 3 packs (Trump energy, Pettis, Yan Xuetong), vote Altman; then one Mistral paste for all 13",
-    "15 Dec checkpoint: count ready items; cut scope if under about 50 (87 now)",
-    "Next batch of claims through the pipeline (Mistral as one paste)",
-    "Deploy only on your word"
-  ],
-  "needs": [
-    {
-      "id": "note",
-      "t": "Anything else to tell me",
-      "d": "Any thought, change request or new requirement can go here.",
-      "options": [],
-      "placeholder": "Write whatever comes to mind"
-    }
-  ],
-  "phases": [
-    {
-      "name": "1a Minimum technical version",
-      "dates": "11/22 to 11/28",
-      "line": "Fetch, analyse and present working end to end",
-      "s": "done"
-    },
-    {
-      "name": "1b Measurable items",
-      "dates": "11/29 to 12/22",
-      "line": "About 98 measurable promises (Macron, Trump): packs, 3 judges, your desk review",
-      "s": "doing"
-    },
-    {
-      "name": "Checkpoint",
-      "dates": "12/15",
-      "line": "Count ready items; under about 50, cut scope",
-      "s": "todo",
-      "gate": true
-    },
-    {
-      "name": "Launch",
-      "dates": "about 12/23",
-      "line": "Every item has a source; launch checklist passed",
-      "s": "todo",
-      "gate": true
-    },
-    {
-      "name": "2 Vague items and quiet polishing",
-      "dates": "after launch",
-      "line": "Vague promises and predictions (0021); at least 3 readers a week, no promotion",
-      "s": "todo"
-    },
-    {
-      "name": "3 Expansion",
-      "dates": "date to be decided",
-      "line": "Promotion, donations and ads, Chinese; open the submission link to readers",
-      "s": "todo"
-    }
-  ],
-  "packages": [
-    {
-      "from": 1,
-      "to": 1,
-      "dates": "11/22",
-      "title": "Set up the project and team",
-      "tasks": [
-        {
-          "t": "Site name set: KANVERIFY",
-          "s": "done"
-        },
-        {
-          "t": "Third country: UK or Germany, decided after launch based on traffic",
-          "s": "done"
-        },
-        {
-          "t": "Project skeleton and local database",
-          "s": "done"
-        },
-        {
-          "t": "Principles file and each agent's role file",
-          "s": "done"
-        },
-        {
-          "t": "Record format: redone as \"workspace and ledger kept separate\"",
-          "s": "done"
-        },
-        {
-          "t": "Third independent review of the record format",
-          "s": "done"
-        },
-        {
-          "t": "Fix the third round's findings, fourth round re-check",
-          "s": "done"
-        },
-        {
-          "t": "Set the database protection boundary",
-          "s": "done"
-        },
-        {
-          "t": "Record format 5: person IDs, bilingual storage",
-          "s": "done"
-        },
-        {
-          "t": "Choose the design skill",
-          "s": "done"
-        },
-        {
-          "t": "Install two design plugins",
-          "s": "done"
-        },
-        {
-          "t": "Assign models to each agent",
-          "s": "done"
-        }
-      ]
-    },
-    {
-      "from": 2,
-      "to": 3,
-      "dates": "11/23 to 11/24",
-      "title": "AI interface layer, manifesto download and extraction",
-      "tasks": [
-        {
-          "t": "AI interface layer: four vendors interchangeable; Codex via subscription",
-          "s": "done"
-        },
-        {
-          "t": "Download manifestos and archive them (Macron 2022, Trump 2024)",
-          "s": "done"
-        },
-        {
-          "t": "Extract into items with page numbers, verbatim check (492 → 427 candidates)",
-          "s": "done"
-        },
-        {
-          "t": "Link mailbox read daily; links logged (extraction from them comes next)",
-          "s": "doing"
-        }
-      ]
-    },
-    {
-      "from": 4,
-      "to": 5,
-      "dates": "11/25 to 11/26",
-      "title": "Evidence source list, jury first-pass verdicts, review desk",
-      "tasks": [
-        {
-          "t": "Official evidence fetchers: Légifrance (France), Federal Register (US)",
-          "s": "done"
-        },
-        {
-          "t": "Jury pipeline on evidence packs (Claude + Codex; Gemini when keyed); 10-claim dry run",
-          "s": "done"
-        },
-        {
-          "t": "Review desk built and browser-tested; Fable review today",
-          "s": "doing"
-        },
-        {
-          "t": "Translation step before publication",
-          "s": "todo"
-        },
-        {
-          "t": "First 10 items confirmed by you",
-          "s": "todo"
-        }
-      ]
-    },
-    {
-      "from": 6,
-      "to": 7,
-      "dates": "11/27 to 11/28",
-      "title": "Interface design and static site",
-      "check": "Day 7 checkpoint: technical version runs end to end",
-      "tasks": [
-        {
-          "t": "Design finalised (palette B)",
-          "s": "done"
-        },
-        {
-          "t": "Static site generator, browser-tested",
-          "s": "done"
-        },
-        {
-          "t": "Export and daily backup",
-          "s": "todo"
-        }
-      ]
-    },
-    {
-      "from": 8,
-      "to": 10,
-      "dates": "11/29 to 12/1",
-      "title": "All items for the first country",
-      "tasks": [
-        {
-          "t": "All promises of the first country",
-          "s": "todo"
-        },
-        {
-          "t": "Compare with existing trackers, raise the verdict criteria to 1.0",
-          "s": "todo"
-        }
-      ]
-    },
-    {
-      "from": 11,
-      "to": 13,
-      "dates": "12/2 to 12/4",
-      "title": "Second country, translations, neutrality check",
-      "tasks": [
-        {
-          "t": "All promises of the second country",
-          "s": "todo"
-        },
-        {
-          "t": "French and English translations",
-          "s": "todo"
-        },
-        {
-          "t": "Neutrality check",
-          "s": "todo"
-        }
-      ]
-    },
-    {
-      "from": 14,
-      "to": 14,
-      "dates": "12/5",
-      "title": "Launch",
-      "check": "Day 14 checkpoint: launch checklist passed",
-      "tasks": [
-        {
-          "t": "Minimum pre-launch checklist",
-          "s": "todo"
-        },
-        {
-          "t": "Deploy",
-          "s": "todo"
-        }
-      ]
-    }
-  ],
-  "components": {
-    "fetch": {
-      "name": "Source fetching",
-      "line": "Originals and hashes; Légifrance and Federal Register connected",
-      "s": "done"
-    },
-    "extract": {
-      "name": "AI extraction",
-      "line": "Extracts promises one by one with source page; first real run completed",
-      "s": "done"
-    },
-    "jury": {
-      "name": "AI jury",
-      "line": "Three judges on every pack: Claude and Codex on subscription, Mistral by hand through Le Chat; majority decides",
-      "s": "done"
-    },
-    "layer": {
-      "name": "AI interface layer",
-      "line": "One entry point for all vendors; Codex runs through your ChatGPT subscription",
-      "s": "done"
-    },
-    "desk": {
-      "name": "Review desk",
-      "line": "Local page: one-click confirm for unanimous verdicts, splits one by one; Admin page to correct or withdraw",
-      "s": "done"
-    },
-    "workspace": {
-      "name": "Workspace",
-      "line": "Promises, verdicts, evidence, sources, jury votes. Freely editable",
-      "s": "done"
-    },
-    "ledger": {
-      "name": "Ledger",
-      "line": "Each time you confirm, a full snapshot is stored. Append-only, never modified. Bilingual French and English",
-      "s": "done"
-    },
-    "evidence": {
-      "name": "Local evidence archive",
-      "line": "Original manifestos and evidence, file name is its hash; archive script passed review",
-      "s": "done"
-    },
-    "backup": {
-      "name": "Daily backup",
-      "line": "Script copies the database and evidence to Google Drive (0020)",
-      "s": "done"
-    },
-    "site": {
-      "name": "Public site",
-      "line": "Static pages from the ledger, FR + EN; first real build on 9 Dec (48 items), not deployed",
-      "s": "done"
-    }
+  {
+   "label": "Waiting at the desk",
+   "value": "6 + 2",
+   "target": "6 split verdicts of batch P1; 2 Altman claims, now dated"
   },
-  "stack": [
-    {
-      "part": "Language and runtime",
-      "choice": "Node.js, plain JavaScript, no build step",
-      "s": "done"
-    },
-    {
-      "part": "Database",
-      "choice": "SQLite, a single file, only on your computer; workspace and ledger kept separate",
-      "s": "done"
-    },
-    {
-      "part": "Third-party dependencies",
-      "choice": "Zero",
-      "s": "done"
-    },
-    {
-      "part": "Public site",
-      "choice": "Program generates static HTML, put on static hosting",
-      "s": "todo"
-    },
-    {
-      "part": "Models",
-      "choice": "Through one interface. Jury: Claude and Codex (subscriptions), Gemini (API); Anthropic API key for tests",
-      "s": "doing"
-    }
-  ],
-  "team": {
-    "build": [
-      {
-        "name": "Coordinator",
-        "does": "Splits tasks, assigns work, summarises progress, guards the principles",
-        "gives": "Task tickets, progress summaries, the board",
-        "s": "done"
-      },
-      {
-        "name": "Design",
-        "does": "Information architecture, visual drafts, component specs, copy tone",
-        "gives": "Design drafts and specs",
-        "s": "done"
-      },
-      {
-        "name": "Development",
-        "does": "Implements from the design drafts and record format",
-        "gives": "Code and tests",
-        "s": "done"
-      },
-      {
-        "name": "Code review",
-        "does": "Independently checks development output, only sends back, never edits",
-        "gives": "List of issues",
-        "s": "done"
-      }
-    ],
-    "run": [
-      {
-        "name": "Fetching",
-        "does": "Finds and downloads original evidence",
-        "gives": "Originals, hashes",
-        "s": "done"
-      },
-      {
-        "name": "Extraction",
-        "does": "Extracts promises one by one from manifestos",
-        "gives": "Items with original text and page numbers",
-        "s": "done"
-      },
-      {
-        "name": "Jury",
-        "does": "Several models each give an independent first-pass verdict",
-        "gives": "Verdict, evidence passage, reasons",
-        "s": "done"
-      },
-      {
-        "name": "Neutrality review",
-        "does": "Checks selection, wording and evidence, only sends back, never edits",
-        "gives": "Pass or send back",
-        "s": "done"
-      },
-      {
-        "name": "Translation",
-        "does": "French and English translations",
-        "gives": "Translations",
-        "s": "done"
-      }
-    ],
-    "note": "Models: coordinator, design, development and routine review use Opus 5.5. Fable 5.2 is only a separate critical reviewer (judge prompt, what can be published, security, top-level design critique), one reviewer per area, re-used for its re-checks; queue in docs/review-queue-fable.md. Long Fable work would use two sessions and a handoff note.",
-    "rules": [
-      "All agents read the same principles",
-      "Handoffs go through files and the database, not conversation memory",
-      "Doing and checking are separate",
-      "The checker only sends back, never edits",
-      "Design comes before development",
-      "Disagreements are escalated to you",
-      "Every output is traceable to a role, model and prompt version"
-    ]
+  {
+   "label": "Tests",
+   "value": "604",
+   "target": "All passing on main"
   },
-  "principles": [
+  {
+   "label": "Jury",
+   "value": "3",
+   "target": "Codex + Claude on subscription, Mistral by hand through Le Chat (0026); majority decides (0023)"
+  }
+ ],
+ "done": [
+  "Principles, team, collaboration rules; project open source on GitHub (code AGPL v3, docs CC BY 4.0, site content CC BY-NC-SA 4.0)",
+  "Record format 9: workspace and ledger, six verdicts, bilingual, person IDs, renunciation rule; independently reviewed",
+  "Evidence archive with security checks; official sources: Légifrance (France) and the Federal Register (US)",
+  "AI interface layer (four vendors interchangeable); Codex connected through your ChatGPT subscription",
+  "Manifestos archived (Macron 2022, Trump 2024); 492 candidates extracted, 427 after cleaning",
+  "New low-cost pipeline: evidence packs cut on subscription, judges vote on packs; 10-claim dry run at zero API cost",
+  "Static site generator (French and English, translation first with the original underneath), browser-tested",
+  "Design frozen: palette B, two sizes and weights, timeline home, person and topic pages",
+  "Review desk built, security-reviewed by Opus and browser-tested; Fable review today",
+  "Link mailbox read every morning at 08:30",
+  "Board, interface and new documents now in English",
+  "Source rule restored to its full version (0.4) after it was found reverted to an early draft; content matches your decisions",
+  "Judge prompt rewritten once as judge-0.5 and passed Fable review",
+  "Your 11 board answers applied (decision 0013, verdict standard 0.4, judge prompt judge-0.6)",
+  "PRINCIPLES.md: English text first, Chinese original underneath; judges now get the English text",
+  "Claude command line: terms checked, installed",
+  "Desk rebuilt on explicitly closed jury rounds, plus the 5 smaller re-check fixes; renunciation rule in code",
+  "Review desk passed Fable's second re-check; committed and tagged fable-desk-2026-11-23",
+  "Evidence-pack rules drafted (team/run/pack-prompt.md, pack-0.1)",
+  "Fable review 6 (pack rules, judge-prompt changes) done: sent back, report saved",
+  "Record format 11 built; real database upgraded (backup kept)",
+  "Fable review 7 (record format 11): core passed, narrow send-back",
+  "Record format 11 passed Fable's re-check; committed and tagged fable-record-format-11-2026-11-23",
+  "Pack rules 0.2 + judge prompt 0.7 in one pass; method docs brought in line (source rule 0.5, verdict standard 0.5)",
+  "Evidence-pack rules (pack-0.2) passed Fable's re-check; committed and tagged fable-pack-rules-2026-11-23",
+  "Site shows a renunciation as \"the wait ends here\", not as evidence (code review passed, committed)",
+  "Renunciation step-back closed by your choice (simplify)",
+  "Record format 12 built: rules written once (verdict standard 0.6), verdicts record their rules, simpler renunciation; database upgraded with backup",
+  "Record format 12 and rules 0.8 passed Fable; committed (tags fable-record-format-12-2026-11-23, rules-0.8)",
+  "Daily log written (docs/log/2026-11-23.md)",
+  "Claude command line installed and signed in by you; checked working",
+  "Claude judge isolated through the command line; test run on your computer passed (6 of 6); committed",
+  "Item page: one line with each AI juror's vote, person first (code review passed)",
+  "Judges switchable between subscription and API by setting (code review passed)",
+  "Source 4: missing pages 5-6 transcribed (old file kept)",
+  "Fable review 9 saved (docs/log/2026-11-24-fable-review-9.md)",
+  "Subjects created: Macron (1), Trump (2); 148 Macron promises imported, 48 to queue A",
+  "Sources 8, 22, 26 transcribed; source 3 dated 2024-07-13 (first archived copy)",
+  "Trump's promise page dated 2024-07-13 (first archived copy); 25 Trump promises imported, 7 to queue A",
+  "3 trial evidence packs cut and checked",
+  "Both judges passed Fable review 9 after 3 re-checks; committed and tagged",
+  "First real votes: 3 trial claims, both judges agree on each",
+  "Fable review 10: the database-upgrade design passed with conditions",
+  "Retirement trial pack cut and checked (pages 2 and 136 blank, as you confirmed)",
+  "Database format 13 live (last restructuring; growable lists for policy areas and source kinds); Fable review 11 passed it",
+  "Usage review done; decision 0018 adopted",
+  "Mistral judge parked (code kept, off); USB backup script written; handoff note written",
+  "Queue A: 143 of 150 applied in one batch (scripts/apply-triage.mjs, logged as coordinator with your approval; one code review)",
+  "Queue A rules set by you: continue-with-no-measure = effort (reject); vague restatement of a concrete promise = drop; cut clauses, slogans, conditionals = reject; deadlines stay as in the standard (d’ici 2027 = 2027-12-31, fin de la décennie = 2030-12-31; confirmed 25 Nov)",
+  "Vague items moved to phase 2; phase 1 publishes only checkable items (0021); the four vague-item cards closed",
+  "Backups to Google Drive by script (0020); last run 7 Dec",
+  "Verification-first coding rules in force; high-risk areas get one independent review (0022)",
+  "PDFs transcribed with pdftotext first (0024); proportionate reading (0025)",
+  "Batch 1 (25 items) voted and translated; one-click confirm for unanimous verdicts (0027)",
+  "Rules 0.9: a measure in force counts as kept (0028); 46 packs re-voted",
+  "Batch 4: 33 new packs fetched, cut, voted by 3 judges and translated (7 claims have no official source: no pack)",
+  "First real site build, local only: 157 files, 48 items, FR + EN, checked at phone width",
+  "Admin page in the desk: correct, withdraw an item, withdraw a person (0029), reviewed, merged to main",
+  "Rules 0.10 (SK-1, decision 0030) built and passed Fable review and re-check; 578 tests; waits for merge after the desk",
+  "Desk session of 10 Dec: 75 items confirmed under rules 0.9; two sided with the one-judge minority, both traced to OC-4 not applied by two judges",
+  "Rules 0.10 (SK-1) and judge-0.10 merged into main (10 Dec); 3f gained two OC-4 examples after a Fable check",
+  "Re-vote of 156, 169, 170 under rules 0.10 (10 Dec); criteria of 169, 170 rewritten broad as the quote",
+  "Jury fixes merged (10 Dec): no round closes on a stale vote; Le Chat escaped line breaks accepted without editing replies",
+  "Mistral stays by hand (you chose C, 10 Dec), as one copyable instruction per batch; you make, rename and drag no files; I read the replies",
+  "Desk for 156, 169, 170 done (10 Dec); French elision fixed; site rebuilt locally, 87 items, not deployed",
+  "Site jurors shown by model name + maker logo (decision 0031, 10 Dec); logos supplied by you; reviewed twice",
+  "Themes step 1 approved: 10 visionary themes (11 Dec)",
+  "Decision 0032: a maker's model never judges its own company's claims; tech heads go in 'other' (11 Dec)",
+  "Magazine covers read (11 Dec): 301 covers, 14 magazines, via Viapresse, Readly/Cafeyn and publishers' pages",
+  "Themes: health, and the rich and inequality, added after 402 magazine covers (11 Dec); 12 themes",
+  "Themes: 3 key issues each, and 3 people per region (US, EU, China, rest) drafted for all 12 (11 Dec)",
+  "Coordinator handover to KV-main-4 (11 Dec); first 48-person grid drafted from the 144 (cap 3 per person)",
+  "People: you chose all 144 slots, no cap (11 Dec, in chat); Amodei stays, Claude steps aside on his claims (0032)",
+  "Claim search for all 144 (11 Dec): 64 usable with an official source (38 new, 26 kept), 47 news only, 33 nothing found; 3 Chinese slots filled (Zhang Jingbo, space; Zhang Ke and Wang Wenjun, health insurance)",
+  "Decision 0033 (11 Dec, your choice): candidates' election promises are not recorded; their dated predictions still can be",
+  "Second pass on the 144 (11 Dec): 70 ready (official source read), 34 news only, 40 empty; 10 people swapped (e.g. Sanders to Bill Gates, Robin Li to Kai-Fu Lee, Bardella to Macron); files docs/research/theme-claims-*-pass2 (local)",
+  "Decision 0034 (11 Dec, your choice): a claim may come from an interview with a full transcript or video; source rule 0.7",
+  "New people, intake (11 Dec): 70 \"ready\" claims re-checked against rule 1; 32 survived (most were not the person's own words); independent review; 16 clean ones entered the workspace (Merz, Macron, Wang Yi, Li Qiang x4, Lei Haichao, Takaichi, Trump x2, Fahnbulleh, Zhao Leji, Toyoda, Tedros); 7 vague ones wait for phase 2",
+  "Predictions round (11 Dec, your request): 44 found from visionary voices; 29 passed intake; 7 clean entered the workspace (Gordon Chang 2012 \"China will fall\", Yi Fuxian x2, Pettis, Fukuyama, Attali, Myllyvirta). Workspace now: 8 predictions, 15 promises (new people)",
+  "Decision 0035 (your rule): a quote reported by two serious media can be a claim's origin; source rule 0.8. A search for dropped leads under this rule is running",
+  "Decision 0036 (your choice, 11 Dec): every prediction with a time range counts now, also \"likely\", \"could\", \"may\"; the exact words are shown next to the verdict",
+  "Two-media search (0035): 11 dropped leads rescued, 9 of them predictions (e.g. Medvedev, Scholz, LeCun, Modi, Musk)",
+  "After 0035/0036 (11 Dec): 11 more claims entered (Yan Xuetong, Rutte, Khosla x2, Attali, Kurzweil, Alexandre, Davidson, Musk robotaxi, Musk Starship, Trump Ukraine 24 hours). New people's claims in the workspace: 17 predictions, 17 promises",
+  "Your desk call applied (11 Dec): 9 kept, 5 dropped, Altman judged by Claude and Mistral (GPT steps aside). New people's claims in the workspace: 24 predictions, 19 promises",
+  "Batch P1 (13 past-due claims of the new people): evidence found; 10 packs cut; Codex and Claude voted on 9 (e.g. Lichtman, Trump 24 hours, Tedros, Macron under-15 ban: did not come true; Trump mail-in order: came true)",
+  "Code (11 Dec, branch, not yet in main): JSON sources can be cut into packs; decision 0032 step-aside in the jury (GPT out on Altman, Claude out on Amodei); 611 tests; first review sent back, fixes made, desk check being finished"
+ ],
+ "next": [
+  "Morning: one Mistral paste for batch P2 (folder data\\jury-share\\p2), then the desk: 6 split P1 verdicts, 2 Altman claims",
+  "Round-2 predictions: 28 candidates found (22 past due); review, then archive the clean ones",
+  "Checkpoint 15 Dec: launch checklist (roadmap G1)",
+  "Deploy only on your word"
+ ],
+ "needs": [
+  {
+   "id": "roadmap-f8",
+   "t": "Launch form (roadmap F8)",
+   "d": "Recommended: quiet launch about 23 Dec, written down as an accepted legal risk (the lawyer has not answered yet). Full roadmap: https://claude.ai/artifact/NE9Gwc1Pu66pztLk3D25st",
+   "options": [
+    "A: launch ~23 Dec, accepted risk",
+    "B: launch after the lawyer answers",
+    "C: wait for May"
+   ],
+   "placeholder": "Anything to add"
+  },
+  {
+   "id": "roadmap-f2",
+   "t": "Your weekly time budget (roadmap F2)",
+   "d": "Recommended: 3 hours a week, measured; 5 hours only for three weeks after 13 May.",
+   "options": [
+    "2 h",
+    "3 h",
+    "5 h"
+   ],
+   "placeholder": "Anything to add"
+  },
+  {
+   "id": "roadmap-other",
+   "t": "The other 14 roadmap decisions",
+   "d": "F1, F3, F4, F5, F6 and F16 are where the agents disagreed; each has a recommendation and a deadline on the roadmap page.",
+   "options": [
+    "Agree with all recommendations",
+    "I will answer one by one"
+   ],
+   "placeholder": "Which ones you change, and how"
+  },
+  {
+   "id": "note",
+   "t": "Anything else to tell me",
+   "d": "Any thought, change request or new requirement can go here.",
+   "options": [],
+   "placeholder": "Write whatever comes to mind"
+  }
+ ],
+ "phases": [
+  {
+   "name": "1a Minimum technical version",
+   "dates": "11/22 to 11/28",
+   "line": "Fetch, analyse and present working end to end",
+   "s": "done"
+  },
+  {
+   "name": "1b Measurable items",
+   "dates": "11/29 to 12/22",
+   "line": "About 98 measurable promises (Macron, Trump): packs, 3 judges, your desk review",
+   "s": "doing"
+  },
+  {
+   "name": "Checkpoint",
+   "dates": "12/15",
+   "line": "Count ready items; under about 50, cut scope",
+   "s": "todo",
+   "gate": true
+  },
+  {
+   "name": "Launch",
+   "dates": "about 12/23",
+   "line": "Every item has a source; launch checklist passed",
+   "s": "todo",
+   "gate": true
+  },
+  {
+   "name": "2 Vague items and quiet polishing",
+   "dates": "after launch",
+   "line": "Vague promises and predictions (0021); at least 3 readers a week, no promotion",
+   "s": "todo"
+  },
+  {
+   "name": "3 Expansion",
+   "dates": "date to be decided",
+   "line": "Promotion, donations and ads, Chinese; open the submission link to readers",
+   "s": "todo"
+  }
+ ],
+ "packages": [
+  {
+   "from": 1,
+   "to": 1,
+   "dates": "11/22",
+   "title": "Set up the project and team",
+   "tasks": [
     {
-      "n": 1,
-      "name": "A good question matters as much as an answer",
-      "gloss": "If the truth cannot be given, give a good question.",
-      "how": "A \"cannot determine\" verdict that does not say what is missing is rejected by the database",
-      "s": "done"
+     "t": "Site name set: KANVERIFY",
+     "s": "done"
     },
     {
-      "n": 2,
-      "name": "No source, no record",
-      "gloss": "No source, no entry, no verdict.",
-      "how": "Items without a source cannot be stored; verdicts without original evidence cannot enter the ledger. Four independent reviews done; boundary of protection decided",
-      "s": "wait"
+     "t": "Third country: UK or Germany, decided after launch based on traffic",
+     "s": "done"
     },
     {
-      "n": 3,
-      "name": "One yardstick",
-      "gloss": "The same rules for everyone; state results, do not guess motives.",
-      "how": "Neutrality review checks every item; weekly count of verdict distribution by country",
-      "s": "doing"
+     "t": "Project skeleton and local database",
+     "s": "done"
     },
     {
-      "n": 4,
-      "name": "Think, then code",
-      "gloss": "Think, then code. When stuck, step back, do not force a fix.",
-      "how": "Circuit breaker: if one problem is not solved after two fixes, stop and write a step-back note first. Already used once",
-      "s": "doing"
+     "t": "Principles file and each agent's role file",
+     "s": "done"
     },
     {
-      "n": 5,
-      "name": "Simplest solution, dare to cut",
-      "gloss": "Keep it simple.",
-      "how": "Before adding a component or dependency, write one sentence on why the existing ones are not enough",
-      "s": "doing"
+     "t": "Record format: redone as \"workspace and ledger kept separate\"",
+     "s": "done"
     },
     {
-      "n": 6,
-      "name": "Speak plainly",
-      "gloss": "Have backbone. Dare to give opinions, hold your role, do not flatter.",
-      "how": "Every output has a fixed \"objections and risks\" field that cannot be left empty",
-      "s": "doing"
+     "t": "Third independent review of the record format",
+     "s": "done"
     },
     {
-      "n": 7,
-      "name": "Automate what can be automated",
-      "gloss": "People only do the step machines cannot.",
-      "how": "The review desk records human time per item and produces a weekly report",
-      "s": "todo"
+     "t": "Fix the third round's findings, fourth round re-check",
+     "s": "done"
     },
     {
-      "n": 8,
-      "name": "Not at anyone's mercy",
-      "gloss": "No lock-in to an AI vendor, data stays local, self-funded.",
-      "how": "Business code may call models only through the AI interface layer; the database stays on this machine",
-      "s": "doing"
+     "t": "Set the database protection boundary",
+     "s": "done"
+    },
+    {
+     "t": "Record format 5: person IDs, bilingual storage",
+     "s": "done"
+    },
+    {
+     "t": "Choose the design skill",
+     "s": "done"
+    },
+    {
+     "t": "Install two design plugins",
+     "s": "done"
+    },
+    {
+     "t": "Assign models to each agent",
+     "s": "done"
     }
+   ]
+  },
+  {
+   "from": 2,
+   "to": 3,
+   "dates": "11/23 to 11/24",
+   "title": "AI interface layer, manifesto download and extraction",
+   "tasks": [
+    {
+     "t": "AI interface layer: four vendors interchangeable; Codex via subscription",
+     "s": "done"
+    },
+    {
+     "t": "Download manifestos and archive them (Macron 2022, Trump 2024)",
+     "s": "done"
+    },
+    {
+     "t": "Extract into items with page numbers, verbatim check (492 → 427 candidates)",
+     "s": "done"
+    },
+    {
+     "t": "Link mailbox read daily; links logged (extraction from them comes next)",
+     "s": "doing"
+    }
+   ]
+  },
+  {
+   "from": 4,
+   "to": 5,
+   "dates": "11/25 to 11/26",
+   "title": "Evidence source list, jury first-pass verdicts, review desk",
+   "tasks": [
+    {
+     "t": "Official evidence fetchers: Légifrance (France), Federal Register (US)",
+     "s": "done"
+    },
+    {
+     "t": "Jury pipeline on evidence packs (Claude + Codex; Gemini when keyed); 10-claim dry run",
+     "s": "done"
+    },
+    {
+     "t": "Review desk built and browser-tested; Fable review today",
+     "s": "doing"
+    },
+    {
+     "t": "Translation step before publication",
+     "s": "todo"
+    },
+    {
+     "t": "First 10 items confirmed by you",
+     "s": "todo"
+    }
+   ]
+  },
+  {
+   "from": 6,
+   "to": 7,
+   "dates": "11/27 to 11/28",
+   "title": "Interface design and static site",
+   "check": "Day 7 checkpoint: technical version runs end to end",
+   "tasks": [
+    {
+     "t": "Design finalised (palette B)",
+     "s": "done"
+    },
+    {
+     "t": "Static site generator, browser-tested",
+     "s": "done"
+    },
+    {
+     "t": "Export and daily backup",
+     "s": "todo"
+    }
+   ]
+  },
+  {
+   "from": 8,
+   "to": 10,
+   "dates": "11/29 to 12/1",
+   "title": "All items for the first country",
+   "tasks": [
+    {
+     "t": "All promises of the first country",
+     "s": "todo"
+    },
+    {
+     "t": "Compare with existing trackers, raise the verdict criteria to 1.0",
+     "s": "todo"
+    }
+   ]
+  },
+  {
+   "from": 11,
+   "to": 13,
+   "dates": "12/2 to 12/4",
+   "title": "Second country, translations, neutrality check",
+   "tasks": [
+    {
+     "t": "All promises of the second country",
+     "s": "todo"
+    },
+    {
+     "t": "French and English translations",
+     "s": "todo"
+    },
+    {
+     "t": "Neutrality check",
+     "s": "todo"
+    }
+   ]
+  },
+  {
+   "from": 14,
+   "to": 14,
+   "dates": "12/5",
+   "title": "Launch",
+   "check": "Day 14 checkpoint: launch checklist passed",
+   "tasks": [
+    {
+     "t": "Minimum pre-launch checklist",
+     "s": "todo"
+    },
+    {
+     "t": "Deploy",
+     "s": "todo"
+    }
+   ]
+  }
+ ],
+ "components": {
+  "fetch": {
+   "name": "Source fetching",
+   "line": "Originals and hashes; Légifrance and Federal Register connected",
+   "s": "done"
+  },
+  "extract": {
+   "name": "AI extraction",
+   "line": "Extracts promises one by one with source page; first real run completed",
+   "s": "done"
+  },
+  "jury": {
+   "name": "AI jury",
+   "line": "Three judges on every pack: Claude and Codex on subscription, Mistral by hand through Le Chat; majority decides",
+   "s": "done"
+  },
+  "layer": {
+   "name": "AI interface layer",
+   "line": "One entry point for all vendors; Codex runs through your ChatGPT subscription",
+   "s": "done"
+  },
+  "desk": {
+   "name": "Review desk",
+   "line": "Local page: one-click confirm for unanimous verdicts, splits one by one; Admin page to correct or withdraw",
+   "s": "done"
+  },
+  "workspace": {
+   "name": "Workspace",
+   "line": "Promises, verdicts, evidence, sources, jury votes. Freely editable",
+   "s": "done"
+  },
+  "ledger": {
+   "name": "Ledger",
+   "line": "Each time you confirm, a full snapshot is stored. Append-only, never modified. Bilingual French and English",
+   "s": "done"
+  },
+  "evidence": {
+   "name": "Local evidence archive",
+   "line": "Original manifestos and evidence, file name is its hash; archive script passed review",
+   "s": "done"
+  },
+  "backup": {
+   "name": "Daily backup",
+   "line": "Script copies the database and evidence to Google Drive (0020)",
+   "s": "done"
+  },
+  "site": {
+   "name": "Public site",
+   "line": "Static pages from the ledger, FR + EN; first real build on 9 Dec (48 items), not deployed",
+   "s": "done"
+  }
+ },
+ "stack": [
+  {
+   "part": "Language and runtime",
+   "choice": "Node.js, plain JavaScript, no build step",
+   "s": "done"
+  },
+  {
+   "part": "Database",
+   "choice": "SQLite, a single file, only on your computer; workspace and ledger kept separate",
+   "s": "done"
+  },
+  {
+   "part": "Third-party dependencies",
+   "choice": "Zero",
+   "s": "done"
+  },
+  {
+   "part": "Public site",
+   "choice": "Program generates static HTML, put on static hosting",
+   "s": "todo"
+  },
+  {
+   "part": "Models",
+   "choice": "Through one interface. Jury: Claude and Codex (subscriptions), Gemini (API); Anthropic API key for tests",
+   "s": "doing"
+  }
+ ],
+ "team": {
+  "build": [
+   {
+    "name": "Coordinator",
+    "does": "Splits tasks, assigns work, summarises progress, guards the principles",
+    "gives": "Task tickets, progress summaries, the board",
+    "s": "done"
+   },
+   {
+    "name": "Design",
+    "does": "Information architecture, visual drafts, component specs, copy tone",
+    "gives": "Design drafts and specs",
+    "s": "done"
+   },
+   {
+    "name": "Development",
+    "does": "Implements from the design drafts and record format",
+    "gives": "Code and tests",
+    "s": "done"
+   },
+   {
+    "name": "Code review",
+    "does": "Independently checks development output, only sends back, never edits",
+    "gives": "List of issues",
+    "s": "done"
+   }
   ],
-  "principlesNote": "Done: the program already enforces it, with tests, and it passed independent review. In progress: the rule is written and relies on daily practice, or is still under review. Not started: the component does not exist yet.",
-  "decisions": [
-    {
-      "id": "0001",
-      "t": "Tech stack: zero-dependency Node.js, SQLite, static HTML",
-      "by": "I proposed, you agreed",
-      "s": "done"
-    },
-    {
-      "id": "0002",
-      "t": "Source rule: one official document, or two different independent sources each confirming",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "0002",
-      "t": "An official body assessing its own work does not count as evidence; data or legal text is required (source rule 0.3)",
-      "by": "I recommended, you agreed",
-      "s": "done"
-    },
-    {
-      "id": "0003",
-      "t": "AI jury: 10, 30, 100 items, 99% accuracy turns on automatic review",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "0003",
-      "t": "10 of 10 correct, 30 of 30 correct, at most 1 error in 100; weekly spot checks stay after it is on",
-      "by": "My reading, you confirmed",
-      "s": "done"
-    },
-    {
-      "id": "0007",
-      "t": "People use internal IDs, Wikidata ID optional; French and English are the storage languages; rebuttals added later",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Second round of visual drafts approved: as few font sizes and weights as possible, suited to wide desktop screens, built as an MVP first",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Dedicated mailbox connected; reads the links you send every day at 8:30",
-      "by": "You connected it, I set it up",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Correction requests use kanverify@gmail.com for now",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "French legal API PISTE production environment is open (you registered); development is wiring it into the evidence flow",
-      "by": "You",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Colour scheme B: soft multi-colour (no red or green, keeping patterns and text labels)",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "French legal text comes from the official Légifrance API data, the site labels it \"official database\"",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Deadline reading: \"before 2027\" means end of 2027, \"by the end of this decade\" means end of 2030; a bundled promise counts as kept only if all of it is done",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "0011",
-      "t": "Verdicts and data on the site use CC BY-NC-SA 4.0: may be quoted and reposted, must credit the source, no commercial use",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "0011",
-      "t": "Open source: github.com/gaoyifu123/kanverify, code AGPL v3, docs CC BY 4.0; data and unconfirmed verdicts not public",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Unflagged candidates enter the workspace automatically; you confirm only flagged candidates and final verdicts, in the local review desk",
-      "by": "Your call",
-      "s": "done"
-    },
-    {
-      "id": "0008",
-      "t": "Before the deadline only \"came true\" may be given early; \"partly came true\" waits for the deadline",
-      "by": "Your call",
-      "s": "done"
-    },
-    {
-      "id": "0008",
-      "t": "A person's own public renunciation can be the sole evidence for a \"not kept\" verdict, in this one case only",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "0008",
-      "t": "Six verdicts: cannot verify, pending, to be assessed, kept, partly kept, not kept; quantifiable partly kept states the data; if achieved, may be judged kept early",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Model keys: only Anthropic's is in so far, the rest to be added over time",
-      "by": "You",
-      "s": "done"
-    },
-    {
-      "id": "0007",
-      "t": "Fixed list of 20 policy areas",
-      "by": "I proposed, you agreed",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Withdrawn items leave no trace on the person page, only explained on the item page and the corrections page",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Circuit breaker: person ID protection fixed with a one-line change, only routine review afterwards",
-      "by": "I recommended, you agreed",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Items with a verdict must carry French and English explanations",
-      "by": "I recommended, you agreed",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Design direction approved; corrections by email, archived originals not public, withdrawal shows only an explanation, models shown as they are, home page sorted by time",
-      "by": "I gave defaults, you agreed",
-      "s": "done"
-    },
-    {
-      "id": "0004",
-      "t": "Design skill: use frontend-design, plus our own design brief",
-      "by": "I proposed, you agreed",
-      "s": "done"
-    },
-    {
-      "id": "0004",
-      "t": "Both design plugins installed; the design plugin connects to no external service",
-      "by": "You installed",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Models: Opus 5.5 by default, Fable 5.2 only for key reviews and route decisions",
-      "by": "You set the direction, I assigned",
-      "s": "done"
-    },
-    {
-      "id": "0006",
-      "t": "Models from four vendors: Anthropic, Gemini, OpenAI, Mistral",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Withdrawn items: the page stays, marked as withdrawn with the reason",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "0005",
-      "t": "Database: workspace and ledger kept separate, the site is generated only from the ledger",
-      "by": "I proposed, you confirmed",
-      "s": "done"
-    },
-    {
-      "id": "0005",
-      "t": "Database protection boundary: guards against code mistakes, not against deliberately switching safety off",
-      "by": "I proposed, you accepted",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Site name KANVERIFY, launching in French and English",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Launch within two weeks, no promotion after launch",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "The database lives only on your computer; the public site is a read-only copy",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "The human review step is done by you and the reviewers you invite, not public readers",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "—",
-      "t": "Third country: UK or Germany, decided by traffic after launch",
-      "by": "You decided",
-      "s": "done"
-    },
-    {
-      "id": "0013",
-      "t": "Verdict rules: state at the deadline; renunciation ends the wait; early came true only for one-off results; vague stays unverifiable; stricter 10/30/100 count; launch publishes more verdicts incl. all unverifiable; principles in English",
-      "by": "You decided on the board",
-      "s": "done"
-    },
-    {
-      "id": "0014",
-      "t": "Rules are decided as we go; every verdict records the rules (ids and version) it was judged by, shown on the site",
-      "by": "You decided in chat",
-      "s": "in_progress"
-    },
-    {
-      "id": "0013+",
-      "t": "Simpler rules: giving up before the deadline = did not come true (stays even if delivered later); early came true whenever fully achieved",
-      "by": "You decided on the board",
-      "s": "done"
-    },
-    {
-      "id": "0015",
-      "t": "Three judging standards: S1 words are gold (a later public contradiction by the speaker negates the claim); S2 history moves in cycles (promise: term of office; prediction: its time range); S3 common sense, final result",
-      "by": "You decided in chat",
-      "s": "in_progress"
-    },
-    {
-      "id": "0016",
-      "t": "How sure the speaker was: read by judgment with a stated reason, his own number first; no word table",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0017",
-      "t": "Commentary predictions: top 100 per person analysed first (by event impact, place, specificity, spread, never by outcome); all extracted ones kept with our preliminary classification; promises and official forecasts not capped",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0010+",
-      "t": "Judges stay on subscriptions with the Fable-reviewed guards until automatic approval; then OpenAI moves to the API first",
-      "by": "You decided on the board",
-      "s": "done"
-    },
-    {
-      "id": "0010+",
-      "t": "Mistral becomes the third judge now, after a terms check and the same isolation tests",
-      "by": "You decided on the board",
-      "s": "done"
-    },
-    {
-      "id": "0005+",
-      "t": "Backup: the database and evidence are copied to your USB drive by a script after desk sessions; nothing else leaves the machine",
-      "by": "You decided on the board",
-      "s": "done"
-    },
-    {
-      "id": "0018",
-      "t": "Cost discipline until launch: fresh coordinator conversation, architecture frozen, Fable only for the public record, one re-check at most, fewer bigger tasks, Sonnet for batch work, board 2-3 times a day",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0019",
-      "t": "Verification-first AI coding: 'done' needs evidence; a bug gets a regression check first; a repeated error becomes a check",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0020",
-      "t": "Backups go to Google Drive (G:) by script",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0021",
-      "t": "Phase 1 publishes only checkable items; vague items and predictions wait for phase 2",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0022",
-      "t": "Starting trust level; high-risk code areas get one independent review; Codex code review",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0023",
-      "t": "The jury's majority decides; majority verdicts publish without a person and are marked unreviewed",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0024",
-      "t": "PDF sources transcribed with pdftotext first; a model only on error-prone pages",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0025",
-      "t": "Proportionate reading and checking: common sense, no overkill",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0026",
-      "t": "Mistral votes by hand through Le Chat on every pack",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0027",
-      "t": "Unanimous verdicts confirmed in one click; splits one by one; no undo countdown",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0028",
-      "t": "A promised measure counts as kept once the law that does it is in force (rules 0.9)",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "0029",
-      "t": "Admin page in the local desk: correct, withdraw an item, withdraw a person",
-      "by": "You decided in chat",
-      "s": "done"
-    },
-    {
-      "id": "c24",
-      "t": "No fix for the PDF page counter: citations carry the section and the verbatim text, so a reader can find the passage without the page. Claim 24 waits for phase 2",
-      "by": "You decided in chat (10 Dec)",
-      "s": "done"
-    },
-    {
-      "id": "c168",
-      "t": "No JSON reader for now: claim 168 (IMF COFER data) waits for phase 2",
-      "by": "You decided in chat (10 Dec)",
-      "s": "done"
-    },
-    {
-      "id": "0030",
-      "t": "A promise to keep a state must hold every day of the period: one change in force that cuts or worsens it = did not come true, final, even if undone (rules 0.10, SK-1; promises only). Fable reviewed, all findings closed. Merged into main on 10 Dec, after the desk",
-      "by": "You decided in chat (10 Dec)",
-      "s": "done"
-    }
+  "run": [
+   {
+    "name": "Fetching",
+    "does": "Finds and downloads original evidence",
+    "gives": "Originals, hashes",
+    "s": "done"
+   },
+   {
+    "name": "Extraction",
+    "does": "Extracts promises one by one from manifestos",
+    "gives": "Items with original text and page numbers",
+    "s": "done"
+   },
+   {
+    "name": "Jury",
+    "does": "Several models each give an independent first-pass verdict",
+    "gives": "Verdict, evidence passage, reasons",
+    "s": "done"
+   },
+   {
+    "name": "Neutrality review",
+    "does": "Checks selection, wording and evidence, only sends back, never edits",
+    "gives": "Pass or send back",
+    "s": "done"
+   },
+   {
+    "name": "Translation",
+    "does": "French and English translations",
+    "gives": "Translations",
+    "s": "done"
+   }
   ],
-  "open": [
-    {
-      "t": "Fable 5.2 out of credits",
-      "d": "Since 8 Dec Opus 5.5 has stood in for the reviews Fable should do (rules 0.9, Admin page). Recorded each time; a Fable re-check later is possible if you want it."
-    },
-    {
-      "t": "Legal consequences of the \"not news\" positioning",
-      "d": "Defamation rules do not look at what a site calls itself. Ask a lawyer before promoting."
-    },
-    {
-      "t": "Where to host the static site",
-      "d": "Still open. Needed before launch (about 23 Dec)."
-    },
-    {
-      "t": "Data notes",
-      "d": "Sources 51 (wrong document), 55 and 57 (duplicates) must never go to a cutter; source 67 needs a new fetch; c46 fails the verbatim check on 2 excerpts (to investigate)."
-    }
+  "note": "Models: coordinator, design, development and routine review use Opus 5.5. Fable 5.2 is only a separate critical reviewer (judge prompt, what can be published, security, top-level design critique), one reviewer per area, re-used for its re-checks; queue in docs/review-queue-fable.md. Long Fable work would use two sessions and a handoff note.",
+  "rules": [
+   "All agents read the same principles",
+   "Handoffs go through files and the database, not conversation memory",
+   "Doing and checking are separate",
+   "The checker only sends back, never edits",
+   "Design comes before development",
+   "Disagreements are escalated to you",
+   "Every output is traceable to a role, model and prompt version"
   ]
+ },
+ "principles": [
+  {
+   "n": 1,
+   "name": "A good question matters as much as an answer",
+   "gloss": "If the truth cannot be given, give a good question.",
+   "how": "A \"cannot determine\" verdict that does not say what is missing is rejected by the database",
+   "s": "done"
+  },
+  {
+   "n": 2,
+   "name": "No source, no record",
+   "gloss": "No source, no entry, no verdict.",
+   "how": "Items without a source cannot be stored; verdicts without original evidence cannot enter the ledger. Four independent reviews done; boundary of protection decided",
+   "s": "wait"
+  },
+  {
+   "n": 3,
+   "name": "One yardstick",
+   "gloss": "The same rules for everyone; state results, do not guess motives.",
+   "how": "Neutrality review checks every item; weekly count of verdict distribution by country",
+   "s": "doing"
+  },
+  {
+   "n": 4,
+   "name": "Think, then code",
+   "gloss": "Think, then code. When stuck, step back, do not force a fix.",
+   "how": "Circuit breaker: if one problem is not solved after two fixes, stop and write a step-back note first. Already used once",
+   "s": "doing"
+  },
+  {
+   "n": 5,
+   "name": "Simplest solution, dare to cut",
+   "gloss": "Keep it simple.",
+   "how": "Before adding a component or dependency, write one sentence on why the existing ones are not enough",
+   "s": "doing"
+  },
+  {
+   "n": 6,
+   "name": "Speak plainly",
+   "gloss": "Have backbone. Dare to give opinions, hold your role, do not flatter.",
+   "how": "Every output has a fixed \"objections and risks\" field that cannot be left empty",
+   "s": "doing"
+  },
+  {
+   "n": 7,
+   "name": "Automate what can be automated",
+   "gloss": "People only do the step machines cannot.",
+   "how": "The review desk records human time per item and produces a weekly report",
+   "s": "todo"
+  },
+  {
+   "n": 8,
+   "name": "Not at anyone's mercy",
+   "gloss": "No lock-in to an AI vendor, data stays local, self-funded.",
+   "how": "Business code may call models only through the AI interface layer; the database stays on this machine",
+   "s": "doing"
+  }
+ ],
+ "principlesNote": "Done: the program already enforces it, with tests, and it passed independent review. In progress: the rule is written and relies on daily practice, or is still under review. Not started: the component does not exist yet.",
+ "decisions": [
+  {
+   "id": "0001",
+   "t": "Tech stack: zero-dependency Node.js, SQLite, static HTML",
+   "by": "I proposed, you agreed",
+   "s": "done"
+  },
+  {
+   "id": "0002",
+   "t": "Source rule: one official document, or two different independent sources each confirming",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "0002",
+   "t": "An official body assessing its own work does not count as evidence; data or legal text is required (source rule 0.3)",
+   "by": "I recommended, you agreed",
+   "s": "done"
+  },
+  {
+   "id": "0003",
+   "t": "AI jury: 10, 30, 100 items, 99% accuracy turns on automatic review",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "0003",
+   "t": "10 of 10 correct, 30 of 30 correct, at most 1 error in 100; weekly spot checks stay after it is on",
+   "by": "My reading, you confirmed",
+   "s": "done"
+  },
+  {
+   "id": "0007",
+   "t": "People use internal IDs, Wikidata ID optional; French and English are the storage languages; rebuttals added later",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Second round of visual drafts approved: as few font sizes and weights as possible, suited to wide desktop screens, built as an MVP first",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Dedicated mailbox connected; reads the links you send every day at 8:30",
+   "by": "You connected it, I set it up",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Correction requests use kanverify@gmail.com for now",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "French legal API PISTE production environment is open (you registered); development is wiring it into the evidence flow",
+   "by": "You",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Colour scheme B: soft multi-colour (no red or green, keeping patterns and text labels)",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "French legal text comes from the official Légifrance API data, the site labels it \"official database\"",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Deadline reading: \"before 2027\" means end of 2027, \"by the end of this decade\" means end of 2030; a bundled promise counts as kept only if all of it is done",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "0011",
+   "t": "Verdicts and data on the site use CC BY-NC-SA 4.0: may be quoted and reposted, must credit the source, no commercial use",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "0011",
+   "t": "Open source: github.com/gaoyifu123/kanverify, code AGPL v3, docs CC BY 4.0; data and unconfirmed verdicts not public",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Unflagged candidates enter the workspace automatically; you confirm only flagged candidates and final verdicts, in the local review desk",
+   "by": "Your call",
+   "s": "done"
+  },
+  {
+   "id": "0008",
+   "t": "Before the deadline only \"came true\" may be given early; \"partly came true\" waits for the deadline",
+   "by": "Your call",
+   "s": "done"
+  },
+  {
+   "id": "0008",
+   "t": "A person's own public renunciation can be the sole evidence for a \"not kept\" verdict, in this one case only",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "0008",
+   "t": "Six verdicts: cannot verify, pending, to be assessed, kept, partly kept, not kept; quantifiable partly kept states the data; if achieved, may be judged kept early",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Model keys: only Anthropic's is in so far, the rest to be added over time",
+   "by": "You",
+   "s": "done"
+  },
+  {
+   "id": "0007",
+   "t": "Fixed list of 20 policy areas",
+   "by": "I proposed, you agreed",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Withdrawn items leave no trace on the person page, only explained on the item page and the corrections page",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Circuit breaker: person ID protection fixed with a one-line change, only routine review afterwards",
+   "by": "I recommended, you agreed",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Items with a verdict must carry French and English explanations",
+   "by": "I recommended, you agreed",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Design direction approved; corrections by email, archived originals not public, withdrawal shows only an explanation, models shown as they are, home page sorted by time",
+   "by": "I gave defaults, you agreed",
+   "s": "done"
+  },
+  {
+   "id": "0004",
+   "t": "Design skill: use frontend-design, plus our own design brief",
+   "by": "I proposed, you agreed",
+   "s": "done"
+  },
+  {
+   "id": "0004",
+   "t": "Both design plugins installed; the design plugin connects to no external service",
+   "by": "You installed",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Models: Opus 5.5 by default, Fable 5.2 only for key reviews and route decisions",
+   "by": "You set the direction, I assigned",
+   "s": "done"
+  },
+  {
+   "id": "0006",
+   "t": "Models from four vendors: Anthropic, Gemini, OpenAI, Mistral",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Withdrawn items: the page stays, marked as withdrawn with the reason",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "0005",
+   "t": "Database: workspace and ledger kept separate, the site is generated only from the ledger",
+   "by": "I proposed, you confirmed",
+   "s": "done"
+  },
+  {
+   "id": "0005",
+   "t": "Database protection boundary: guards against code mistakes, not against deliberately switching safety off",
+   "by": "I proposed, you accepted",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Site name KANVERIFY, launching in French and English",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Launch within two weeks, no promotion after launch",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "The database lives only on your computer; the public site is a read-only copy",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "The human review step is done by you and the reviewers you invite, not public readers",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "—",
+   "t": "Third country: UK or Germany, decided by traffic after launch",
+   "by": "You decided",
+   "s": "done"
+  },
+  {
+   "id": "0013",
+   "t": "Verdict rules: state at the deadline; renunciation ends the wait; early came true only for one-off results; vague stays unverifiable; stricter 10/30/100 count; launch publishes more verdicts incl. all unverifiable; principles in English",
+   "by": "You decided on the board",
+   "s": "done"
+  },
+  {
+   "id": "0014",
+   "t": "Rules are decided as we go; every verdict records the rules (ids and version) it was judged by, shown on the site",
+   "by": "You decided in chat",
+   "s": "in_progress"
+  },
+  {
+   "id": "0013+",
+   "t": "Simpler rules: giving up before the deadline = did not come true (stays even if delivered later); early came true whenever fully achieved",
+   "by": "You decided on the board",
+   "s": "done"
+  },
+  {
+   "id": "0015",
+   "t": "Three judging standards: S1 words are gold (a later public contradiction by the speaker negates the claim); S2 history moves in cycles (promise: term of office; prediction: its time range); S3 common sense, final result",
+   "by": "You decided in chat",
+   "s": "in_progress"
+  },
+  {
+   "id": "0016",
+   "t": "How sure the speaker was: read by judgment with a stated reason, his own number first; no word table",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0017",
+   "t": "Commentary predictions: top 100 per person analysed first (by event impact, place, specificity, spread, never by outcome); all extracted ones kept with our preliminary classification; promises and official forecasts not capped",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0010+",
+   "t": "Judges stay on subscriptions with the Fable-reviewed guards until automatic approval; then OpenAI moves to the API first",
+   "by": "You decided on the board",
+   "s": "done"
+  },
+  {
+   "id": "0010+",
+   "t": "Mistral becomes the third judge now, after a terms check and the same isolation tests",
+   "by": "You decided on the board",
+   "s": "done"
+  },
+  {
+   "id": "0005+",
+   "t": "Backup: the database and evidence are copied to your USB drive by a script after desk sessions; nothing else leaves the machine",
+   "by": "You decided on the board",
+   "s": "done"
+  },
+  {
+   "id": "0018",
+   "t": "Cost discipline until launch: fresh coordinator conversation, architecture frozen, Fable only for the public record, one re-check at most, fewer bigger tasks, Sonnet for batch work, board 2-3 times a day",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0019",
+   "t": "Verification-first AI coding: 'done' needs evidence; a bug gets a regression check first; a repeated error becomes a check",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0020",
+   "t": "Backups go to Google Drive (G:) by script",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0021",
+   "t": "Phase 1 publishes only checkable items; vague items and predictions wait for phase 2",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0022",
+   "t": "Starting trust level; high-risk code areas get one independent review; Codex code review",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0023",
+   "t": "The jury's majority decides; majority verdicts publish without a person and are marked unreviewed",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0024",
+   "t": "PDF sources transcribed with pdftotext first; a model only on error-prone pages",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0025",
+   "t": "Proportionate reading and checking: common sense, no overkill",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0026",
+   "t": "Mistral votes by hand through Le Chat on every pack",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0027",
+   "t": "Unanimous verdicts confirmed in one click; splits one by one; no undo countdown",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0028",
+   "t": "A promised measure counts as kept once the law that does it is in force (rules 0.9)",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "0029",
+   "t": "Admin page in the local desk: correct, withdraw an item, withdraw a person",
+   "by": "You decided in chat",
+   "s": "done"
+  },
+  {
+   "id": "c24",
+   "t": "No fix for the PDF page counter: citations carry the section and the verbatim text, so a reader can find the passage without the page. Claim 24 waits for phase 2",
+   "by": "You decided in chat (10 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "c168",
+   "t": "No JSON reader for now: claim 168 (IMF COFER data) waits for phase 2",
+   "by": "You decided in chat (10 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "0030",
+   "t": "A promise to keep a state must hold every day of the period: one change in force that cuts or worsens it = did not come true, final, even if undone (rules 0.10, SK-1; promises only). Fable reviewed, all findings closed. Merged into main on 10 Dec, after the desk",
+   "by": "You decided in chat (10 Dec)",
+   "s": "done"
+  }
+ ],
+ "open": [
+  {
+   "t": "Fable 5.2 out of credits",
+   "d": "Since 8 Dec Opus 5.5 has stood in for the reviews Fable should do (rules 0.9, Admin page). Recorded each time; a Fable re-check later is possible if you want it."
+  },
+  {
+   "t": "Legal consequences of the \"not news\" positioning",
+   "d": "Defamation rules do not look at what a site calls itself. Ask a lawyer before promoting."
+  },
+  {
+   "t": "Where to host the static site",
+   "d": "Still open. Needed before launch (about 23 Dec)."
+  },
+  {
+   "t": "Data notes",
+   "d": "Sources 51 (wrong document), 55 and 57 (duplicates) must never go to a cutter; source 67 needs a new fetch; c46 fails the verbatim check on 2 excerpts (to investigate)."
+  }
+ ]
 }</script>
 
 <style>
