@@ -347,9 +347,11 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  * @returns {{ summary: object, documents: { id: string, data: object, version: number|string, updatedAt: string }[] }}
  */
 export function parseRawExport(text) {
-  // Numbered as in the file, so a refusal names the line to look at. A wrapper tag is taken off only at the start or the
-  // end of a line, outside the JSON object, so a value that contains such a text keeps it (Fable review of PR 1, P2-6).
-  const unwrap = (l) => l.trim().replace(/^<untrusted-document-[^>]*>/, '').replace(/<\/untrusted-document-[^>]*>$/, '').trim();
+  // Numbered as in the file, so a refusal names the line to look at. A wrapper tag, opening or closing, is taken off only
+  // at the very start or end of a line, outside the JSON object, so a value that contains such a text keeps it (Fable
+  // review of PR 1, P2-6). db_list glues the opening tag to the end of the summary line and puts the closing tag alone
+  // on the last line (the first real export, 12 Dec).
+  const unwrap = (l) => l.trim().replace(/^<\/?untrusted-document-[^>]*>/, '').replace(/<\/?untrusted-document-[^>]*>$/, '').trim();
   const lines = String(text).split(/\r?\n/).map((l, i) => ({ n: i + 1, line: unwrap(l) })).filter((x) => x.line !== '');
   if (lines.length === 0) throw new Error('the export is empty');
   const parse = (line, n) => {

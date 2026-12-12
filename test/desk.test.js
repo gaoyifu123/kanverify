@@ -3293,3 +3293,15 @@ test('Fable P1-4: the desk lists what was published from the phone since the fou
   assert.doesNotMatch(s.desk.verdictPage(), /Published from the phone/);
   assert.throws(() => s.desk.phoneSeen(list.at(-1).id), /nothing new/);
 });
+
+test('review page export: the real db_list shape of 12 Dec (opening tag glued to the summary line, closing tag alone) parses', () => {
+  // A verbatim copy of data/review-page/answers-20261212-160500.raw.txt: two answers, c207 and c210.
+  const raw = readFileSync(new URL('./fixtures/review-export-20261212-160500.raw.txt', import.meta.url), 'utf8');
+  const { summary, documents } = parseRawExport(raw);
+  assert.equal(summary.count, 2);
+  assert.match(summary.notice, /untrusted-document-8b535abf0461/, 'the tag name inside the summary text is kept');
+  assert.deepEqual(documents.map((d) => [d.id, d.data.choice, d.data.fp.claim_id]), [['c207', 'majority', 207], ['c210', 'majority', 210]]);
+  // Still strict: the count, and a glued tag only outside the JSON.
+  assert.throws(() => parseRawExport(raw.replace('"count":2', '"count":3')), /counts 3 document\(s\), the export holds 2/);
+  assert.throws(() => parseRawExport(raw.replace(/\n(\{"data")/, '\n<untrusted-document-8b535abf0461>x$1')), /is not JSON/);
+});
