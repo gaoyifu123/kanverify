@@ -10,10 +10,11 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { evidencePath, storeEvidenceBytes } from '../src/archive.js';
-import { autoImport, candidateKey, claimQuoteSha, createDesk, evidenceOfVote, hasFigures, readActions, startDeskServer } from '../src/desk.js';
+import { autoImport, candidateKey, claimQuoteSha, createDesk, evidenceOfVote, hasFigures, readActions, splitPattern, startDeskServer } from '../src/desk.js';
 /** The newest ledger entry's id: what a confirmation just wrote. */
 const lastPublicationId = (s) => s.db.prepare('SELECT max(id) AS id FROM publications').get().id;
 import { blockerText, renderCandidatePage } from '../src/desk-view.js';
+import { applyAnswers, renderReviewPage, reviewPageData } from '../src/review-page.js';
 import { buildSite } from '../src/site.js';
 import { closeRound as closeRoundWith, judgeInputText, readRounds, roundsFileName, takeManualVote, voteContext } from '../src/jury.js';
 import { publicationBlockers, withdraw } from '../src/ledger.js';
@@ -97,7 +98,7 @@ function setup(t, { subjectInFile = true, pdfLaw = false, lawKind = 'law', juror
 }
 
 /** A pack for workspace claim `claimId` (candidate 1) and its votes; then the jury step closes the round, as tally does (close: false leaves it open). */
-function writePack(s, verdicts = ['came_true', 'came_true'], { claim: claimOver = {}, cutSession = null, sessions = [], close = true, notUsed = [], made = '2026-11-22', textEn = true, excerptsBefore = [] } = {}) {
+function writePack(s, verdicts = ['came_true', 'came_true'], { claim: claimOver = {}, cutSession = null, sessions = [], close = true, notUsed = [], made = '2026-11-22', textEn = true, excerptsBefore = [], stem = 'c1' } = {}) {
   const c = CANDIDATES[0];
   const law = s.db.prepare('SELECT * FROM sources WHERE id = ?').get(s.law);
   const where = law.media_type === 'application/pdf' ? { locator: 'p. 2', pdf_page: 2 } : { locator: '§2', pdf_page: null };
@@ -121,15 +122,15 @@ function writePack(s, verdicts = ['came_true', 'came_true'], { claim: claimOver 
     session: cutSession ?? 'pack-desk-test', given_sources: [s.law, ...notUsed.map((u) => u.source_id)], claim: JSON.parse(JSON.stringify(pack.claim)),
   };
   const bytes = Buffer.from(JSON.stringify(pack));
-  const packPath = join(s.packDir, 'c1.pack.json');
+  const packPath = join(s.packDir, `${stem}.pack.json`);
   writeFileSync(packPath, bytes);
-  writeFileSync(join(s.packDir, 'c1.judge-input.md'), judgeInputText(pack, sha256Of(bytes), made));
+  writeFileSync(join(s.packDir, `${stem}.judge-input.md`), judgeInputText(pack, sha256Of(bytes), made));
   const ctx = voteContext(packPath, sha256Of(bytes));
   const members = [['anthropic', 'subscription', 'claude-cli'], ['openai', 'subscription', 'codex-cli'], ['gemini', 'api', 'api']];
   verdicts.forEach((verdict, i) => {
     const [provider, channel, via] = members[i];
-    writeFileSync(join(s.packDir, `c1.vote-${provider}-${channel}.json`), JSON.stringify({
-      kind: 'kanverify-vote', format: 1, claim: 'C1', pack_file: 'c1.pack.json', pack_sha256: sha256Of(bytes), provider, channel, via,
+    writeFileSync(join(s.packDir, `${stem}.vote-${provider}-${channel}.json`), JSON.stringify({
+      kind: 'kanverify-vote', format: 1, claim: 'C1', pack_file: `${stem}.pack.json`, pack_sha256: sha256Of(bytes), provider, channel, via,
       model: `model-${provider}`, promptVersion: ctx.promptVersion, system_sha256: ctx.systemSha256, judge_input_made: made, verdict, rules_applied: ['EA-1', 'EV-1'],
       evidence: [{ source_id: s.law, excerpt: 'X est en vigueur depuis 2025.', locator: where.locator, pdf_page: where.pdf_page }],
       // A command-line Claude vote names its run as the adapter wrote it (review 9 F6); sessions[0] null leaves the session out.
@@ -2655,4 +2656,365 @@ test('0032: a round line whose speaker is not the claim\'s speaker in the databa
   // A round line with subject_id but no list of who stepped aside is malformed: a stop too.
   forceRound(packPathOf(s), BOTH_VOTES, readRounds(packPathOf(s)).at(-1).jury, { subject_id: claim.subject_id });
   assert.match(s.desk.verdictQueue().items[0].stops.join(), /stepped_aside is not a list/);
+});
+
+// ---------------------------------------------------------------- decision 0037: split verdicts in groups
+
+/** Three workspace items (candidates 1 to 3), each with a closed round of three votes: `verdicts[i]` for item i + 1. */
+function threeSplits(t, verdicts = [SPLIT, SPLIT, SPLIT], { setupOptions = {}, packOptions = [] } = {}) {
+  const s = setup(t, setupOptions);
+  importOne(s);
+  s.desk.candidateAction({ item: s.key(2), action: 'accept' });
+  s.desk.candidateAction({ item: s.key(3), action: 'accept' });
+  verdicts.forEach((v, i) => {
+    const c = CANDIDATES[i];
+    writePack(s, v, { stem: `c${i + 1}`, claim: { quote_original: c.quote_original, quote_en: c.quote_en }, ...packOptions[i] });
+  });
+  return s;
+}
+const SPLIT = ['partly_came_true', 'partly_came_true', 'came_true'];
+const groupOf = (s) => s.desk.splitGroups().groups;
+/** Confirms a sample as the founder does at the desk: adopt a vote with `verdict` (by default the majority's), then C. */
+function confirmWithVote(s, id, verdict = 'partly_came_true') {
+  const round = roundOf(s, id);
+  const n = s.desk.verdictView(id).valid.find((v) => v.vote.verdict === verdict).n;
+  s.desk.verdictAction({ item: id, action: 'adopt', vote: n, round });
+  return s.desk.verdictAction({ item: id, action: 'confirm', round, shown: shownOf(s, id) });
+}
+const restLines = (g) => g.rest.map((m) => ({ item: m.item.id, round: m.item.round, shown: m.majority.shown }));
+
+test('0037: split items with the same pattern form one group; the first two are samples, the rest waits', (t) => {
+  const s = threeSplits(t);
+  const { groups, oneByOne } = s.desk.splitGroups();
+  assert.deepEqual(oneByOne.map((x) => [x.item.id, x.why]), []);
+  assert.equal(groups.length, 1);
+  const [g] = groups;
+  assert.equal(g.majority, 'partly_came_true');
+  assert.deepEqual(g.minority, ['came_true']);
+  assert.deepEqual(g.samples.map((m) => m.item.id), ['c1', 'c2']);
+  assert.deepEqual(g.rest.map((m) => m.item.id), ['c3']);
+  assert.equal(g.ready, false);
+  // Point 4: the minority juror's reason comes with each item.
+  assert.equal(g.rest[0].minority[0].provider, 'gemini');
+  assert.equal(g.rest[0].minority[0].reasoning, 'reasoning 3');
+});
+
+test('0037 point 3: the kinds that are never batched, each with its reason; a 2 : 1 of other verdicts is a pattern', () => {
+  const votes = (...verdicts) => verdicts.map((verdict) => ({ vote: { verdict } }));
+  assert.equal(splitPattern(votes('came_true', 'came_true', 'came_true')), null, 'unanimous: not a split');
+  assert.equal(splitPattern(votes('came_true')), null);
+  assert.match(splitPattern(votes('came_true', 'partly_came_true')).why, /only two valid votes/);
+  assert.match(splitPattern(votes('came_true', 'came_true', 'not_came_true')).why, /came true.*did not come true/);
+  assert.match(splitPattern(votes('not_came_true', 'not_came_true', 'came_true')).why, /came true.*did not come true/);
+  assert.match(splitPattern(votes('to_evaluate', 'to_evaluate', 'pending')).why, /majority says “to evaluate”/);
+  assert.match(splitPattern(votes('came_true', 'partly_came_true', 'pending')).why, /no majority/);
+  assert.match(splitPattern(votes('came_true', 'came_true', 'pending', 'pending')).why, /no majority/);
+  const p = splitPattern(votes('not_came_true', 'to_evaluate', 'not_came_true'));
+  assert.deepEqual(p, { majority: 'not_came_true', minority: ['to_evaluate'], pattern: 'not_came_true>to_evaluate', why: null });
+});
+
+test('0037 point 3: at the desk, an excluded kind and an item a check stops are one by one, the others still grouped', (t) => {
+  // c1: came true against did not come true; c2: only two votes; c3: a missing translation stops the confirm path.
+  const s = threeSplits(t, [['came_true', 'came_true', 'not_came_true'], ['partly_came_true', 'came_true'], SPLIT], { packOptions: [{}, {}, { textEn: false }] });
+  const { groups, oneByOne } = s.desk.splitGroups();
+  assert.equal(groups.length, 0);
+  const why = new Map(oneByOne.map((x) => [x.item.id, x.why]));
+  assert.match(why.get('c1'), /came true.*did not come true/);
+  assert.match(why.get('c2'), /only two valid votes/);
+  assert.match(why.get('c3'), /a check stops the majority verdict: .*French or English/);
+  // A different pattern is a different group; a published item is corrected one by one.
+  const u = threeSplits(t, [SPLIT, SPLIT, ['partly_came_true', 'came_true', 'partly_came_true']]);
+  assert.deepEqual(groupOf(u).map((g) => [g.minority.join(), g.samples.length + g.rest.length]), [['came_true', 3]], 'same pattern, whoever is the minority');
+  const w = threeSplits(t, [SPLIT, SPLIT, ['came_true', 'partly_came_true', 'partly_came_true']]);
+  assert.deepEqual(groupOf(w).map((g) => g.samples.length + g.rest.length), [3]);
+});
+
+test('0037: the rest is published by majority only after every sample was confirmed with the majority verdict, also after a restart', (t) => {
+  const s = threeSplits(t);
+  let [g] = groupOf(s);
+  assert.throws(() => s.desk.publishRestByMajority({ group: g.id, lines: restLines(g) }), /first confirm the group's 2 sample/);
+  assert.equal(pubRows(s).length, 0);
+  confirmWithVote(s, 'c1');
+  [g] = groupOf(s);
+  assert.equal(g.ready, false);
+  assert.deepEqual(g.samples.map((m) => m.item.id), ['c2']);
+  confirmWithVote(s, 'c2');
+  // A restart: the samples are read from the log.
+  const desk = createDesk({ db: s.db, packDirs: [s.packDir], unanimousJurors: TEST_JURORS, batchRoot: s.dir, ...s.opts });
+  [g] = desk.splitGroups().groups;
+  assert.equal(g.ready, true);
+  assert.equal(g.agreed, 2);
+  assert.deepEqual(g.samples, []);
+  const r = desk.publishRestByMajority({ group: g.id, lines: restLines(g) });
+  assert.deepEqual(r.written, ['c3'], JSON.stringify(r.refused));
+  const pubs = pubRows(s);
+  assert.equal(pubs.length, 3);
+  assert.ok(pubs.every((p) => p.confirmed_by === 'founder'));
+  assert.equal(JSON.parse(pubs[2].snapshot).verdict.verdict, 'partly_came_true');
+  const line = readActions(s.logPath).filter((e) => e.action === 'confirm').at(-1);
+  assert.equal(line.majority_batch, true);
+  assert.equal(line.split.verdict, 'partly_came_true');
+  assert.deepEqual(desk.splitGroups().groups, [], 'nothing left');
+});
+
+test('0037: a sample confirmed with another verdict, or sent back, puts the whole group back to one by one', (t) => {
+  let s = threeSplits(t);
+  confirmWithVote(s, 'c1', 'came_true');
+  assert.deepEqual(groupOf(s), []);
+  assert.deepEqual(s.desk.splitGroups().oneByOne.map((x) => x.item.id), ['c2', 'c3']);
+  assert.match(s.desk.splitGroups().oneByOne[0].why, /confirmed with another verdict/);
+
+  s = threeSplits(t);
+  const [g] = groupOf(s);
+  s.desk.verdictAction({ item: 'c1', action: 'send_back', reason: 2, note: 'The minority is right.' });
+  assert.deepEqual(groupOf(s), []);
+  assert.throws(() => s.desk.publishRestByMajority({ group: g.id, lines: restLines(g) }), /this group has no items/);
+  // Undone: the group is back.
+  s.desk.undo();
+  assert.equal(groupOf(s).length, 1);
+});
+
+test('0037: a rest item unticked is held one by one; a rest line whose item changed is refused, nothing written for it', (t) => {
+  const s = threeSplits(t);
+  confirmWithVote(s, 'c1');
+  confirmWithVote(s, 'c2');
+  let [g] = groupOf(s);
+  const lines = restLines(g);
+  const r = s.desk.publishRestByMajority({ group: g.id, lines: [{ ...lines[0], shown: 'f'.repeat(64) }] });
+  assert.deepEqual(r.written, []);
+  assert.match(r.refused[0].why, /changed since the page was made/);
+  assert.equal(pubRows(s).length, 2);
+  const held = s.desk.publishRestByMajority({ group: g.id, lines: [], unticked: ['c3'] });
+  assert.deepEqual(held.held, ['c3']);
+  assert.deepEqual(groupOf(s), []);
+  assert.match(s.desk.splitGroups().oneByOne[0].why, /pulled out/);
+});
+
+test('0037: the desk page shows the groups; the button is disabled until the samples are done', (t) => {
+  const s = threeSplits(t);
+  let html = s.desk.verdictPage();
+  assert.match(html, /Split verdicts by pattern/);
+  assert.match(html, /<button type="button" data-majority-batch="g[0-9a-f]{12}" class="primary" disabled>Publish rest by majority/);
+  assert.match(html, /Minority \(gemini, Came true\): reasoning 3/);
+  confirmWithVote(s, 'c1');
+  confirmWithVote(s, 'c2');
+  html = s.desk.verdictPage();
+  assert.match(html, /<button type="button" data-majority-batch="g[0-9a-f]{12}" class="primary">Publish rest by majority/);
+});
+
+// ---------------------------------------------------------------- decision 0037: the review page and its answers
+
+const AT = '2026-12-12T08:30:00+01:00';
+/** An answer as the page saves it, with the fingerprint the page showed. */
+const answer = (data, id, choice, extra = {}) => {
+  const sample = data.groups.flatMap((g) => g.samples).find((x) => x.id === id);
+  const fp = sample?.fp ?? data.unanimous.find((x) => x.id === id)?.fp;
+  return { id, item: id, choice, text: '', at: AT, fp, ...extra };
+};
+const groupAnswer = (data, at = AT) => {
+  const [g] = data.groups;
+  return { id: g.id, item: g.id, choice: 'publish_rest', text: '', at, fp: { group: g.id, lines: g.rest.map((x) => x.line), unticked: [] } };
+};
+
+test('0037 review page: one self-contained file with the groups, samples, fingerprints; no evidence text, no outside asset', (t) => {
+  const s = threeSplits(t);
+  const data = reviewPageData(s.desk, s.db);
+  const html = renderReviewPage(data);
+  assert.equal(data.groups.length, 1);
+  assert.deepEqual(data.groups[0].samples.map((x) => x.id), ['c1', 'c2']);
+  assert.match(html, /<article class="item sample" data-item="c1" data-sample-of="g[0-9a-f]{12}">/);
+  assert.match(html, /data-choice="majority">Agree with majority: Partly came true<\/button>/);
+  assert.match(html, /data-choice="verdict:came_true">Choose: Came true<\/button>/);
+  assert.match(html, /data-publish-rest="g[0-9a-f]{12}" disabled>Publish rest by majority/);
+  assert.match(html, /Minority, Google \(Came true\): reasoning 3/);
+  assert.match(html, /<blockquote lang="fr">Nous ferons X avant 2027\.<\/blockquote>/);
+  assert.match(html, /Deadline: 2022-12-31/);
+  assert.match(html, /<a href="https:\/\/example\.org\/l"/);
+  assert.match(html, /read_review_answers/);
+  const fps = JSON.parse(/<script type="application\/json" id="review-data">(.*?)<\/script>/s.exec(html)[1]).fps;
+  assert.deepEqual(Object.keys(fps), ['c1', 'c2']);
+  assert.match(fps.c1.shown.partly_came_true, /^[0-9a-f]{64}$/);
+  assert.doesNotMatch(html, /depuis 2025/, 'no evidence excerpt');
+  assert.doesNotMatch(html, /<link |<script src|<img |URLSearchParams|location\.search/);
+  // The page's own script parses (it runs only in the browser).
+  assert.doesNotThrow(() => new Function(/<script>(.*)<\/script>/s.exec(html)[1]));
+});
+
+test('0037 apply: each answer as clicked, logged as from the review page, confirmed by the founder; twice is once', (t) => {
+  const s = threeSplits(t);
+  const data = reviewPageData(s.desk, s.db);
+  const answers = [groupAnswer(data), answer(data, 'c1', 'majority'), answer(data, 'c2', 'majority')];
+  let r = applyAnswers(s.desk, s.db, answers, { logPath: s.logPath });
+  assert.deepEqual(r.skipped, []);
+  assert.deepEqual(r.applied.map((x) => x.id), ['c1', 'c2', data.groups[0].id], 'samples before the group');
+  assert.deepEqual(r.applied[2].written, ['c3']);
+  const pubs = pubRows(s);
+  assert.equal(pubs.length, 3);
+  assert.ok(pubs.every((p) => p.confirmed_by === 'founder'));
+  const confirms = readActions(s.logPath).filter((e) => e.action === 'confirm');
+  assert.deepEqual(confirms.map((e) => [e.item, e.via, e.clicked_at, e.by]), [['c1', 'review-page', AT, 'founder'], ['c2', 'review-page', AT, 'founder'], ['c3', 'review-page', AT, 'founder']]);
+  const lines = readActions(s.logPath).length;
+  r = applyAnswers(s.desk, s.db, answers, { logPath: s.logPath });
+  assert.deepEqual(r.applied, []);
+  assert.deepEqual(r.skipped.map((x) => x.why), ['already applied', 'already applied', 'already applied']);
+  assert.equal(pubRows(s).length, 3);
+  assert.equal(readActions(s.logPath).length, lines, 'nothing logged the second time');
+});
+
+test('0037 apply: a stale answer is skipped and reported; an unanswered item is not touched; another verdict breaks the group', (t) => {
+  const s = threeSplits(t);
+  const data = reviewPageData(s.desk, s.db);
+  // c2 changed after the page was made: a new jury round, the same pattern, so it is still a sample, of another round.
+  writePack(s, ['partly_came_true', 'came_true', 'partly_came_true'], { stem: 'c2', claim: { quote_original: CANDIDATES[1].quote_original, quote_en: CANDIDATES[1].quote_en } });
+  assert.notEqual(s.desk.verdictView('c2').round, data.groups[0].samples[1].fp.round);
+  const before = readActions(s.logPath).length;
+  const r = applyAnswers(s.desk, s.db, [answer(data, 'c2', 'majority'), answer(data, 'c1', 'verdict:came_true'), groupAnswer(data)], { logPath: s.logPath });
+  assert.deepEqual(r.applied.map((x) => x.id), ['c1']);
+  const why = new Map(r.skipped.map((x) => [x.id, x.why]));
+  assert.match(why.get('c2'), /stale/);
+  assert.match(why.get(data.groups[0].id), /no items to publish by majority/);
+  const pubs = pubRows(s);
+  assert.deepEqual(pubs.map((p) => [p.claim_id, JSON.parse(p.snapshot).verdict.verdict]), [[1, 'came_true']]);
+  const touched = new Set(readActions(s.logPath).slice(before).map((e) => e.item));
+  assert.deepEqual([...touched], ['c1'], 'c2 and c3 untouched');
+});
+
+test('0037 apply: unanimous confirm and hold, a send-back with its note, a text-only answer reported', (t) => {
+  const s = threeSplits(t, [['came_true', 'came_true', 'came_true'], ['came_true', 'came_true', 'came_true'], SPLIT]);
+  const data = reviewPageData(s.desk, s.db);
+  assert.deepEqual(data.unanimous.map((x) => x.id), ['c1', 'c2']);
+  assert.equal(data.groups[0].samples[0].id, 'c3', 'a group of one: its only item is the sample');
+  const r = applyAnswers(s.desk, s.db, [
+    answer(data, 'c1', 'confirm'), answer(data, 'c2', 'hold'), answer(data, 'c3', 'send_back:2', { text: 'Ask the jury again.' }),
+    { id: 'c9', choice: '', text: 'just a thought', at: AT },
+  ], { logPath: s.logPath });
+  assert.deepEqual(r.applied.map((x) => [x.id, x.choice]), [['c1', 'confirm'], ['c2', 'hold'], ['c3', 'send_back:2']]);
+  assert.match(r.skipped[0].why, /no choice; note: “just a thought”/);
+  assert.equal(pubRows(s).length, 1);
+  const log = readActions(s.logPath);
+  assert.equal(log.find((e) => e.action === 'hold_one_by_one').via, 'review-page');
+  const back = log.find((e) => e.action === 'send_back');
+  assert.deepEqual([back.item, back.reason, back.note, back.clicked_at], ['c3', 2, 'Ask the jury again.', AT]);
+  assert.equal(s.desk.verdictQueue().items.find((x) => x.id === 'c2').oneClick, false, 'held: one by one');
+});
+
+test('0037: the desk button posts the ticked rest lines over HTTP, with the token like every write', async (t) => {
+  const s = threeSplits(t);
+  confirmWithVote(s, 'c1');
+  confirmWithVote(s, 'c2');
+  const { server, origin, token } = await startDeskServer(s.desk, { port: 0, evidenceDir: s.opts.evidenceDir });
+  t.after(() => server.close());
+  const port = server.address().port;
+  const host = `127.0.0.1:${port}`;
+  const html = (await call(port, { path: '/verdicts', headers: { Host: host } })).body;
+  const group = /data-majority-batch="(g[0-9a-f]{12})"/.exec(html)[1];
+  const items = [...html.matchAll(/name="majority-rest" value="([^"]+)" data-round="(\d+)" data-shown="([0-9a-f]{64})"/g)].map((m) => ({ item: m[1], round: Number(m[2]), shown: m[3] }));
+  assert.deepEqual(items.map((x) => x.item), ['c3']);
+  s.advance(1_100);
+  const body = JSON.stringify({ group, items, unticked: [] });
+  const noToken = await call(port, { method: 'POST', path: '/api/majority-batch', headers: { Host: host, Origin: origin, 'Content-Type': 'application/json' }, body });
+  assert.equal(noToken.status, 403);
+  const ok = await call(port, { method: 'POST', path: '/api/majority-batch', headers: { Host: host, Origin: origin, 'X-Desk-Token': token, 'Content-Type': 'application/json' }, body });
+  assert.equal(ok.status, 200, ok.body);
+  assert.deepEqual(JSON.parse(ok.body).written, ['c3']);
+  assert.equal(pubRows(s).length, 3);
+  // The log names no review page for a click at the desk.
+  assert.equal(readActions(s.logPath).filter((e) => e.action === 'confirm').at(-1).via, undefined);
+});
+
+test('0037: a correction of a published verdict is not batched (as in the unanimous list)', (t) => {
+  const s = threeSplits(t);
+  confirmWithVote(s, 'c1');
+  // A new round for c1, the same pattern.
+  writePack(s, ['partly_came_true', 'came_true', 'partly_came_true'], { stem: 'c1' });
+  const one = s.desk.splitGroups().oneByOne.find((x) => x.item.id === 'c1');
+  assert.match(one.why, /correction of a published verdict/);
+  assert.deepEqual(groupOf(s)[0].rest.concat(groupOf(s)[0].samples).map((m) => m.item.id).sort(), ['c2', 'c3']);
+});
+
+// ---------------------------------------------------------------- decision 0037, independent review 1
+
+/** threeSplits plus a fourth item (candidate 4, its quote edited to a sentence of the source), with its own split round. */
+function fourSplits(t) {
+  const s = threeSplits(t);
+  s.desk.candidateAction({ item: s.key(4), action: 'accept_edited', fields: { quote_original: 'Préambule.', quote_en: 'Preamble.', unit: 1, locator: '§1' } });
+  writePack(s, SPLIT, { stem: 'c4', claim: { quote_original: 'Préambule.', quote_en: 'Preamble.' } });
+  return s;
+}
+
+test('0037 review 1.1: a publish-rest click from an earlier page, whose rest no longer matches, is never applied later', (t) => {
+  const s = fourSplits(t);
+  const data = reviewPageData(s.desk, s.db);
+  assert.deepEqual(data.groups[0].samples.map((x) => x.id), ['c1', 'c2']);
+  assert.deepEqual(data.groups[0].rest.map((x) => x.id), ['c3', 'c4']);
+  const answers = [answer(data, 'c1', 'majority'), answer(data, 'c2', 'majority'), groupAnswer(data)];
+  // B (c2) is stopped by a check before the apply: the group becomes samples [c3], rest [c4].
+  writePack(s, SPLIT, { stem: 'c2', claim: { quote_original: CANDIDATES[1].quote_original, quote_en: CANDIDATES[1].quote_en }, textEn: false });
+  let r = applyAnswers(s.desk, s.db, answers, { logPath: s.logPath });
+  assert.match(new Map(r.skipped.map((x) => [x.id, x.why])).get(data.groups[0].id), /earlier page, not applied/);
+  // C (c3) confirmed with the majority at the desk: the group is ready again with rest [c4].
+  confirmWithVote(s, 'c3');
+  assert.equal(groupOf(s)[0].ready, true);
+  r = applyAnswers(s.desk, s.db, answers, { logPath: s.logPath });
+  assert.match(new Map(r.skipped.map((x) => [x.id, x.why])).get(data.groups[0].id), /earlier page, not applied/);
+  assert.equal(pubRows(s).some((p) => p.claim_id === 4), false, 'D is not published from the old click');
+});
+
+test('0037 review 1.2: the batch confirms the verdict the founder adopted or edited at the desk as it is', (t) => {
+  const s = threeSplits(t);
+  confirmWithVote(s, 'c1');
+  confirmWithVote(s, 'c2');
+  const v = s.desk.verdictView('c3');
+  const second = v.valid.filter((x) => x.vote.verdict === 'partly_came_true')[1];
+  s.desk.verdictAction({ item: 'c3', action: 'adopt', vote: second.n, round: v.round });
+  let [g] = groupOf(s);
+  assert.deepEqual(g.rest.map((m) => m.item.id), ['c3']);
+  const r = s.desk.publishRestByMajority({ group: g.id, lines: restLines(g) });
+  assert.deepEqual(r.written, ['c3'], JSON.stringify(r.refused));
+  assert.equal(JSON.parse(pubRows(s).at(-1).snapshot).verdict.summary_en, second.vote.summary_en);
+
+  // An edit at the desk that keeps the majority verdict: still in the group, published as edited.
+  const u = threeSplits(t);
+  confirmWithVote(u, 'c1');
+  confirmWithVote(u, 'c2');
+  const w = u.desk.verdictView('c3');
+  u.desk.verdictAction({ item: 'c3', action: 'adopt', vote: w.valid.find((x) => x.vote.verdict === 'partly_came_true').n, round: w.round });
+  u.desk.verdictAction({ item: 'c3', action: 'edit', round: w.round, fields: { verdict: 'partly_came_true', summary_fr: 'X est en partie en vigueur.', summary_en: 'X is partly in force.' } });
+  [g] = groupOf(u);
+  assert.deepEqual(g.rest.map((m) => m.item.id), ['c3']);
+  assert.deepEqual(u.desk.publishRestByMajority({ group: g.id, lines: restLines(g) }).written, ['c3']);
+  assert.equal(JSON.parse(pubRows(u).at(-1).snapshot).verdict.summary_en, 'X is partly in force.');
+});
+
+test('0037 review 1.3: when the confirm is refused, the adopt is undone: no workspace change, no log line', (t) => {
+  const s = threeSplits(t);
+  const [g] = groupOf(s);
+  const c1 = g.samples[0];
+  const log = readActions(s.logPath).length;
+  s.db.exec("CREATE TEMP TRIGGER refuse_publication BEFORE INSERT ON publications BEGIN SELECT RAISE(ABORT, 'refused for the test'); END");
+  assert.throws(() => s.desk.adoptAndConfirm({ item: 'c1', verdict: 'partly_came_true', round: c1.item.round, shown: c1.majority.shown }), /refused for the test/);
+  s.db.exec('DROP TRIGGER refuse_publication');
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdicts WHERE claim_id = 1').get().n, 0);
+  assert.equal(readActions(s.logPath).length, log);
+  // The top of the undo stack is still the last step before: accepting candidate 3 (item #3), not an adopted vote.
+  assert.throws(() => s.desk.undo(), /item #3/);
+});
+
+test('0037 review 1.4: a decision on an item that was not a member of the group (a published correction) does not count as a sample', (t) => {
+  const s = threeSplits(t);
+  confirmWithVote(s, 'c1');
+  writePack(s, ['partly_came_true', 'came_true', 'partly_came_true'], { stem: 'c1' });
+  // The correction, confirmed with the minority verdict: it was one by one, so the group is not broken.
+  confirmWithVote(s, 'c1', 'came_true');
+  const [g] = groupOf(s);
+  assert.ok(g, 'the group still exists');
+  assert.equal(g.agreed, 1);
+  assert.deepEqual(g.samples.map((m) => m.item.id), ['c2']);
+});
+
+test('0037 review 1.5: a note typed with an agree answer is kept in the confirm line', (t) => {
+  const s = threeSplits(t);
+  const data = reviewPageData(s.desk, s.db);
+  applyAnswers(s.desk, s.db, [answer(data, 'c1', 'majority', { text: 'Fine, but the source is thin.' })], { logPath: s.logPath });
+  assert.equal(readActions(s.logPath).find((e) => e.action === 'confirm').note, 'Fine, but the source is thin.');
 });

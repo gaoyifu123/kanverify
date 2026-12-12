@@ -361,6 +361,25 @@ function voteMatchesVerdict(vote, verdict) {
     && sameText(vote.open_question_fr, verdict.open_question_fr) && sameText(vote.open_question_en, verdict.open_question_en);
 }
 
+/**
+ * Decision 0037 points 2 and 3: the pattern of a split round from its counted votes ({ vote }), or null when the votes
+ * are not split. `why` says why its items are never batched (always one by one); null when they can be grouped.
+ */
+export function splitPattern(valid) {
+  const tally = new Map();
+  for (const v of valid) tally.set(v.vote.verdict, (tally.get(v.vote.verdict) ?? 0) + 1);
+  if (valid.length < 2 || tally.size < 2) return null;
+  const [majority, count] = [...tally].sort((a, b) => b[1] - a[1])[0];
+  const strict = count * 2 > valid.length;
+  const minority = strict ? valid.map((v) => v.vote.verdict).filter((x) => x !== majority).sort() : [];
+  const why = valid.length === 2 ? 'only two valid votes, and they differ'
+    : !strict ? 'no majority verdict'
+      : tally.has('came_true') && tally.has('not_came_true') ? 'one side says “came true”, the other “did not come true”'
+        : majority === 'to_evaluate' ? 'the majority says “to evaluate”'
+          : null;
+  return { majority: strict && valid.length > 2 ? majority : null, minority, pattern: why ? null : `${majority}>${minority.join('+')}`, why };
+}
+
 /** Bilingual gaps, said precisely (design §5.4): which text is missing which language. */
 export function bilingualGaps(state, sourceLangOf) {
   const gaps = [];
@@ -1071,15 +1090,16 @@ ${p.pack.claim?.quote_original}`) ?? [];
   // claim's workspace rows (verdict round included), its ledger rows, people and sources, and today's
   // date (the deadline rules depend on it).
   const viewCache = new Map();
-  function verdictView(entry, actions, world) {
+  // fresh: computed and not cached, for a view of a workspace that a preview rolls back (adoptedView).
+  function verdictView(entry, actions, world, { fresh = false } = {}) {
     const claimId = entry.claim.id;
     const ws = workspaceOf(db, claimId);
     const pubs = db.prepare('SELECT count(*) AS n, max(id) AS m FROM publications WHERE claim_id = ?').get(claimId);
     const key = JSON.stringify([entry.p?.path ?? null, entry.p?.key ?? null, entry.round, ws, pubs.n, pubs.m, world, localDate(now())]);
-    let core = viewCache.get(claimId)?.key === key ? viewCache.get(claimId).value : null;
+    let core = !fresh && viewCache.get(claimId)?.key === key ? viewCache.get(claimId).value : null;
     if (!core) {
       core = viewCore(entry, ws);
-      viewCache.set(claimId, { key, value: core });
+      if (!fresh) viewCache.set(claimId, { key, value: core });
     }
     const stops = [...core.stops];
     const figures = pdfsWithFigures(core.after.state);
@@ -1248,10 +1268,14 @@ ${p.pack.claim?.quote_original}`) ?? [];
     };
   }
 
-  function verdictAction({ item, action, seconds, reason, note, vote, fields, round, source, shown: shownSnapshot }) {
+  // adoptedVote: only from adoptAndConfirm, which applied that vote in the same transaction (never from a request).
+  function verdictAction({ item, action, seconds, reason, note, vote, fields, round, source, shown: shownSnapshot, meta = null, adoptedVote = null }) {
     seconds = cleanSeconds(seconds);
     const view = findVerdict(item);
     const { claimId, p } = view;
+    const extra = metaFields(meta);
+    // Decision 0037: a decision on a member of a split group names the group, so its samples are known after a restart.
+    const split = ['confirm', 'send_back', 'reject_claim'].includes(action) ? memberSplit(view) : null;
     // Adopt, edit and confirm act on the round the page showed; newer votes mean the page is out of date.
     const shown = round === undefined || round === null || round === '' ? null : Number(round);
     if (['adopt', 'edit', 'confirm'].includes(action) && shown !== view.round) {
@@ -1260,7 +1284,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const base = {
       queue: 'verdict', item, claim_id: claimId, quote_sha256: claimQuoteSha(view.ws.claim), round: view.round,
       pack_sha256: p?.packSha256 ?? null, round_id: view.roundId ?? null, ws_sha256: workspaceSha(claimId), ...(view.direct && { direct: true }),
-      ...(!view.direct && { translations_sha256: p?.translationsSha256 ?? null }),
+      ...(!view.direct && { translations_sha256: p?.translationsSha256 ?? null }), ...extra, ...(split && { split }),
     };
     if (action === 'adopt') {
       if (view.direct) throw new DeskError('a vague or hedged item has no votes');
@@ -1364,9 +1388,9 @@ ${p.pack.claim?.quote_original}`) ?? [];
         const pubId = confirm(db, claimId, 'founder', { reviewSeconds: seconds });
         log({
           queue: 'verdict', item, action: 'confirm', claim_id: claimId, quote_sha256: claimQuoteSha(view.ws.claim), round: view.round,
-          adopted_vote: view.preselect, publication_id: pubId, pack_sha256: p?.packSha256 ?? null, round_id: view.roundId ?? null,
+          adopted_vote: adoptedVote ?? view.preselect, publication_id: pubId, ...(deskFilled(note) && { note }), pack_sha256: p?.packSha256 ?? null, round_id: view.roundId ?? null,
           // Decision 0027 addendum: the PDFs not opened and publishers not ticked because the three jurors agreed.
-          waived: view.waived ?? null,
+          waived: view.waived ?? null, ...extra, ...(split && { split: { ...split, verdict: view.after.state.verdict?.verdict ?? null } }),
         });
         return pubId;
       });
@@ -1396,7 +1420,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
    * `lines` are [{ item, round, shown }] as the page showed them; `seconds` is the page's time, shared out evenly.
    * `unticked` are the item ids left unticked: they leave the list and are reviewed one by one.
    */
-  function confirmUnanimous(lines, seconds, unticked = []) {
+  function confirmUnanimous(lines, seconds, unticked = [], meta = null) {
     if (!Array.isArray(lines) || !Array.isArray(unticked)) throw new DeskError('items must be a list');
     if (lines.length === 0 && unticked.length === 0) throw new DeskError('nothing was ticked or unticked');
     const listed = new Map(verdictQueue().items.filter((x) => x.oneClick).map((x) => [x.id, x]));
@@ -1404,7 +1428,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
     for (const id of new Set(unticked.map(String))) {
       const x = listed.get(id);
       if (!x) continue;
-      undoStack.push(log({ queue: 'verdict', item: id, action: 'hold_one_by_one', claim_id: x.claimId, round: x.round }));
+      undoStack.push(log({ queue: 'verdict', item: id, action: 'hold_one_by_one', claim_id: x.claimId, round: x.round, ...metaFields(meta) }));
     }
     // The page's seconds are shared over the lines that will be written (review point 5): those still listed and
     // showing what C would publish now. A line refused later by the ledger itself keeps no seconds back.
@@ -1417,7 +1441,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
       const item = String(line?.item ?? '');
       try {
         if (!listed.has(item)) throw new DeskError('not unanimous any more, or not every juror voted, or a check stops it; review it one by one');
-        verdictAction({ item, action: 'confirm', round: line?.round ?? null, shown: typeof line?.shown === 'string' ? line.shown : null, seconds: share });
+        verdictAction({ item, action: 'confirm', round: line?.round ?? null, shown: typeof line?.shown === 'string' ? line.shown : null, seconds: share, meta });
         written.push(item);
       } catch (error) {
         refused.push({ item, why: error.message });
@@ -1430,6 +1454,180 @@ ${p.pack.claim?.quote_original}`) ?? [];
       + (moved ? ` ${moved}.` : '')
       + (refused.length ? ` ${refused.length} refused and still in the queue: ${refused.map((r) => `${name(r.item)}: ${r.why}`).join('; ')}` : '');
     return { written, refused, toast: toastText };
+  }
+
+  // ------------------------------------------------ decision 0037: split verdicts in groups
+
+  /** The group of a split item ({ group, majority }), or null: not split, or a kind that is never batched (point 3). */
+  function splitGroupOf(view) {
+    const sp = view.direct || view.round === null ? null : splitPattern(view.valid);
+    return sp?.pattern ? { group: `${view.batch}|${sp.pattern}`, majority: sp.majority } : null;
+  }
+  /**
+   * The group of an item that is a member of it now: groupable, not a published correction, not pulled out, and its
+   * majority verdict passes every check. A workspace verdict other than the majority's does not take it out here: at a
+   * decision that is the founder's own choice on this item (adopted at the desk, then C), which is what changes a sample.
+   */
+  function memberSplit(view) {
+    const sp = splitGroupOf(view);
+    if (!sp || view.published > 0) return null;
+    const actions = deskActions();
+    if (actions.held.has(view.id)) return null;
+    return choicesOf(view, actions, worldKey()).find((c) => c.verdict === sp.majority)?.canConfirm ? sp : null;
+  }
+  const groupId = (key) => `g${sha256Of(Buffer.from(key, 'utf8')).slice(0, 12)}`;
+
+  /** The item as it would be after adopting vote n: rolled back, so nothing is written. */
+  function adoptedView(view, n, actions, world) {
+    const entry = { claim: view.ws.claim, p: view.p, round: view.round, roundId: view.roundId };
+    return preview(db, () => {
+      applyVote(view.p, view.claimId, n, view.round);
+      return verdictView(entry, actions, world, { fresh: true });
+    });
+  }
+  /**
+   * Per verdict the jurors gave: the first valid vote with it, and what adopting it then confirming would publish
+   * (`shown`, the same hash C checks) and whether every check of the confirm path would let it through.
+   */
+  // claim id -> { key, value }: the base view's cache key and the publishers ticked, everything an adopted view reads.
+  const choicesCache = new Map();
+  function choicesOf(view, actions, world) {
+    const base = viewCache.get(view.claimId)?.key;
+    const key = base ? `${base}|${[...actions.ticked].sort().join(',')}` : null;
+    const hit = choicesCache.get(view.claimId);
+    if (key && hit?.key === key) return hit.value;
+    const out = [];
+    // A verdict of this round already in the workspace (adopted, or edited at the desk) is confirmed as it is.
+    const kept = view.ws.verdict && !view.stale ? view.ws.verdict.verdict : null;
+    for (const v of view.valid) {
+      if (out.some((c) => c.verdict === v.vote.verdict)) continue;
+      if (v.vote.verdict === kept) {
+        out.push({ verdict: kept, vote: null, shown: view.shown, canConfirm: view.canConfirm, stops: view.stops });
+        continue;
+      }
+      try {
+        const after = adoptedView(view, v.n, actions, world);
+        out.push({ verdict: v.vote.verdict, vote: v.n, shown: after.shown, canConfirm: after.canConfirm, stops: after.stops });
+      } catch (error) {
+        out.push({ verdict: v.vote.verdict, vote: v.n, shown: null, canConfirm: false, stops: [error.message] });
+      }
+    }
+    if (key) choicesCache.set(view.claimId, { key, value: out });
+    return out;
+  }
+
+  /**
+   * Decision 0037 points 2 to 4: the split items of the queue, grouped by batch and pattern (majority verdict and
+   * minority votes), or listed one by one with the reason. A group's samples are its first two items (all when it has
+   * two or fewer); the founder's decisions on items of the group are read from the log (the `split` field), so they hold
+   * after a restart. Once every sample was confirmed with the majority verdict, the rest can be published by majority;
+   * a sample confirmed with another verdict, sent back or rejected puts the whole group back to one by one.
+   */
+  function splitGroups() {
+    const entries = readActions(logPath);
+    const actions = deskActions(entries);
+    const world = worldKey();
+    const { items } = verdictQueue();
+    const decided = new Map();
+    for (const e of actions.effective) {
+      if (!e.split?.group || e.majority_batch || !['confirm', 'send_back', 'reject_claim'].includes(e.action)) continue;
+      const d = decided.get(e.split.group) ?? { agreed: 0, changed: null };
+      if (e.action === 'confirm' && e.split.verdict === e.split.majority) d.agreed++;
+      else d.changed ??= e;
+      decided.set(e.split.group, d);
+    }
+    const byKey = new Map();
+    const oneByOne = [];
+    for (const x of [...items].sort((a, b) => a.claimId - b.claimId)) {
+      const sp = x.direct || x.round === null ? null : splitPattern(x.valid);
+      if (!sp) continue;
+      const minority = x.valid.filter((v) => v.vote.verdict !== sp.majority).map((v) => v.vote);
+      const one = (why) => oneByOne.push({ item: x, why, minority });
+      if (sp.why) { one(sp.why); continue; }
+      if (actions.held.has(x.id)) { one('pulled out of its group for one-by-one review'); continue; }
+      // As in the unanimous list (0027 review point 2): a correction of a published verdict is reviewed one by one.
+      if (x.published > 0) { one('a correction of a published verdict'); continue; }
+      if (x.ws.verdict && !x.stale && x.ws.verdict.verdict !== sp.majority) { one('a verdict other than the majority’s is in the workspace (adopted or edited at the desk)'); continue; }
+      const choices = choicesOf(x, actions, world);
+      const majority = choices.find((c) => c.verdict === sp.majority);
+      if (!majority.canConfirm) { one(`a check stops the majority verdict: ${majority.stops.join('; ')}`); continue; }
+      const key = `${x.batch}|${sp.pattern}`;
+      const g = byKey.get(key) ?? { key, id: groupId(key), batch: x.batch, majority: sp.majority, minority: sp.minority, members: [] };
+      g.members.push({ item: x, choices, majority, minority });
+      byKey.set(key, g);
+    }
+    const groups = [];
+    for (const g of byKey.values()) {
+      const d = decided.get(g.key) ?? { agreed: 0, changed: null };
+      if (d.changed) {
+        for (const m of g.members) oneByOne.push({ item: m.item, why: `a sample of its group was ${d.changed.action === 'confirm' ? 'confirmed with another verdict' : 'sent back or rejected'} (${String(d.changed.at).slice(0, 10)})`, minority: m.minority });
+        continue;
+      }
+      const needed = Math.min(2, d.agreed + g.members.length);
+      const pending = Math.max(0, needed - d.agreed);
+      const samples = g.members.slice(0, pending);
+      const rest = g.members.slice(pending);
+      groups.push({ key: g.key, id: g.id, batch: g.batch, majority: g.majority, minority: g.minority, agreed: d.agreed, needed, samples, rest, ready: pending === 0 && rest.length > 0 });
+    }
+    return { groups, oneByOne };
+  }
+
+  /**
+   * Adopts the first valid vote with `verdict` and confirms, through verdictAction (same checks, same ledger entry,
+   * confirmed by the founder). `shown` is what the page showed would be published; anything else is refused before
+   * anything is written.
+   */
+  function adoptAndConfirm({ item, verdict, round, shown, seconds = null, meta = null, note = null }) {
+    const view = findVerdict(item);
+    if (view.round === null || Number(round) !== view.round) throw new DeskError(`new votes arrived (round ${view.round}) since the page was made (round ${round ?? 'none'})`);
+    if (!splitPattern(view.valid)) throw new DeskError('not a split item');
+    const c = choicesOf(view, deskActions(), worldKey()).find((x) => x.verdict === verdict);
+    if (!c) throw new DeskError(`no juror voted ${verdict} for this item`);
+    if (c.shown !== shown) throw new DeskError('the item changed since the page was made: what would be published is not what the page showed');
+    if (!c.canConfirm) throw new DeskError(`cannot confirm: ${c.stops.join('; ')}`);
+    // One transaction: if the confirm is refused, the adopted vote is not kept. Only the confirm line is logged; it names
+    // the vote adopted (null: the workspace verdict was confirmed as it is).
+    return inTransaction(db, () => {
+      if (c.vote !== null) applyVote(view.p, view.claimId, c.vote, view.round);
+      return verdictAction({ item, action: 'confirm', round: view.round, shown, seconds, meta, note, adoptedVote: c.vote });
+    });
+  }
+
+  /**
+   * Decision 0037 point 2: publishes the rest of a group by majority, once its samples were confirmed with the majority
+   * verdict. `lines` are [{ item, round, shown }] as the page showed them (shown: after adopting the majority vote);
+   * `unticked` are rest items pulled out: they are logged as held and reviewed one by one.
+   */
+  function publishRestByMajority({ group, lines, unticked = [], meta = null }) {
+    if (!Array.isArray(lines) || !Array.isArray(unticked)) throw new DeskError('items must be a list');
+    const g = splitGroups().groups.find((x) => x.id === group);
+    if (!g) throw new DeskError('this group has no items to publish by majority now (it changed, or a sample was changed or sent back)');
+    if (!g.ready) throw new DeskError(`first confirm the group's ${g.needed} sample item(s) with the majority verdict (${g.agreed} done)`);
+    const rest = new Map(g.rest.map((m) => [m.item.id, m]));
+    const held = [];
+    for (const id of new Set(unticked.map(String))) {
+      const m = rest.get(id);
+      if (!m) continue;
+      undoStack.push(log({ queue: 'verdict', item: id, action: 'hold_one_by_one', claim_id: m.item.claimId, round: m.item.round, ...metaFields(meta) }));
+      held.push(id);
+    }
+    const written = [];
+    const refused = [];
+    for (const line of lines) {
+      const item = String(line?.item ?? '');
+      try {
+        if (held.includes(item)) throw new DeskError('pulled out for one-by-one review');
+        if (!rest.has(item)) throw new DeskError('not in the rest of this group any more; review it one by one');
+        adoptAndConfirm({ item, verdict: g.majority, round: line?.round ?? null, shown: typeof line?.shown === 'string' ? line.shown : null, meta: { ...meta, majority_batch: true } });
+        written.push(item);
+      } catch (error) {
+        refused.push({ item, why: error.message });
+      }
+    }
+    const toastText = `Published ${written.length} of ${lines.length} item${lines.length === 1 ? '' : 's'} by majority; each is a ledger entry confirmed by you.`
+      + (held.length ? ` ${held.length} moved to the one-by-one queue.` : '')
+      + (refused.length ? ` ${refused.length} refused and still in the queue: ${refused.map((r) => `item #${r.item.replace(/^c/, '')}: ${r.why}`).join('; ')}` : '');
+    return { written, refused, held, toast: toastText };
   }
 
   /** Review blocker 1: called when a verdict page is served; tooSoon() refuses C or the bulk button within MIN_PAGE_MS. */
@@ -1875,6 +2073,12 @@ ${p.pack.claim?.quote_original}`) ?? [];
       id: x.id, claimId: x.claimId, round: x.round, shown: x.shown, speaker: subjectName(x.ws.claim), quote: x.ws.claim.quote_original,
       lang: x.ws.claim.lang, verdict: x.after.state.verdict.verdict, waived: x.waived,
     }));
+    const line = (x) => ({ id: x.id, claimId: x.claimId, speaker: subjectName(x.ws.claim), quote: x.ws.claim.quote_original, lang: x.ws.claim.lang });
+    const groups = splitGroups().groups.filter((g) => g.batch === current).map((g) => ({
+      id: g.id, majority: g.majority, minority: g.minority, agreed: g.agreed, needed: g.needed, ready: g.ready,
+      samples: g.samples.map((m) => line(m.item)),
+      rest: g.rest.map((m) => ({ ...line(m.item), round: m.item.round, shown: m.majority.shown, minority: m.minority.map((v) => ({ provider: v.provider, verdict: v.verdict, reasoning: v.reasoning })) })),
+    }));
     const subject = chosen ? db.prepare('SELECT * FROM subjects WHERE id = ?').get(chosen.ws.claim.subject_id) : null;
     const origin = chosen ? sourceRow(chosen.ws.claim.source_id) : null;
     const sources = new Map();
@@ -1889,19 +2093,30 @@ ${p.pack.claim?.quote_original}`) ?? [];
       viewNonce: chosen && nonce ? newViewNonce(chosen.claimId, chosen.round) : null, standard: loadStandard(),
       position: at >= 0 ? { n: at + 1, of: oneByOne.length } : null, unlinked: vq.unlinked,
       onlySkipped: oneByOne.length > 0 && oneByOne.every((x) => x.skippedAt),
-      batches, batch: current, unanimous,
+      batches, batch: current, unanimous, groups,
     });
   }
 
   return {
     candidateQueue, candidateView: (id) => findCandidate(id), verdictQueue, verdictView: (id) => findVerdict(id),
-    candidateAction, verdictAction, confirmUnanimous, pageServed, checkNotTooSoon, undo, today, candidatePage, verdictPage,
+    candidateAction, verdictAction, confirmUnanimous, splitGroups, adoptAndConfirm, publishRestByMajority, pageServed, checkNotTooSoon, undo, today, candidatePage, verdictPage,
     adminAction, adminPage, adminSearch: (q) => adminSearch(q, deskActions()),
     setToast: (text, queue) => { toast = text ? { text, queue } : null; },
     beginWrite,
     markOpened,
     sourceRow,
   };
+}
+
+// Decision 0037 point 6: what a review-page answer adds to the log lines it causes; nothing else passes.
+function metaFields(meta) {
+  const out = {};
+  if (!meta || typeof meta !== 'object') return out;
+  if (meta.via === 'review-page') out.via = 'review-page';
+  if (typeof meta.clicked_at === 'string') out.clicked_at = meta.clicked_at;
+  if (typeof meta.answer_id === 'string') out.answer_id = meta.answer_id;
+  if (meta.majority_batch === true) out.majority_batch = true;
+  return out;
 }
 
 function checkReason(reason, note, { needsNote }) {
@@ -2107,6 +2322,16 @@ function handlePost(desk, path, body, res) {
     desk.setToast(r.toast, 'verdict');
     return sendJson(res, 200, { ok: true, toast: r.toast, written: r.written, refused: r.refused, next: '/verdicts' });
   }
+  if (path === '/api/majority-batch') {
+    // Decision 0037: the rest of a group, each adopted from a majority juror and confirmed through the same path as C.
+    if (!Array.isArray(body.items)) throw new DeskError('items must be a list');
+    desk.checkNotTooSoon();
+    const lines = body.items.map((x) => ({ item: String(x?.item ?? ''), round: x?.round ?? null, shown: typeof x?.shown === 'string' ? x.shown : null }));
+    const unticked = Array.isArray(body.unticked) ? body.unticked.map((x) => String(x)) : [];
+    const r = desk.publishRestByMajority({ group: String(body.group ?? ''), lines, unticked });
+    desk.setToast(r.toast, 'verdict');
+    return sendJson(res, 200, { ok: true, toast: r.toast, written: r.written, refused: r.refused, next: '/verdicts' });
+  }
   if (path === '/api/undo') {
     const r = desk.undo();
     desk.setToast(r.toast, r.queue);
@@ -2146,6 +2371,16 @@ function latest(dir, re) {
   return names.length ? join(dir, names.at(-1)) : null;
 }
 
+/** The desk's pack folders: those given, else every packs-* folder under data/candidates. */
+export function defaultPackDirs(given) {
+  return given?.map((d) => resolve(d))
+    ?? (existsSync(DEFAULT_CANDIDATES_DIR) ? readdirSync(DEFAULT_CANDIDATES_DIR).filter((f) => /^packs-/.test(f)).map((f) => join(DEFAULT_CANDIDATES_DIR, f)) : []);
+}
+/** The desk's review file: the one given, else the newest review-*.json under data/candidates. */
+export function defaultReviewPath(given) {
+  return given ? resolve(given) : latest(DEFAULT_CANDIDATES_DIR, /^review-.*\.json$/);
+}
+
 async function main(argv) {
   const { values, positionals } = parseArgs({
     args: argv, allowPositionals: true,
@@ -2154,7 +2389,7 @@ async function main(argv) {
       db: { type: 'string' }, log: { type: 'string' },
     },
   });
-  const reviewPath = values.review ? resolve(values.review) : latest(DEFAULT_CANDIDATES_DIR, /^review-.*\.json$/);
+  const reviewPath = defaultReviewPath(values.review);
   // --db and --log point the desk at another database and log (e.g. a copy for testing); default data/.
   const db = values.db ? openDatabase(resolve(values.db)) : openDatabase();
   const logPath = values.log ? resolve(values.log) : DEFAULT_LOG_PATH;
@@ -2175,8 +2410,7 @@ async function main(argv) {
     }
     return;
   }
-  const packDirs = values.packs?.map((d) => resolve(d))
-    ?? (existsSync(DEFAULT_CANDIDATES_DIR) ? readdirSync(DEFAULT_CANDIDATES_DIR).filter((f) => /^packs-/.test(f)).map((f) => join(DEFAULT_CANDIDATES_DIR, f)) : []);
+  const packDirs = defaultPackDirs(values.packs);
   const desk = createDesk({ db, reviewPath, packDirs, logPath });
   // Read and check every pack once before the address is printed, so the first page is as fast as the rest
   // (about 12 s for 500 packs on this machine; afterwards only changed files are read again).

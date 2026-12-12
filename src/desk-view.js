@@ -593,10 +593,33 @@ function unanimousCard(list = []) {
 </section>`;
 }
 
+/**
+ * Decision 0037: the split items of the batch, grouped by pattern. A group's samples are reviewed one by one as usual;
+ * once each was confirmed with the majority verdict, one button publishes the ticked rest by majority. Each rest line
+ * shows the minority juror's reason, so a doubtful item can be unticked and reviewed one by one.
+ */
+function groupsCard(groups = []) {
+  if (!groups.length) return '';
+  const short = (q) => (q.length > QUOTE_CHARS ? `${q.slice(0, QUOTE_CHARS).trimEnd()}…` : q);
+  const who = (x) => `<b>${esc(x.speaker)}</b> · <q lang="${esc(x.lang)}">${esc(short(x.quote))}</q>`;
+  const group = (g) => `<div class="split-group" data-group="${esc(g.id)}">
+<h3>${verdictChip(g.majority)} by majority, minority ${g.minority.map((v) => verdictChip(v)).join(' ')}: ${esc(g.samples.length + g.rest.length)} item(s)</h3>
+<p class="muted">Samples: ${esc(g.agreed)} of ${esc(g.needed)} confirmed with the majority verdict.${g.samples.length ? ` Review one by one: ${g.samples.map((x) => `<a href="/verdicts?item=${esc(encodeURIComponent(x.id))}">item #${esc(x.claimId)}</a>`).join(', ')}.` : ''}</p>
+${g.rest.length ? `<ul class="unanimous-list">${g.rest.map((x) => `<li><label><input type="checkbox" name="majority-rest" value="${esc(x.id)}" data-round="${esc(x.round)}" data-shown="${esc(x.shown)}" checked> ${who(x)}</label> <a href="/verdicts?item=${esc(encodeURIComponent(x.id))}">look at it</a>${x.minority.map((v) => `<br><span class="muted">Minority (${esc(v.provider)}, ${esc(label('verdict', v.verdict))}): ${esc(v.reasoning ?? '')}</span>`).join('')}</li>`).join('')}</ul>
+<p class="form-error" role="alert" hidden></p>
+<button type="button" data-majority-batch="${esc(g.id)}" class="primary"${g.ready ? '' : ' disabled'}>Publish rest by majority (<span data-bulk-n>${esc(g.rest.length)}</span>)</button>${g.ready ? '' : ' <span class="muted">Confirm the samples with the majority verdict first.</span>'}` : ''}
+</div>`;
+  return `<section class="card unanimous split-groups" aria-labelledby="groups-title">
+<h2 id="groups-title">Split verdicts by pattern (decision 0037)</h2>
+<p class="muted">Untick a line to review that item one by one. Each published item is written to the ledger at once, as confirmed by you.</p>
+${groups.map(group).join('')}
+</section>`;
+}
+
 export function renderVerdictPage(d) {
   const v = d.view;
   const unlinked = d.unlinked.length ? `<details class="muted"><summary>${d.unlinked.length} evidence pack(s) without a workspace item</summary><ul>${d.unlinked.map((u) => `<li><span class="mono">${esc(u.path)}</span>: ${esc(u.why)}</li>`).join('')}</ul></details>` : '';
-  const top = `${batchNav(d.batches, d.batch)}${unanimousCard(d.unanimous)}`;
+  const top = `${batchNav(d.batches, d.batch)}${unanimousCard(d.unanimous)}${groupsCard(d.groups)}`;
   if (!v) {
     const none = d.unanimous?.length ? 'Nothing else in this batch to review one by one.' : `No verdicts waiting in this batch. Today: ${d.today.confirmed} confirmed, ${d.today.sentBack} sent back.`;
     const body = `<div class="panel"><p>${none}</p><p class="muted">${d.counts.candidates} flagged candidates left: press ${kbd('Q')} to switch.</p></div>${unlinked}${actionsBar([button({ key: 'Q', text: 'Candidates', href: '/candidates' }), button({ key: 'Z', text: 'Undo', undo: true, spacer: true })])}`;

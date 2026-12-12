@@ -187,6 +187,32 @@
     });
   }
 
+  /** Decision 0037: a group's "publish rest by majority" button; unticked lines go to the one-by-one queue. Click only, no key. */
+  function wireMajorityBatch() {
+    for (const button of document.querySelectorAll('button[data-majority-batch]')) {
+      const box = button.closest('[data-group]');
+      const boxes = () => [...box.querySelectorAll('input[type=checkbox][name="majority-rest"]')];
+      for (const b of boxes()) b.addEventListener('change', () => {
+        const n = button.querySelector('[data-bulk-n]');
+        if (n) n.textContent = String(boxes().filter((x) => x.checked).length);
+      });
+      button.addEventListener('click', async () => {
+        if (tooSoon()) return;
+        const all = boxes();
+        const items = all.filter((b) => b.checked).map((b) => ({ item: b.value, round: Number(b.dataset.round), shown: b.dataset.shown }));
+        const unticked = all.filter((b) => !b.checked).map((b) => b.value);
+        const r = await post('/api/majority-batch', { group: button.dataset.majorityBatch, items, unticked });
+        if (!r) return;
+        if (r.error) {
+          const slot = box.querySelector('.form-error');
+          if (slot) { slot.textContent = r.error; slot.hidden = false; } else toast(r.error, { error: true });
+          return;
+        }
+        await go(r.next);
+      });
+    }
+  }
+
   // ---- Admin (design/desk-admin.md): writes go to /api/admin. The final withdrawal buttons have no key and are armed
   // here: both reasons filled and different, a reason picked, and for a subject the number of items typed (§5, §6.3).
   const BLANK = /[\s\u00AD\u115F\u180E\u200B-\u200F\u2060\u2800\u3164\uFEFF]/gu;
@@ -318,6 +344,7 @@
       a.addEventListener('click', (ev) => { ev.preventDefault(); go(a.getAttribute('href')); });
     }
     wireBulk();
+    wireMajorityBatch();
     const mark = document.querySelector('.source-text mark');
     if (mark) {
       const box = mark.closest('.source-text');
