@@ -3,186 +3,426 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KANVERIFY roadmap</title>
-<meta name="claude:search" content="A six-month roadmap for a promise and prediction checking project, December 2026 to June 2027. It shows a timeline of eight work blocks, dated gates with what is cut if missed, the deadlines that drive the work, and the decisions waiting for the founder. Deep green header with a horizontal timeline, like a transit authority plan.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<title>KANVERIFY roadmap: what to decide</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1714);--ink:light-dark(#10201c,#e8f0ec);--mute:light-dark(#4a5d57,#9fb3ab);--line:light-dark(#d8e3de,#25352f);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--panel:light-dark(#f3f8f1,#13201c)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
-h1{font-size:clamp(32px,6vw,52px)}h2{font-size:clamp(24px,3.6vw,34px);margin-bottom:16px}h3{font-size:19px;margin-bottom:6px}
-.w{max-width:1240px;margin:0 auto;padding:0 20px}
-header{background:var(--g);color:#fff;padding:36px 0 30px}
-header p{max-width:68ch;color:var(--lime);margin:12px 0 0}
-.st{display:inline-block;background:var(--coral);color:#1b0b07;font-weight:600;font-size:13px;padding:3px 10px;border-radius:99px;margin-bottom:14px}
-nav{position:sticky;top:0;z-index:5;background:var(--g);border-top:1px solid #0b5c50}
-nav .w{display:flex;gap:18px;overflow-x:auto;padding-block:10px}nav a{color:var(--lime);text-decoration:none;font-size:14px;flex:none;font-weight:500}
-section{padding:40px 0;border-bottom:1px solid var(--line)}
-.tl{margin-top:26px;background:#003a32;border-radius:12px;padding:18px 16px 12px}
-.months{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:12px;color:var(--lime);opacity:.85;margin-bottom:8px}
-.track{position:relative;height:auto}
-.row{position:relative;height:34px;margin-bottom:6px}
-.bar{position:absolute;top:0;height:34px;border-radius:6px;background:var(--lime);color:#0c2a24;font-size:12.5px;font-weight:600;padding:0 8px;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
-.bar.hot{background:var(--coral);color:#1b0b07}
-.marks{position:relative;height:46px;margin-top:6px}
-.mk{position:absolute;top:0;transform:translateX(-50%);font-size:11.5px;color:#fff;text-align:center;width:70px}
-.mk i{display:block;width:2px;height:12px;background:var(--coral);margin:0 auto 3px}
-.mk.big{font-weight:700;color:var(--coral)}
-.five{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
-.five div{background:var(--panel);border-radius:10px;padding:16px}
-.five b{display:block;font-family:"Inter Tight";font-size:18px;margin-bottom:4px}
-.five span{color:var(--mute);font-size:15px}
-.big13{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;background:var(--g);color:#fff;border-radius:12px;padding:22px}
-.big13 .n{font-family:"Inter Tight";font-size:clamp(52px,10vw,88px);font-weight:700;color:var(--coral);line-height:1}
-.big13 p{margin:6px 0 0;color:var(--lime)}
-.split{display:flex;height:16px;border-radius:99px;overflow:hidden;margin-top:12px;max-width:520px}
-.split span{display:block;height:100%}
-.blocks{display:grid;gap:12px}
-.blk{display:grid;grid-template-columns:150px 1fr;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
-.blk .d{font-weight:600;color:var(--g)}:root[data-theme=dark] .blk .d{color:var(--lime)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .blk .d{color:var(--lime)}}
-.blk ul{margin:6px 0 0;padding-left:18px}.blk li{margin:2px 0}
-.blk .ft{font-size:14px;color:var(--mute);margin-top:6px}
-@media(max-width:640px){.blk{grid-template-columns:1fr;gap:4px}.big13{grid-template-columns:1fr}}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:13px;color:var(--mute);font-weight:600}
-.dis{color:var(--coral);font-weight:700}
+:root{
+  color-scheme:light dark;
+  --bg:#f7f6f3;--surface:#ffffff;--ink:#1c1c1a;--ink-2:#4a4945;--rule:#dcd9d2;--edge:#85827a;--tint:#eeece7;
+  --accent:#1d4f7a;--measurable:#abc7e3;--vague:#d8d4ca;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#171716;--surface:#1f1f1d;--ink:#e8e6e1;--ink-2:#bdbab3;--rule:#353430;--edge:#7f7c75;--tint:#272725;
+  --accent:#9cc2e5;--measurable:#2f4964;--vague:#47453f}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{max-width:44rem;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.2;margin:0;font-weight:650}
+h1{font-size:clamp(28px,6vw,40px)}
+h2{font-size:clamp(24px,4.5vw,30px);margin-bottom:8px}
+h3{font-size:20px}
+p{margin:.5em 0}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mute{color:var(--ink-2)}
+.small{font-size:16px}
+.label{display:inline-block;font-size:14px;font-weight:600;letter-spacing:.02em;color:var(--ink-2);text-transform:uppercase}
+.chip{display:inline-block;font-size:14px;font-weight:600;padding:1px 9px;border:1px solid var(--edge);border-radius:99px;background:var(--tint);margin-left:6px;white-space:nowrap}
+
+header{padding:36px 0 28px;border-bottom:1px solid var(--rule)}
+.status{font-size:15px;color:var(--ink-2);margin-bottom:14px}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:18px 18px 14px;margin-top:16px}
+.card h3{margin-bottom:4px}
+.id{font-size:15px;font-weight:600;color:var(--ink-2);margin-right:6px}
+.opts{list-style:none;margin:10px 0 0;padding:0}
+.opts li{padding:8px 0;border-top:1px solid var(--rule)}
+.opts li:first-child{border-top:0}
+.opts b{display:inline-block;min-width:1.6em}
 .rec{font-weight:600}
-.pub{background:var(--panel);border-radius:12px;padding:22px;max-width:780px}
-.pub h3{margin-top:14px}.pub ul{padding-left:18px}
-.note{font-size:14px;color:var(--mute)}
-.dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;counter-reset:d}
-.dg li{list-style:none;background:var(--panel);border-radius:10px;padding:14px}
-.dg{padding:0;margin:0}
-footer{padding:28px 0 40px;color:var(--mute);font-size:14px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+.why{margin-top:8px}
+.differ{margin-top:12px;padding-left:12px;border-left:3px solid var(--edge);font-size:16px}
+.differ .label{display:block;font-size:13px}
+.next{margin-top:22px;display:grid;gap:10px}
+.next p{margin:0}
+
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav .w{display:flex;gap:22px;overflow-x:auto;padding-block:12px}
+nav a{flex:none;font-size:16px;font-weight:600;text-decoration:none}
+
+section{padding:36px 0;border-bottom:1px solid var(--rule)}
+.group{margin-top:28px}
+.group>h3{font-size:18px;color:var(--ink-2);margin-bottom:0}
+details.group>summary{cursor:pointer;font-size:18px;font-weight:600;color:var(--ink-2);padding:6px 0}
+details.group>summary:focus-visible{outline:2px solid var(--accent)}
+
+.tl{list-style:none;margin:20px 0 0;padding:0}
+.tl>li{position:relative;padding:0 0 28px 26px;border-left:2px solid var(--rule);margin-left:6px}
+.tl>li:last-child{border-left-color:transparent}
+.tl>li::before{content:"";position:absolute;left:-8px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--ink-2)}
+.tl>li.key::before{background:var(--ink)}
+.when{font-weight:650;font-size:17px}
+.tl h3{margin:2px 0 6px}
+.tl ul{margin:6px 0 0;padding-left:20px}
+.tl ul li{margin:3px 0}
+.cut{margin-top:10px;background:var(--tint);border-radius:8px;padding:10px 12px;font-size:16px}
+.cut .label{display:block;font-size:13px;margin-bottom:2px}
+
+.big{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;margin-top:12px}
+.big .n{font-size:clamp(56px,14vw,84px);font-weight:700;line-height:1}
+.split{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:14px 0 6px;border:1px solid var(--edge)}
+.split span{display:block;height:100%}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:16px}
+.legend i{display:inline-block;width:12px;height:12px;border:1px solid var(--edge);border-radius:2px;margin-right:6px;vertical-align:-1px}
+.q{font-size:21px;font-weight:600;margin-top:18px}
+.due{list-style:none;padding:0;margin:10px 0 0}
+.due li{padding:10px 0;border-top:1px solid var(--rule)}
+.due .when{display:block}
+footer{padding:28px 0 48px;font-size:16px;color:var(--ink-2)}
+code{font-size:15px}
+
+@media (min-width:1024px){
+  .w{max-width:64rem}
+  header .pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .group .cards{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}
+  .tl,.may{max-width:44rem}
+}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+
 <header><div class="w">
-<span class="st">Final draft of the meeting · nothing decided until you answer</span>
-<h1>Six months built around one date: 13 May 2027</h1>
-<p>Roadmap from 12 December 2026 to 30 June 2027, written by three agents (communication, web research, coordination) over three rounds. Quiet launch around 23 December, then everything prepares for the end of Macron's term, when 147 recorded promises fall due.</p>
-<div class="tl" aria-label="Timeline">
-<div class="months"><span>Dec</span><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span></div>
-<div class="track" id="track"></div>
-<div class="marks" id="marks"></div>
+<p class="status">Roadmap 12 Dec 2026 – 30 Jun 2027 · draft for your decisions · revised 12 Dec 2026 after Codex's review (decision 0041)</p>
+<h1>By 15 December, please decide two things</h1>
+
+<div class="pair">
+<div class="card">
+<h3><span class="id">F2</span>How many hours a week can you give?</h3>
+<ul class="opts">
+<li><b>2 h</b></li>
+<li><b>3 h</b> <span class="chip">Recommended</span><br><span class="mute small">Plan on 3 hours; adjust on 31 January from the measurement.</span></li>
+<li><b>5 h</b></li>
+</ul>
+<p class="why mute small">After 13 May, keep three more weeks at about 5 hours a week.</p>
+</div>
+
+<div class="card">
+<h3><span class="id">F8</span>How should the site launch?</h3>
+<ul class="opts">
+<li><b>A</b> Quietly, around 23 December, before the lawyer's answer, written down as an accepted risk. <span class="chip">Recommended</span></li>
+<li><b>B</b> After the lawyer's answer.</li>
+<li><b>C</b> Wait for May.</li>
+</ul>
+<p class="why mute small">Even without promotion, a public site carries legal exposure: verdict labels sit under real names. Until you give the word, the site stays local.</p>
+<div class="differ"><span class="label">Where the sides differ</span>The coordinator recommends A as a written, accepted risk. Codex recommended B. Under 0041 no lawyer condition is added, so the choice stays yours.</div>
+</div>
+</div>
+
+<div class="next">
+<p><b>Next.</b> 22 December: claim volume and outreach (F3, F1, and five more).</p>
+<p><b>Six-month focus.</b> On 14 May, first explain which promises can be checked. At the end of June, report how far the checking got and what evidence is still missing.</p>
+<p class="mute small"><b>The lawyer, once.</b> The newsletter and public accounts wait for the lawyer's answer (F1, F7, G2b). The launch is F8, your choice, and is not tied to the answer.</p>
 </div>
 </div></header>
-<nav><div class="w"><a href="#plan">The plan</a><a href="#may">13 May</a><a href="#blocks">Blocks</a><a href="#gates">Gates</a><a href="#dates">Key dates</a><a href="#decide">Your decisions</a><a href="#dissent">Dissent</a><a href="#public">Public version</a></div></nav>
 
-<section id="plan"><div class="w">
-<h2>The plan in five lines</h2>
-<div class="five">
-<div><b>Launch quietly ~23 Dec</b><span>With the 93 items already confirmed; the home page leads with settled items. The lawyer question covers the site itself.</span></div>
-<div><b>Everything aims at 13 May</b><span>147 Macron items fall due. Packs pre-cut in March, dry run in April, verdicts from 14 May.</span></div>
-<div><b>People by deadline, not by name</b><span>10–15 new claims a week, at least 60% predictions, soonest-due first.</span></div>
-<div><b>Small, owned communication</b><span>Feed and personal emails first; newsletter and accounts only after the lawyer answers. You approve every item.</span></div>
-<div><b>Every gate has a cut</b><span>Nine gates, each with what gets dropped written in advance.</span></div>
-</div>
-<p class="note">Your time budget: about 3 hours a week (two desk sessions, two Mistral pastes, a few decisions). Only planned overrun: about 5 h a week for three weeks after 13 May, with new claims paused.</p>
-</div></section>
+<nav aria-label="Sections"><div class="w"><a href="#decisions">Decisions</a><a href="#progress">Progress and trade-offs</a><a href="#may">May feature</a></div></nav>
 
-<section id="may"><div class="w">
-<h2>The main event</h2>
-<div class="big13"><div class="n">147</div><div><h3 style="color:#fff">Macron items due 13 May 2027</h3>
-<p>75 measurable get a verdict after the deadline. 72 vague or hedged go through the phase-2 count. The 14 May lead piece is "N of 147 checkable, M not, and why", ready by end of February.</p>
-<div class="split" aria-label="75 measurable, 72 vague"><span style="width:51%;background:var(--lime)"></span><span style="width:49%;background:var(--coral)"></span></div>
-<p style="font-size:13px">Lime: 75 measurable · Coral: 72 vague or hedged</p></div></div>
-<h3 style="margin-top:26px">What else falls due</h3>
-<table class="stack"><thead><tr><th>Deadline</th><th>Items</th><th>Checked when</th></tr></thead><tbody id="watch"></tbody></table>
-</div></section>
+<main>
+<section id="decisions"><div class="w">
+<h2>Decisions, by due date</h2>
+<p class="mute small">15 December: F2 and F8, above. Recommendations are the coordinator's. Six decisions split the meeting; each has one line on where the sides differ.</p>
 
-<section id="blocks"><div class="w">
-<h2>Block by block</h2>
-<div class="blocks" id="blk"></div>
-</div></section>
-
-<section id="gates"><div class="w">
-<h2>Gates, and what is cut if missed</h2>
-<table class="stack"><thead><tr><th>Gate</th><th>Date</th><th>Test</th><th>If missed</th></tr></thead><tbody id="gt"></tbody></table>
-</div></section>
-
-<section id="dates"><div class="w">
-<h2>Key dates</h2>
-<p class="note">"By precedent" means inferred from last year. The coordinator re-checks unconfirmed rows on the first working day of each month.</p>
-<table class="stack"><thead><tr><th>Date</th><th>Event</th><th>Status</th></tr></thead><tbody id="kd"></tbody></table>
-</div></section>
-
-<section id="decide"><div class="w">
-<h2>16 decisions waiting for you</h2>
-<p class="note"><span class="dis">Disagreement</span> marks the six where the agents did not agree. Each recommendation is the coordinator's.</p>
-<table class="stack"><thead><tr><th>#</th><th>Decision</th><th>Recommendation</th><th>By</th></tr></thead><tbody id="dc"></tbody></table>
-</div></section>
-
-<section id="dissent"><div class="w">
-<h2>Dissent and risks</h2>
-<ul class="dg" id="ds"></ul>
-</div></section>
-
-<section id="public"><div class="w">
-<h2>Public version, for the site</h2>
-<p class="note">Draft for the public roadmap page (FR and EN). Two lines depend on your decisions F1 and F5; the "person confirms" line depends on F16. It goes online only on your word.</p>
-<div class="pub">
-<h3>Our roadmap, December 2026 – June 2027</h3>
-<p><b>What KANVERIFY does.</b> We record what public figures and governments said they would do, or said would happen, with a date. When the date passes, we check the outcome against original, archived sources. One set of rules applies to everyone. We report outcomes; we do not guess why anyone said what they said.</p>
-<p><b>How a verdict is made.</b> Up to three AI systems from different companies assess each item separately. A person then confirms or rejects their assessment. No system ever judges its own company's leaders. When the evidence does not settle a question, we say so, and we say what is missing. A good open question is a result too.</p>
-<h3>What we will do in the next six months</h3>
-<ul>
-<li><b>Check what falls due.</b> Items with deadlines at the end of 2026 will be checked once the official data is published, mostly in the first quarter of 2027.</li>
-<li><b>President Macron's 2022 programme (term ending May 2027).</b> After that date we will check the measurable commitments against official data, and show which are still under review. For commitments worded too vaguely to check, we will publish which ones can be checked, which cannot, and why.</li>
-<li><b>Add more people and more predictions.</b> Office-holders, scholars and commentators across regions and fields. Predictions will take a growing share. Most fall due after 2027; until then they show as pending.</li>
-<li><b>During the French election campaign</b> <i>[depends on F5]</i> we will apply the same pause to every French item, and explain it here. We do not record candidates' campaign promises.</li>
-<li><b>Open our method to checking.</b> Our method, sources and the votes behind each verdict are public. Corrections are published with the date and the reason.</li>
-<li><b>Report back.</b> At the end of June 2027 we will publish what we did, what we corrected and what we did not manage.</li>
+<div class="group">
+<h3>By 22 December</h3>
+<div class="cards">
+<div class="card">
+<h3><span class="id">F1</span>Promotion in phase 2</h3>
+<ul class="opts">
+<li><b>A</b> No outreach at all until phase 3.</li>
+<li><b>B</b> No paid promotion. Feed and about 20 personal feedback emails from January. Newsletter and public accounts only after the lawyer's answer. Phase-3 start decided internally on 15 April. <span class="chip">Recommended</span></li>
+<li><b>C</b> B, plus a fixed phase-3 start on 1 April.</li>
 </ul>
-<h3>What we will not do</h3>
-<ul><li>Publish a verdict that a person has not confirmed.</li><li>Rank people or countries against each other.</li><li>Record a claim without its original source.</li></ul>
+<p class="why mute small">"At least 3 readers a week" means nothing with zero outreach; a decision date keeps phase 3 from sliding without promising a start.</p>
+<div class="differ"><span class="label">Where the sides differ</span>The board says no promotion; comms says organic outreach from January.</div>
 </div>
+
+<div class="card">
+<h3><span class="id">F3</span>How many new claims</h3>
+<ul class="opts">
+<li><b>A</b> About 400.</li>
+<li><b>B</b> About 250.</li>
+<li><b>C</b> 10–15 a week, re-set on 31 January from the measured rate. <span class="chip">Recommended</span></li>
+</ul>
+<p class="why mute small">New claims cost desk time and split the jury more often.</p>
+<div class="differ"><span class="label">Where the sides differ</span>Research proposes about 400; coordination about 10 a week within 3 hours.</div>
+</div>
+
+<div class="card">
+<h3><span class="id">F4</span>Predictions share and near-term results</h3>
+<ul class="opts">
+<li><b>A</b> At least 70 % predictions, any deadline.</li>
+<li><b>B</b> Target 60 % predictions among new items. By 31 March, aim for 20 predictions not yet due when recorded and due by the end of 2027 at the latest. Retrospective items counted apart. If missed, report the shortfall; the source rule is not relaxed. <span class="chip">Recommended</span></li>
+<li><b>C</b> No share target.</li>
+</ul>
+<div class="differ"><span class="label">Where the sides differ</span>Research wants 70 %; coordination says most predictions fall due after 2027 and add "pending" pages, not results.</div>
+</div>
+
+<div class="card">
+<h3><span class="id">F7</span>Ask a lawyer about the site, newsletter and accounts</h3>
+<ul class="opts">
+<li><b>A</b> Yes, before any outbound item (about €200–500, or a law clinic). <span class="chip">Recommended</span></li>
+<li><b>B</b> No.</li>
+</ul>
+<p class="why mute small">Open point: A says "before any outbound item", while F1 B lets the feed and feedback emails start before the answer. If you choose A, say whether those count.</p>
+</div>
+
+<div class="card">
+<h3><span class="id">F9</span>Pace for the 144 search seats</h3>
+<ul class="opts">
+<li><b>A</b> All 144 by June.</li>
+<li><b>B</b> 48 first.</li>
+<li><b>C</b> Led by deadlines. <span class="chip">Recommended</span></li>
+</ul>
+<p class="why mute small">Seats are for searching, not a quota; one person may hold several.</p>
+</div>
+
+<div class="card">
+<h3><span class="id">F12</span>Financial market targets in scope</h3>
+<ul class="opts">
+<li><b>A</b> Yes.</li>
+<li><b>B</b> Not in this window. <span class="chip">Recommended</span></li>
+</ul>
+<p class="why mute small">Risk of a stock-tips scoreboard; revisit later.</p>
+</div>
+
+<div class="card">
+<h3><span class="id">F14</span>A Chinese-language site</h3>
+<ul class="opts">
+<li><b>A</b> Phase 3, after June. <span class="chip">Recommended</span></li>
+<li><b>B</b> Item pages from March.</li>
+</ul>
+<p class="why mute small">Recording Chinese officials and economists continues now either way.</p>
+</div>
+</div>
+</div>
+
+<details class="group">
+<summary>By 31 January · F13, F15</summary>
+<div class="cards">
+<div class="card">
+<h3><span class="id">F13</span>Medians and scenarios (e.g. <i>AI 2027</i>)</h3>
+<ul class="opts">
+<li><b>A</b> Record when the text has a dated yes/no statement. <span class="chip">Recommended</span></li>
+<li><b>B</b> Never.</li>
+</ul>
+</div>
+<div class="card">
+<h3><span class="id">F15</span>Stale rows in the PRINCIPLES.md table</h3>
+<ul class="opts">
+<li><b>Edit</b> Only you can. <span class="chip">Recommended</span></li>
+<li><b>Leave</b></li>
+</ul>
+</div>
+</div>
+</details>
+
+<details class="group">
+<summary>By 28 February · F6, F10, F16</summary>
+<div class="cards">
+<div class="card">
+<h3><span class="id">F6</span>Per-person scorecards</h3>
+<ul class="opts">
+<li><b>A</b> From 20 judged items, with the denominator.</li>
+<li><b>B</b> None in this window; item and person pages only. <span class="chip">Recommended</span></li>
+</ul>
+<p class="why mute small">A monthly balance report counts what is published instead. No person or country league table.</p>
+<div class="differ"><span class="label">Where the sides differ</span>Comms allows them from about 20 judged items; coordination and research say the sample is about 60 % Macron.</div>
+</div>
+<div class="card">
+<h3><span class="id">F10</span>Second transcription check</h3>
+<ul class="opts">
+<li><b>A</b> Build it before the term-end batch. <span class="chip">Recommended</span></li>
+<li><b>B</b> No.</li>
+</ul>
+<p class="why mute small">One garbled figure under a real name costs more than any hook gains.</p>
+</div>
+<div class="card">
+<h3><span class="id">F16</span>Automatic publication vs "a person confirms"</h3>
+<p class="mute small">Due by 28 February, and in any case before any public page says that a person confirms every verdict.</p>
+<ul class="opts">
+<li><b>A</b> The public line retires 0023; reviving it needs a new decision and a page change first. <span class="chip">Recommended</span></li>
+<li><b>B</b> Keep 0023 open; leave the line off the page.</li>
+</ul>
+<div class="differ"><span class="label">Where the sides differ</span>The public page promises a person confirms; 0023 (automatic publication) is decided but not built.</div>
+</div>
+</div>
+</details>
+
+<details class="group">
+<summary>By 31 March · F5</summary>
+<div class="cards">
+<div class="card">
+<h3><span class="id">F5</span>French items during the campaign</h3>
+<ul class="opts">
+<li><b>A</b> Publish as usual throughout.</li>
+<li><b>B</b> From the official campaign start to the second round, pause new outbound items and new verdicts on every French domestic item. The site stays online and says why. <span class="chip">Recommended</span></li>
+<li><b>C</b> Freeze French items from mid-March to 13 May.</li>
+</ul>
+<p class="why mute small">The campaign start is still to be checked on Légifrance.</p>
+<div class="differ"><span class="label">Where the sides differ</span>Comms wants a quiet period; research wants term-end verdicts after 13 May; coordination wants one term-end batch April–June.</div>
+</div>
+</div>
+</details>
+
+<details class="group">
+<summary>By 15 April · F11</summary>
+<div class="cards">
+<div class="card">
+<h3><span class="id">F11</span>Mistral pasted by hand</h3>
+<ul class="opts">
+<li><b>A</b> Keep. <span class="chip">Recommended until April</span></li>
+<li><b>B</b> Mistral API (small paid) from May.</li>
+</ul>
+<p class="why mute small">Decide on the measured paste time.</p>
+</div>
+</div>
+</details>
 </div></section>
 
-<footer><div class="w">Source: docs/roadmap/roadmap-2026-12-to-2027-06.md and the meeting notes in docs/roadmap/meeting/. Counts read from the local database on 11 December 2026.</div></footer>
+<section id="progress"><div class="w">
+<h2>Progress and trade-offs</h2>
+<p class="mute small">One timeline. Each step: when, what is delivered, and what we cut if it is not. New claims throughout: 10–15 a week until 31 January sets the measured rate; target 60 % predictions, soonest-due first.</p>
 
-<script>
-{
-const start=new Date(2026,11,1),end=new Date(2027,6,1),span=end-start;
-const pct=d=>((new Date(d)-start)/span*100);
-const B=[["1 · Launch","2026-12-12","2026-12-23"],["2 · Past-due items","2026-12-24","2027-01-10"],["3 · Data & measure","2027-01-11","2027-01-31"],["4 · Phase-2 count","2027-02-01","2027-02-28"],["5 · Term-end packs","2027-03-01","2027-03-31"],["6 · Dry run","2027-04-01","2027-04-30"],["7 · Term ends","2027-05-01","2027-06-13",1],["8 · Look back","2027-06-14","2027-06-30"]];
-const lanes=[[0,2,4,6],[1,3,5,7]];
-document.getElementById('track').innerHTML=lanes.map(l=>'<div class="row">'+l.map(i=>{const b=B[i];const L=pct(b[1]),W=pct(b[2])-L;return `<div class="bar${b[3]?' hot':''}" style="left:${L}%;width:${W}%" title="${b[0]}">${b[0]}</div>`}).join('')+'</div>').join('');
-const M=[["2026-12-15","Checkpoint"],["2026-12-23","Launch"],["2027-01-31","Gate G3"],["2027-03-09","Davidson"],["2027-04-15","Dry run"],["2027-05-13","13 May",1],["2027-06-30","G8"]];
-document.getElementById('marks').innerHTML=M.map(m=>`<div class="mk${m[2]?' big':''}" style="left:${Math.min(96,Math.max(4,pct(m[0])))}%"><i></i>${m[1]}</div>`).join('');
+<ol class="tl">
+<li class="key">
+<div class="when">12–23 December · about 4 h over two weeks</div>
+<h3>Checkpoint and launch readiness</h3>
+<ul>
+<li>Launch checklist green except the deploy, by 15 December.</li>
+<li>Home page leads with settled items, with one "what evidence is still missing" example beside them.</li>
+<li>Method note on vague statements; corrections page; batch P1 finished.</li>
+<li>Lawyer email drafted for you to send.</li>
+</ul>
+<div class="cut"><span class="label">If not, we cut</span>15 Dec, checklist not green: launch moves to 6 January, no new people until it passes. No word to deploy: the site stays local and communication stays in drafts.</div>
+</li>
 
-const W=[["Already past","23 items (14 predictions, 9 promises); 8 published","24 Dec – 31 Jan"],["31 Dec 2026","10 promises: Li Qiang ×5, Wang Yi, Merz, Takaichi, Zhao Leji, Musk (Starship)","January; Li Qiang in two steps (~19 Jan, ~28 Feb)"],["9 Mar 2027","Davidson, Taiwan threat (prediction)","10–31 March"],["30 Apr 2027","Healey, UK tax: check the Budget 2026 rates first","May"],["13 May 2027","Macron: 75 measurable + 72 vague","Packs by 31 Mar, dry run by 15 Apr, verdicts 14 May – 30 Jun"]];
-document.getElementById('watch').innerHTML=W.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('');
+<li>
+<div class="when">24 December – 10 January · 3 h a week</div>
+<h3>Quiet weeks, past-due items</h3>
+<ul>
+<li>At least 15 past-due items confirmed; Musk's Starship item after 1 January.</li>
+<li>Weekly "due within 60 days" list, weekly backup, monthly cost line.</li>
+<li>Monthly balance report set up: new public items by topic, country and side, with the number of distinct speakers.</li>
+</ul>
+<div class="cut"><span class="label">If not, we cut</span>Nothing. The step may slip by one week for the holidays.</div>
+</li>
 
-const K=[["12–23 Dec","Checkpoint and quiet launch",["Launch checklist green by 15 Dec","Method page: phase-1 note; step-aside branch merged","Home page leads with settled items; corrections page","Batch P1 finished at the desk","Lawyer email drafted for you (site, newsletter, accounts)"],"About 4 h over two weeks, plus the deploy word and hosting"],
-["24 Dec – 10 Jan","Quiet weeks, past-due items",["15 unpublished past-due items through jury and desk","Musk Starship judged after 1 Jan","Weekly 'due within 60 days' list; weekly backup on the board; monthly cost line","Year-end 'predictions for 2027' season harvested, own words only"],"3 h a week; may slip a week for the holidays"],
-["11–31 Jan","Data releases, first real measurement",["31 Dec items January data settles (Merz, Wang Yi, Takaichi, Zhao Leji, Li Qiang step 1)","Davos 18–22 Jan: predictions from full session videos","Rate report: batches per week, split rate, your hours","About 20 personal feedback emails (if F1 = B)"],"3 h a week · gates G2b, G3, G3b"],
-["February","Phase-2 count, 2026 targets",["Count which Macron items can be checked at all, and why","Li Qiang step 2 (~28 Feb)","Public roadmap page in FR and EN, after F16"],"3 h a week · gate G4"],
-["March","Davidson, Two Sessions, term-end packs",["75 term-end packs started by 15 Mar, pre-cut by 31 Mar","Davidson judged after 9 Mar","China's new 2027 targets recorded; France's 2026 deficit judged","Second transcription check built (F10)","At least 20 predictions due by end 2027 accepted"],"3 h a week · gate G5"],
-["April","Dry run, French campaign",["20 term-end items re-voted end to end by 15 Apr, not published","Campaign rule applied to every French item (F5)","Site line: why candidates' promises are not recorded","14 May note drafted in FR and EN by 30 Apr","Phase-3 start decided at G6"],"3 h a week, dry-run week up to 4 h · gate G6"],
-["1 May – 13 Jun","The term ends",["14 May: publish the checkability count first","Term-end verdicts in 3–4 batches of 20–25","Second press note at 50 confirmed","At least 50 of 75 confirmed by 13 June"],"About 5 h a week for three weeks; new claims paused"],
-["14–30 Jun","Finish and look back",["Remaining term-end verdicts","Six-month transparency report (country counts = coverage, not performance)","Look-back and next roadmap draft"],"3 h a week · gate G8"]];
-document.getElementById('blk').innerHTML=K.map(k=>`<div class="blk"><div class="d">${k[0]}</div><div><h3>${k[1]}</h3><ul>${k[2].map(x=>`<li>${x}</li>`).join('')}</ul><div class="ft">Your time: ${k[3]}</div></div></div>`).join('');
+<li class="key">
+<div class="when">11–31 January · 3 h a week</div>
+<h3>Data releases, first real measurement</h3>
+<ul>
+<li>December items that January data settles; Li Qiang step 1 (~19 January).</li>
+<li>Davos, 18–22 January: predictions from full session videos.</li>
+<li>About 20 personal feedback emails, if F1 = B.</li>
+<li>Rate report: batches per week, split rate, your hours.</li>
+</ul>
+<div class="cut"><span class="label">If not, we cut · 31 January</span>Two batches a week for three weeks, at no more than 3 hours a week? If not: one batch a week, new intake halved, people list stops at 48. Fewer than 40 new claims since 12 December: lower the rate to the pace reached. If both miss, take the lower figure. Duplicate people and repeat coverage go first; searches for other sides and notes on gaps stay. No lawyer's answer yet: no newsletter or public accounts.</div>
+</li>
 
-const G=[["G1","15 Dec","Launch checklist green except the deploy","Launch moves to 6 Jan; no new people until it passes"],["G2","~23 Dec","Your word to deploy","Stay local; no public roadmap page; comms stays in drafts"],["G2b","31 Jan","Lawyer's answer received","No public accounts, no newsletter; feed and private emails only"],["G3","31 Jan","2 batches a week for 3 weeks, you ≤ 3 h a week","1 batch a week; people list stops at 48; new-claim rate halves"],["G3b","31 Jan","≥ 40 new claims since 12 Dec","Rate set to what was reached; predictions share kept"],["G4","28 Feb","Phase-2 count done for Macron's programme","Term-end page shows measurable items only; verdict batches become the lead"],["G5","31 Mar","2026 targets judged; 75 packs pre-cut","Chinese-language site and reader submissions leave the plan; intake stops until packs are done"],["G6","15 Apr","Dry run of 20 items complete","Term-end batch limited to items with official data; the rest 'to be assessed'"],["G8","30 Jun","75 term-end items published","Nothing new starts until they are"]];
-document.getElementById('gt').innerHTML=G.map(r=>'<tr>'+r.map((c,i)=>`<td>${i==0?'<b>'+c+'</b>':c}</td>`).join('')+'</tr>').join('');
+<li>
+<div class="when">February · 3 h a week</div>
+<h3>Which Macron items can be checked at all</h3>
+<ul>
+<li>Phase-2 count for the 72 vague items; classification of all 147 reviewed by 28 February.</li>
+<li>Li Qiang step 2 (~28 February).</li>
+<li>Public roadmap page in French and English, after F16.</li>
+</ul>
+<div class="cut"><span class="label">If not, we cut · 28 February</span>The 14 May lead says "X of 147 reviewed, Y still to be classified", keeping the total.</div>
+</li>
 
-const D=[["14–15 Dec 2026","G20 leaders, Doral (Miami)","official"],["31 Dec 2026","10 recorded promises fall due","fixed"],["9 Jan 2027","20 years since the iPhone launch","hook only"],["mid-Jan 2027","Copernicus/WMO 2026 temperature","by precedent"],["18–22 Jan 2027","Davos annual meeting","official"],["~19 Jan 2027","China preliminary 2026 GDP","by precedent"],["20 Jan 2027","Halfway through Trump's term","fixed"],["28 Jan 2027","US GDP, Q4 and 2026","official"],["~28 Feb 2027","China statistical communiqué","by precedent"],["~5 Mar 2027","China's Two Sessions","by precedent"],["9 Mar 2027","Davidson window closes","fixed"],["28 Mar 2027","20 years since Bernanke's 'contained' testimony","hook only"],["late Mar 2027","INSEE: France's 2026 deficit","by precedent"],["5 Apr 2027?","Official French campaign opens","to check on Légifrance"],["18 Apr / 2 May 2027","French presidential election","official, but reopened 9 Dec; 11/25 Apr possible"],["30 Apr 2027","Healey item deadline","fixed"],["13 May 2027","End of Macron's term; 147 items due","fixed"],["June 2027","G7, Bonn SB66, Geneva AI summit","unconfirmed"]];
-document.getElementById('kd').innerHTML=D.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+<li>
+<div class="when">March · 3 h a week</div>
+<h3>Davidson, Two Sessions, term-end packs</h3>
+<ul>
+<li>75 term-end packs started by 15 March, all pre-cut by 31 March.</li>
+<li>Davidson judged after 9 March; China's new targets recorded.</li>
+<li>Second transcription check built (F10).</li>
+<li>Aim: 20 predictions not yet due when recorded, due by end 2027.</li>
+</ul>
+<div class="cut"><span class="label">If not, we cut · 31 March</span>Chinese-language site and reader submissions leave this plan; intake stops until the packs are done. Prediction target missed: report the shortfall, keep the source rule, and April intake goes to soonest-due predictions.</div>
+</li>
 
-const F=[["F1",1,"Promotion in phase 2 (board: none; comms: organic from January)","B: no paid promotion; feed and ~20 personal emails from January; newsletter and accounts after the lawyer; phase-3 start decided 15 Apr","22 Dec"],["F2",0,"Your weekly time budget","3 h, measured; 5 h only for three weeks after 13 May","15 Dec"],["F3",1,"Claim volume (research ~400, coordination ~250)","10–15 a week, re-set at the 31 Jan gate","22 Dec"],["F4",1,"Share of predictions vs 'pending' pages","≥ 60% predictions, soonest-due first, plus ≥ 20 due by end 2027 accepted by 31 Mar","22 Dec"],["F5",1,"French items during the campaign","Pause new outbound items and verdicts on every French item from the official campaign start to round 2; site says why","31 Mar"],["F6",1,"Per-person scorecards","None in this window: sample is ~60% Macron","28 Feb"],["F7",0,"Lawyer consultation on site, newsletter, accounts (~€200–500 or a law clinic)","Yes, before any outbound item","22 Dec"],["F8",0,"Launch form","Quiet launch ~23 Dec, written down as an accepted legal risk","15 Dec"],["F9",0,"Pace for the 144 people","Deadline-led","22 Dec"],["F10",0,"Second transcription check","Build it before the term-end batch","28 Feb"],["F11",0,"Mistral by hand","Keep until April, then decide on measured paste time","15 Apr"],["F12",0,"Financial market targets in scope","Not in this window","22 Dec"],["F13",0,"Medians and scenarios (e.g. AI 2027)","Record only with a dated yes/no statement","31 Jan"],["F14",0,"A Chinese-language site","Phase 3, after June; Chinese speakers keep being recorded now","22 Dec"],["F15",0,"Stale rows in the PRINCIPLES.md table","You edit them (only you can)","31 Jan"],["F16",1,"Automatic publication (0023) vs the public promise that a person confirms","Retire 0023 in the public line; reviving it needs a new decision","28 Feb"]];
-document.getElementById('dc').innerHTML=F.map(f=>`<tr><td><b>${f[0]}</b></td><td>${f[2]}${f[1]?' <span class="dis">Disagreement</span>':''}</td><td class="rec">${f[3]}</td><td>${f[4]}</td></tr>`).join('');
+<li>
+<div class="when">April · 3 h a week, dry-run week up to 4 h</div>
+<h3>Dry run and the French campaign</h3>
+<ul>
+<li>20 term-end items re-voted end to end by 15 April, not published.</li>
+<li>Campaign rule applied to every French item (F5).</li>
+<li>14 May note drafted in French and English by 30 April.</li>
+</ul>
+<div class="cut"><span class="label">If not, we cut · 15 April</span>Term-end batch limited to items with official data; the rest shown "to be assessed" with the open question.</div>
+</li>
 
-const S=["Zero outreach makes the 'readers a week' target meaningless; a decision date for phase 3 beats a fixed start.","400 new claims assumes your desk time grows. It cannot; the 31 January measurement sets the number.","'More predictions than promises' and 'results within six months' pull apart: most predictions stay pending until 2028 or later.","The soonest-due predictions are the vaguest (AGI, 'novel insights', 'boom'): expect many 'to be assessed'.","The term-end story may be mostly 'not checkable': 72 of 147 are vague. That count is the story.","Silence during the campaign is itself a choice: defensible only if it applies to every French item and the site says why.","Launching before the lawyer answers is a real risk; recommended only as a written, accepted risk.","One garbled figure under a real name costs more than any hook gains: build the second transcription check.","The roadmap's author also wrote the coordination memo; weigh where it sided with itself (F3, F4, F6)."];
-document.getElementById('ds').innerHTML=S.map(s=>`<li>${s}</li>`).join('');
-}
-</script>
+<li class="key">
+<div class="when">1 May – 13 June · about 5 h a week for three weeks</div>
+<h3>The term ends</h3>
+<p>See the <a href="#may">May feature</a>.</p>
+<div class="cut"><span class="label">Trade-off</span>New claims pause from 14 May to 4 June.</div>
+</li>
+
+<li>
+<div class="when">14–30 June · 3 h a week</div>
+<h3>Finish and look back</h3>
+<ul>
+<li>Remaining term-end verdicts.</li>
+<li>Six-month report: counts by country show coverage, not performance.</li>
+<li>Next roadmap draft.</li>
+</ul>
+<div class="cut"><span class="label">If not, we cut · 30 June</span>Until all 75 are published, nothing new starts: no new people, features or channels.</div>
+</li>
+</ol>
+</div></section>
+
+<section id="may"><div class="w"><div class="may">
+<h2>The May feature</h2>
+<p class="q">On 14 May, answer first: of 147 promises, which can be checked?</p>
+
+<div class="big"><span class="n">147</span><span>Macron items due 13 May 2027, end of the term</span></div>
+<div class="split" role="img" aria-label="75 measurable, 72 vague or hedged"><span style="width:51%;background:var(--measurable)"></span><span style="width:49%;background:var(--vague)"></span></div>
+<div class="legend"><span><i style="background:var(--measurable)"></i>75 measurable</span><span><i style="background:var(--vague)"></i>72 vague or hedged</span></div>
+<p class="mute small">First sort; reviewed at the end of February.</p>
+
+<ul>
+<li>After the term ends, results of the measurable items are published in batches.</li>
+<li>Where the words did not state a clear standard, we say what is missing.</li>
+<li>Where the standard is clear but the data are not out, we name the document we are waiting for.</li>
+<li><b>Neither counts as a broken promise.</b></li>
+</ul>
+
+<h3 style="margin-top:24px">Kept in proportion</h3>
+<p>The feature stays whole, but takes one entry on the home page; other places show other topics as usual. No unfavourable result is hidden to adjust the balance.</p>
+
+<h3 style="margin-top:24px">The May work</h3>
+<ul>
+<li>14 May: the checkability count goes out first.</li>
+<li>Then verdicts in 3–4 batches of 20–25; unclear ones "to be assessed" with the open question.</li>
+<li>A second note when 50 are confirmed; aim for 50 of 75 by 13 June.</li>
+<li>30 June: three separate counts, confirmed results, awaiting evidence, not finished. No verdict is rushed to reach a number.</li>
+</ul>
+
+<h3 style="margin-top:24px">What else falls due</h3>
+<ul class="due">
+<li><span class="when">Already past</span>23 items (14 predictions, 9 promises), 8 published. Checked 24 December – 31 January.</li>
+<li><span class="when">31 December 2026</span>10 promises: Li Qiang ×5, Wang Yi, Merz, Takaichi, Zhao Leji, Musk (Starship). Mostly February to March, after China's two data releases.</li>
+<li><span class="when">9 March 2027</span>Davidson, Taiwan threat "in the next six years". Checked 10–31 March.</li>
+<li><span class="when">30 April 2027</span>Healey, UK property and savings tax. Check the rates in the Budget 2026 document first.</li>
+</ul>
+</div></div></section>
+</main>
+
+<footer><div class="w">
+<p>The meeting record, the counting process, owners, the full calendar and the public text for the site are in the text version: <code>docs/roadmap/roadmap-2026-12-to-2027-06.md</code>.</p>
+<p>Counts read from the local database on 11 December 2026.</p>
+</div></footer>
 </body>
 </html>

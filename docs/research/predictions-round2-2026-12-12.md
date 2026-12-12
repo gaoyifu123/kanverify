@@ -20,10 +20,9 @@ sentence, the row says so.
 - **Rows: 28 predictions from 26 speakers** (plus leads that did not pass, listed separately).
 - **Past-due: 22.** Due 2026-2027: 4 (WMO 2027, IEA 2026, Aschenbrenner 2027, Suleyman mid-2027). Due 2029-2030: 2
   (Kapor, Brynjolfsson).
-- **Likely outcome, for balance only (not a verdict; evidence still to be cited):** looks fulfilled 8 (Biden,
-  Buffett, Dong Mingzhu, Hubbert, Johnson, WMO, Marcus x2); looks not fulfilled 12 (Netanyahu, Georgieva x2, Lagarde,
-  Osborne, Erdoğan, Milei, Rajan, Zimmer, Metcalfe, Dangote, Norpoth); open or disputed 3 (Krugman, Rees,
-  Ramokgopa); pending 5 (IEA, Aschenbrenner, Suleyman, Kapor, Brynjolfsson). Both kinds are present, not only failures.
+- **No likely-outcome grouping.** An earlier version grouped the rows by expected success or failure. It was removed
+  under decision 0041: candidates are chosen before their outcomes are looked up, and past-due rows, if recorded, are
+  marked "retrospective" and counted apart.
 - **By region of the speaker:** US 12; Europe 5 (France 1 Lagarde; UK 4 Osborne, Johnson, Rees, Suleyman);
   international bodies 4 (IMF x2, WMO, IEA); Middle East 2 (Israel, Turkey); Africa 2 (Nigeria, South Africa);
   Latin America 1 (Argentina); Asia 2 (India, China). **Still US-heavy** (see risks).
@@ -128,5 +127,3 @@ criterion (one line, not narrower than the quote); where the evidence is. "Hedge
    ("si el rezago … es de 26 meses") state an assumption of their own forecast, not an outside condition. I kept
    them; earlier rounds dropped true conditionals ("if we…"), and I dropped Yellen for that reason. The reviewer may
    disagree.
-8. **The likely-outcome counts in the summary come from memory and search snippets, not evidence.** They only show
-   the list is not one-sided; every verdict still needs the cited official data.
