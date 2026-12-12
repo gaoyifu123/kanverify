@@ -5,3 +5,9 @@ db/**/*.sql text eol=lf
 # The jurors' maker marks are the makers' official files, byte for byte (makers.json holds their sha256):
 # never convert line ends (decision 0031).
 src/site-assets/makers/*.svg -text
+
+# The principles and the run prompts are part of the models' system text, which every vote and extraction records
+# by sha256. LF on every machine, so a checkout never changes those bytes and voids open jury rounds (2026-12-12:
+# a checkout with core.autocrlf rewrote PRINCIPLES.md as CRLF and every pending round showed as invalid).
+PRINCIPLES.md text eol=lf
+team/run/*.md text eol=lf
