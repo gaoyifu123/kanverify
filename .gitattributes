@@ -10,4 +10,5 @@ src/site-assets/makers/*.svg -text
 # by sha256. LF on every machine, so a checkout never changes those bytes and voids open jury rounds (2026-12-12:
 # a checkout with core.autocrlf rewrote PRINCIPLES.md as CRLF and every pending round showed as invalid).
 PRINCIPLES.md text eol=lf
-team/run/*.md text eol=lf
+# team/run/*.md is left to core.autocrlf for now: the open rounds were hashed with its CRLF bytes on this machine.
+# Hashing text with CR removed would fix both; it voids open rounds once, so it waits for the next prompt version.
