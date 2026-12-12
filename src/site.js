@@ -60,7 +60,7 @@ const T = {
     verif: { measurable: 'Measurable', vague: 'Vague', hedged: 'Hedged' },
     m: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
     items: (n) => (n === 1 ? '1 item' : `${n} items`),
-    deadline: 'Deadline', inferred: 'inferred: end of term', stated: 'stated', as: 'as', transl: 'Translation',
+    as: 'as', transl: 'Translation',
     none: 'No items.', nothing: 'Nothing has been published yet.',
     main: 'Main', topics: 'Topics', method: 'Method', corrections: 'Corrections',
     requestCorrection: 'Request a correction', darkTheme: 'Dark theme',
@@ -76,7 +76,7 @@ const T = {
     translFrom: (name) => `Translation from ${name}`,
     original: (name) => `Original (${name})`,
     missing: 'What is missing', openQuestion: 'Open question',
-    basedOn: 'Based on', and: 'and', wording: 'the wording itself', noDeadline: 'No deadline',
+    basedOn: 'Based on', and: 'and', wording: 'the wording itself',
     fullRecord: 'Full record', evidence: (n) => `Evidence ${n}`,
     // Decision 0014: the rules a verdict was judged by, under it (one muted line; for the designer to refine).
     // Decision 0014; design/components.md "Rules applied and the rules page".
@@ -91,8 +91,7 @@ const T = {
     basisStated: (type) => `The deadline is stated in the ${type === 'prediction' ? 'prediction' : 'promise'}.`,
     basisInferred: (d) => `The promise gives no date. The deadline is the end of the term sought, ${d}.`, // promises only (VG-3)
     howDecided: 'How this was decided',
-    jurySummary: (n, unanimous) => `AI jury: ${n === 1 ? '1 vote' : `${n} votes`}${unanimous ? '' : ', not unanimous'}`,
-    juryListed: 'The AI jury’s first assessments are listed as recorded.', howJury: 'How the jury works',
+    juryListed: 'The AI jury’s first assessments are listed as recorded.',
     // Decision 0040: the jury block ends with the date only; the site never says how a verdict was confirmed.
     juryDate: (d) => `Published on ${d}.`,
     juryMember: (name, vote) => `${name}: ${vote}`, howDecidedLink: 'How it was decided',
@@ -124,36 +123,41 @@ const T = {
     quietNote: 'Vague statements are kept and will be counted in a later phase.',
     countsAria: 'Counts by verdict', balance: 'Status balance',
     balanceSub: 'Left of the line: Unverifiable, Pending, To be assessed. Right of the line: Came true, Partly came true, Did not come true.',
-    groupBy: 'Group by', byTopic: 'People / Country → Theme', byCountry: 'Theme → Country',
-    recent: 'Recent', recentSub: 'Recently published and verified items.',
+    groupBy: 'Group by', byTopic: 'By topic', byCountry: 'By country',
+    recent: 'Recent', recentSub: 'In order of publication. Each item links to its evidence.',
+    overviewH: 'Search, counts and status balance',
     search: 'Search', searchHint: 'Person or topic...', kindLabel: 'Type', allKinds: 'All', allTopics: 'All topics',
     shownOf: (k, n) => `${k} of ${n} items`, clearFilters: 'Clear filters',
     saidOn: (d) => `Said ${d}`, publishedOn: (d) => `Published ${d}`,
     filterVerdict: 'Filter by verdict', filterTopic: 'Filter by topic', allN: (n) => `All ${n}`,
     barsHeading: 'Counts by person (shared scale)', countsOrder: (labels) => `Order of counts: ${labels.join(' · ')}.`,
-    itemsOnTopic: 'Items on this topic', summaryH: 'Summary', deadlineOn: (d) => `Deadline ${d}`,
-    juryTally: (k, n, verdict) => `AI jury: ${k} of ${n} say ${verdict}`, juryHeading: 'AI jury',
-    chainSaid: 'Said', chainPublished: 'Published', chainStated: 'Stated', chainInferred: 'Inferred: end of term',
+    itemsOnTopic: 'Items on this topic', summaryH: 'Summary',
+    juryTally: (k, n, verdict) => `Model opinions: ${k} of ${n} say ${verdict}`, juryHeading: 'Model opinions',
+    chainSaid: 'Said', chainPublished: 'Published', chainStated: 'Stated', chainInferred: 'Inferred',
+    chainDue: 'Due', chainEndOfTerm: 'End of term',
+    // Site v4 §2.1: the one deadline phrase (duePhrase).
+    dueStated: (d) => `Due ${d}`, dueInferred: (d) => `Inferred deadline: end of term, ${d}`, dueNone: 'No deadline stated',
     mShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
     otherLangName: 'Français',
     // Site v3 (design/site-v3-stitch-fidelity.md): Stitch's words, our content.
-    backHome: '← Home', changeLog: 'Change log →', themeDark: 'Dark', themeLight: 'Light',
+    backHome: '← Home', themeDark: 'Dark', themeLight: 'Light',
     addedShort: (n) => `+${n} added`,
-    cLogged: 'Logged', cVerified: 'Verified', cToVerify: 'To be verified', // founder 2026-12-08 (Q1)
+    cLogged: 'Logged', cVerified: 'Reviewed', cToVerify: 'Awaiting review', // founder 2026-12-08 (Q1); words: decision 0042
+    countsNote: 'Reviewed: every verdict given, that is Came true, Partly came true, Did not come true and Unverifiable. Awaiting review: Pending and To be assessed.',
     skShort: { person: 'Public figure', party: 'Party' }, skLong: { person: 'Public figure', party: 'Political party' },
-    balanceSubTopic: 'Left: to be verified · Right: verified (by theme).',
-    balanceSubCountry: 'Left: to be verified · Right: verified (by country).',
-    balanceSubPerson: 'Left: to be verified · Right: verified.',
+    balanceSubTopic: 'Left: awaiting review · Right: reviewed. Figures: left / right (by topic).',
+    balanceSubCountry: 'Left: awaiting review · Right: reviewed. Figures: left / right (by country).',
+    balanceSubPerson: 'Left: awaiting review · Right: reviewed. Figures: left / right.',
     coverageDocs: (n, m, titles, name) =>
-      `${n === 1 ? 'This item comes' : `These ${n} items come`} from ${m === 1 ? '1 document' : `${m} documents`} (${titles}). Anything ${name} said outside ${m === 1 ? 'this document' : 'these documents'} is not recorded here.`,
+      `Covers only ${n === 1 ? 'this item' : `these ${n} items`}, from ${m === 1 ? '1 document' : `${m} documents`} (${titles}), not everything ${name} has said.`,
     groupPublished: (d) => `Published ${d}`, groupBroadcast: (d) => `Broadcast ${d}`,
-    basedOnColon: 'Based on: ', andLast: ', and ', deadlineColon: (d) => `Deadline: ${d}`,
+    basedOnColon: 'Based on: ', andLast: ', and ',
     topicSub: (who, allPersons, n, countries) => [
       who ? (allPersons ? (who === 1 ? '1 public figure' : `${who} public figures`) : (who === 1 ? '1 person or party' : `${who} people and parties`)) : null,
       `${n === 1 ? '1 item' : `${n} items`} recorded${countries ? ` across ${countries}` : ''}`,
     ].filter(Boolean).join(' · '),
-    itemsInTopic: (t) => `Recorded items in ${t}`, countsOrderShort: (labels) => `Order of counts: ${labels.join(' · ')}.`,
-    asOfShort: (d) => `as of ${d}`, deadlineShort: (d) => `deadline ${d}`, dueShort: (d) => `due ${d}`,
+    itemsInTopic: (t) => `Recorded items in ${t}`, countsOrderShort: (labels) => `Bar length = number of items. Order of counts: ${labels.join(' · ')}.`,
+    asOfShort: (d) => `as of ${d}`,
     juryRatio: (k, n, v) => `${k} / ${n} ${v}`,
     chainHeading: 'Based on, in date order', chainEvidence: 'Evidence', chainPassed: 'Passed', chainAwaiting: 'Awaiting',
     chainStatedIn: (t) => `Stated in ${t}`,
@@ -178,7 +182,7 @@ const T = {
     verif: { measurable: 'Mesurable', vague: 'Imprécise', hedged: 'Assortie de réserves' },
     m: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
     items: (n) => (n === 1 ? '1 élément' : `${n} éléments`),
-    deadline: 'Échéance', inferred: `déduite${NB}: fin du mandat`, stated: 'fixée dans la promesse', as: 'en tant que', transl: 'Traduction',
+    as: 'en tant que', transl: 'Traduction',
     none: 'Aucun élément.', nothing: 'Rien n’a encore été publié.',
     main: 'Menu principal', topics: 'Thèmes', method: 'Méthode', corrections: 'Corrections',
     requestCorrection: 'Demander une correction', darkTheme: 'Thème sombre',
@@ -194,7 +198,7 @@ const T = {
     translFrom: (name) => `Traduction ${/^[aeiouéèêâîôûy]/i.test(name) ? 'de l’' : 'du '}${name}`,
     original: (name) => `Original (${name})`,
     missing: 'Ce qui manque', openQuestion: 'Question en suspens',
-    basedOn: 'Fondé sur', and: 'et', wording: 'la formulation elle-même', noDeadline: 'Pas d’échéance',
+    basedOn: 'Fondé sur', and: 'et', wording: 'la formulation elle-même',
     fullRecord: 'Dossier complet', evidence: (n) => `Preuve ${n}`,
     rulesApplied: (v) => `Règles appliquées, version ${v}`, rulesTitle: (v) => `Règles de verdict, version ${v}`,
     rulesIntro: (v) => `Chaque verdict de ce site indique les règles selon lesquelles il a été rendu. Voici les règles de la version ${v}, en mots simples. Une règle n’est jamais modifiée sur place${NB}: une règle changée reçoit un nouvel identifiant, dans une nouvelle version.`,
@@ -207,8 +211,7 @@ const T = {
     basisStated: (type) => `L’échéance est fixée dans la ${type === 'prediction' ? 'prévision' : 'promesse'}.`,
     basisInferred: (d) => `La promesse ne donne pas de date. L’échéance est la fin du mandat brigué, le ${d}.`,
     howDecided: 'Comment cela a été décidé',
-    jurySummary: (n, unanimous) => `jury d’IA${NB}: ${n === 1 ? '1 vote' : `${n} votes`}${unanimous ? '' : ', non unanimes'}`,
-    juryListed: 'Les premières évaluations du jury d’IA sont indiquées telles qu’enregistrées.', howJury: 'Fonctionnement du jury',
+    juryListed: 'Les premières évaluations du jury d’IA sont indiquées telles qu’enregistrées.',
     juryDate: (d) => `Publié le ${d}.`,
     juryMember: (name, vote) => `${name}${NNB}: ${vote}`, howDecidedLink: 'Comment ce verdict a été rendu',
     company: 'Société', model: 'Modèle', instructions: 'Instructions', vote: 'Vote',
@@ -238,35 +241,39 @@ const T = {
     quietNote: 'Les déclarations trop vagues sont conservées et seront comptées dans une phase ultérieure.',
     countsAria: 'Décomptes par verdict', balance: 'Équilibre des statuts',
     balanceSub: `À gauche du trait${NB}: Invérifiable, En attente, À évaluer. À droite du trait${NB}: Réalisée, Partiellement réalisée, Non réalisée.`,
-    groupBy: 'Regrouper par', byTopic: 'Personne / Pays → Thème', byCountry: 'Thème → Pays',
-    recent: 'Récents', recentSub: 'Éléments récemment publiés et vérifiés.',
+    groupBy: 'Regrouper par', byTopic: 'Par thème', byCountry: 'Par pays',
+    recent: 'Récents', recentSub: 'Par ordre de publication. Chaque élément renvoie à ses preuves.',
+    overviewH: 'Recherche, décomptes et équilibre des statuts',
     search: 'Rechercher', searchHint: 'Personne ou sujet...', kindLabel: 'Type', allKinds: 'Tous', allTopics: 'Tous les sujets',
     shownOf: (k, n) => `${k} sur ${n} éléments`, clearFilters: 'Effacer les filtres',
-    saidOn: (d) => `Formulée le ${d}`, publishedOn: (d) => `Date de publication${NB}: ${d}`,
+    saidOn: (d) => `Déclaré le ${d}`, publishedOn: (d) => `Date de publication${NB}: ${d}`,
     filterVerdict: 'Filtrer par verdict', filterTopic: 'Filtrer par thème', allN: (n) => `Tous ${n}`,
     barsHeading: 'Décomptes par personne (échelle commune)', countsOrder: (labels) => `Ordre des décomptes${NB}: ${labels.join(' · ')}.`,
-    itemsOnTopic: 'Fiches sur ce thème', summaryH: 'Résumé', deadlineOn: (d) => `Échéance${NB}: ${d}`,
-    juryTally: (k, n, verdict) => `Jury IA${NB}: ${k} sur ${n} disent ${verdict}`, juryHeading: 'Jury IA',
-    chainSaid: 'Déclaré', chainPublished: 'Publié', chainStated: 'Énoncée', chainInferred: `Déduite${NB}: fin du mandat`,
+    itemsOnTopic: 'Fiches sur ce thème', summaryH: 'Résumé',
+    juryTally: (k, n, verdict) => `Avis des modèles${NNB}: ${k} sur ${n} disent ${verdict}`, juryHeading: 'Avis des modèles',
+    chainSaid: 'Déclaré', chainPublished: 'Publié le', chainStated: 'Énoncée', chainInferred: 'Déduite',
+    chainDue: 'Échéance', chainEndOfTerm: 'Fin du mandat',
+    dueStated: (d) => `Échéance le ${d}`, dueInferred: (d) => `Échéance déduite${NB}: fin du mandat, ${d}`, dueNone: 'Aucune échéance énoncée',
     mShort: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
     otherLangName: 'English',
-    backHome: '← Accueil', changeLog: 'Journal →', themeDark: 'Sombre', themeLight: 'Clair',
+    backHome: '← Accueil', themeDark: 'Sombre', themeLight: 'Clair',
     addedShort: (n) => `+${n} ajoutées`,
-    cLogged: 'Enregistrées', cVerified: 'Vérifiées', cToVerify: 'À vérifier',
+    cLogged: 'Enregistrées', cVerified: 'Examinées', cToVerify: 'À examiner',
+    countsNote: `Examinées${NB}: tous les verdicts rendus, soit Réalisée, Partiellement réalisée, Non réalisée et Invérifiable. À examiner${NB}: En attente et À évaluer.`,
     skShort: { person: 'Personnalité', party: 'Parti' }, skLong: { person: 'Personnalité publique', party: 'Parti politique' },
-    balanceSubTopic: `Gauche${NB}: à vérifier · Droite${NB}: vérifiées (par thème).`,
-    balanceSubCountry: `Gauche${NB}: à vérifier · Droite${NB}: vérifiées (par pays).`,
-    balanceSubPerson: `Gauche${NB}: à vérifier · Droite${NB}: vérifiées.`,
+    balanceSubTopic: `Gauche${NB}: à examiner · Droite${NB}: examinées. Chiffres${NB}: gauche / droite (par thème).`,
+    balanceSubCountry: `Gauche${NB}: à examiner · Droite${NB}: examinées. Chiffres${NB}: gauche / droite (par pays).`,
+    balanceSubPerson: `Gauche${NB}: à examiner · Droite${NB}: examinées. Chiffres${NB}: gauche / droite.`,
     coverageDocs: (n, m, titles, name) =>
-      `${n === 1 ? 'Cet élément provient' : `Ces ${n}${NB}éléments proviennent`} ${m === 1 ? 'd’un document' : `de ${m}${NB}documents`} (${titles}). Tout ce ${elide('que', name)} a dit en dehors de ${m === 1 ? 'ce document' : 'ces documents'} n’est pas consigné ici.`,
+      `Ne couvre que ${n === 1 ? 'cet élément, tiré' : `ces ${n}${NB}éléments, tirés`} ${m === 1 ? 'd’un document' : `de ${m}${NB}documents`} (${titles}), et non tout ce ${elide('que', name)} a dit.`,
     groupPublished: (d) => `Publié le ${d}`, groupBroadcast: (d) => `Diffusé le ${d}`,
-    basedOnColon: `D’après${NB}: `, andLast: ', et ', deadlineColon: (d) => `Échéance${NB}: ${d}`,
+    basedOnColon: `D’après${NB}: `, andLast: ', et ',
     topicSub: (who, allPersons, n, countries) => [
       who ? (allPersons ? (who === 1 ? '1 personnalité' : `${who} personnalités`) : (who === 1 ? '1 personne ou parti' : `${who} personnes et partis`)) : null,
       `${n === 1 ? '1 élément enregistré' : `${n} éléments enregistrés`}${countries ? ` en ${countries}` : ''}`,
     ].filter(Boolean).join(' · '),
-    itemsInTopic: (t) => `Éléments enregistrés en ${t}`, countsOrderShort: (labels) => `Ordre${NB}: ${labels.join(' · ')}.`,
-    asOfShort: (d) => `au ${d}`, deadlineShort: (d) => `échéance ${d}`, dueShort: (d) => `échéance ${d}`,
+    itemsInTopic: (t) => `Éléments enregistrés en ${t}`, countsOrderShort: (labels) => `Longueur de la barre = nombre d’éléments. Ordre${NB}: ${labels.join(' · ')}.`,
+    asOfShort: (d) => `au ${d}`,
     juryRatio: (k, n, v) => `${k} / ${n} ${v}`,
     chainHeading: 'Fondé sur, par ordre chronologique', chainEvidence: 'Preuve', chainPassed: 'Échue', chainAwaiting: 'En attente',
     chainStatedIn: (t) => `Énoncée dans ${t}`,
@@ -605,10 +612,10 @@ const kindLong = (k, lang) => T[lang].skLong[k] || T[lang].sk[k];
 
 /**
  * Every page but Language choice (G1–G9). `m` is the model; the method and rules pages are built without it, so their
- * header shows no date. `home`: the Home page (tagline in the header, no "← Home", no footer rule). `log`: the
- * corrections link reads "Change log →" (Home, Person, Topic, Item) instead of "Corrections →" (G6).
+ * header shows no date. `home`: the Home page (tagline in the header, no "← Home", no footer rule). The corrections
+ * link reads "Corrections →" on every page (v4 §7).
  */
-function shell({ lang, path, title, body, view = null, attrs = '', m = null, home = false, log = false }) {
+function shell({ lang, path, title, body, view = null, attrs = '', m = null, home = false }) {
   const L = T[lang];
   const up = '../'.repeat(path.length);
   const other = lang === 'fr' ? 'en' : 'fr';
@@ -640,7 +647,7 @@ function shell({ lang, path, title, body, view = null, attrs = '', m = null, hom
   </div>${home ? `\n  <p class="tagline">${L.tagline}</p>` : ''}
   <div class="head-2">
     <p>${fresh}</p>
-    <a href="${up}${lang}/corrections/">${log ? L.changeLog : L.correctionsArrow}</a>
+    <a href="${up}${lang}/corrections/">${L.correctionsArrow}</a>
   </div>
 </header>
 
@@ -676,31 +683,36 @@ function quoteLines(it, cls, lang) {
   );
 }
 
-/** "Deadline 13 May 2027, stated" (the reason of a Pending card or row without a summary). */
-function deadlineText(it, lang) {
+/**
+ * Site v4 §2.1: the one deadline phrase, for cards, rows, the item page and the chain. "Due" / "Échéance le" only for a
+ * stated deadline; an inferred one says so; none says that too. `it`: { deadline, basis }. `short`: fmtShort, else fmt.
+ * A deadline with any other basis stops the build: the site never guesses whose deadline it is.
+ */
+function duePhrase(it, lang, short) {
   const L = T[lang];
-  return `${L.deadline} ${fmt(it.deadline, lang)}, ${it.basis === 'inferred' ? L.inferred : L.stated}`;
+  if (!it.deadline) return esc(L.dueNone);
+  if (it.basis !== 'stated' && it.basis !== 'inferred') {
+    throw new Error(`Deadline ${it.deadline} has deadline basis ${JSON.stringify(it.basis ?? null)}, neither "stated" nor "inferred". Nothing was written.`);
+  }
+  const d = `<time datetime="${esc(it.deadline)}">${(short ? fmtShort : fmt)(it.deadline, lang)}</time>`;
+  return it.basis === 'inferred' ? L.dueInferred(d) : L.dueStated(d);
 }
 
 /**
- * The reason under a verdict tag, two muted lines (H18, H19, P10): what is missing for To be assessed, else the
- * summary; a Pending item without a summary gives its deadline, or "No deadline", so the tag is never alone.
+ * The reason under a verdict tag, three muted lines (v4 §2.2): the due phrase first, then what is missing for To be
+ * assessed, else the summary (nothing more for a Pending or Unverifiable item without one). The tag is never alone.
  */
 function reasonLine(it, cls, lang) {
-  const L = T[lang];
   const oq = it[`oq_${lang}`];
   const sum = it[`sum_${lang}`];
-  let text = null;
-  if (it.verdict === 'to_evaluate' && oq) text = oq;
-  else if (sum) text = sum;
-  else if (it.verdict === 'pending') text = it.deadline ? deadlineText(it, lang) : L.noDeadline;
-  return text ? `<span class="${cls}-summary">${esc(text)}</span>` : '';
+  const text = it.verdict === 'to_evaluate' && oq ? oq : sum;
+  return `<span class="${cls}-summary">${duePhrase(it, lang, true)}${text ? ` · ${esc(text)}` : ''}</span>`;
 }
 
 /** "A, p. 3, B and C": the last two joined by the page language's "and". */
 const joinAnd = (parts, lang) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')}${T[lang].andLast}${parts.at(-1)}`);
 
-/** An open row (P12): one "Based on" sentence, then deadline and confirmation left, the item link right. */
+/** An open row (P12, v4 §2.2): one "Based on" sentence, then the due phrase and publication date left, the item link right. */
 function rowBody(it, lang, up, m) {
   const L = T[lang];
   const src = m.sources.get(it.src);
@@ -712,11 +724,10 @@ function rowBody(it, lang, up, m) {
   if (!it.evidence.length && it.verif !== 'measurable') parts.push(`${L.wording} (${lowerFirst(L.verif[it.verif])})`);
   // To be assessed shows what is missing closed; its summary, when there is one, is the panel's second line.
   const extra = it.verdict === 'to_evaluate' && it[`oq_${lang}`] && it[`sum_${lang}`] ? `<p class="muted">${esc(it[`sum_${lang}`])}</p>` : '';
-  const deadline = it.deadline ? `${L.deadlineColon(fmt(it.deadline, lang))}${it.basis === 'inferred' ? ` (${L.inferred})` : ''}` : L.noDeadline;
   // Decision 0040: the date it was published, never how it was confirmed.
-  const by = L.publishedOn(fmt(it.confirmed, lang));
+  const by = L.publishedOn(`<time datetime="${it.confirmed}">${fmtShort(it.confirmed, lang)}</time>`);
   return `<div class="row-body"><p>${L.basedOnColon}${joinAnd(parts, lang)}.</p>${extra}` +
-    `<div class="row-foot"><span class="muted">${deadline} · ${by}</span><a href="${claimHref(up, lang, it.id)}">${L.fullRecordItem(it.id)}</a></div></div>`;
+    `<div class="row-foot"><span class="muted">${duePhrase(it, lang, true)} · ${by}</span><a href="${claimHref(up, lang, it.id)}">${L.fullRecordItem(it.id)}</a></div></div>`;
 }
 
 /**
@@ -739,7 +750,7 @@ function card(it, lang, up, m, hidden) {
   const words = fold([s.name, s.name_native ?? '', L.d[it.domain], it[lang] || '', it.q].join(' '));
   return (
     `<li id="c-${it.id}" data-country="${esc(s.country)}" data-kind="${s.kind}" data-domain="${it.domain}" data-q="${esc(words)}"${hidden ? ' hidden' : ''}>` +
-    `<a class="card" href="${claimHref(up, lang, it.id)}"><span class="card-head"><span class="card-who">${nameHtml(s.name, s.name_native, s.country)}</span><time class="card-date" datetime="${it.said}">${fmtShort(it.said, lang)}</time></span>` +
+    `<a class="card" href="${claimHref(up, lang, it.id)}"><span class="card-head"><span class="card-who">${nameHtml(s.name, s.name_native, s.country)}</span><span class="card-date">${L.saidOn(`<time datetime="${it.said}">${fmtShort(it.said, lang)}</time>`)}</span></span>` +
     `${quoteLines(it, 'card', lang)}<span class="card-foot">${verdictTag(it.verdict, lang)}<span class="card-sub">` +
     `<span class="card-meta">${L.ty[it.type]} · ${esc(L.d[it.domain])}</span>${reasonLine(it, 'card', lang)}</span></span></a></li>`
   );
@@ -761,7 +772,8 @@ function counters(c, lang) {
   const L = T[lang];
   const k = threeCounts(c);
   const cell = (key, n, label) => `<div class="counter" data-count="${key}"><span class="n">${n}</span><span>${label}</span></div>`;
-  return `<div class="counters" role="group" aria-label="${esc(L.countsAria)}">${cell('logged', k.logged, L.cLogged)}${cell('verified', k.verified, L.cVerified)}${cell('to-verify', k.toVerify, L.cToVerify)}</div>`;
+  return `<div class="counts-block"><div class="counters" role="group" aria-label="${esc(L.countsAria)}">${cell('logged', k.logged, L.cLogged)}${cell('verified', k.verified, L.cVerified)}${cell('to-verify', k.toVerify, L.cToVerify)}</div>
+    <p class="counts-note">${L.countsNote}</p></div>`;
 }
 
 /** Six counts as text (topic bars, and hidden on the other charts): figures for the eye, the sentence for a screen reader. */
@@ -892,11 +904,17 @@ function homePage(lang, m) {
     : `<p class="empty">${L.nothing}</p>`;
   const byTopic = balanceBy(m.items, (it) => it.domain, (d, html) => (html ? `<a href="${up}${lang}/topic/${d}/">${esc(L.d[d])}</a>` : L.d[d]), lang, 'ratio');
   const byCountry = balanceBy(m.items, (it) => subjectOf(it).country, (c, html) => (html ? esc(countryName(c, lang)) : countryName(c, lang)), lang, 'ratio');
+  // v4 §4.1 (decision 0042, departs from Stitch): records first, in publication order, one card size. DOM order is the
+  // phone's reading order: heading, first card, the overview (closed), the other cards, people.
+  const cardList = (list, from) => list.map((it, i) => card(it, lang, up, m, from + i >= 6)).join('\n');
   const body = `<div class="page">
   <h1 class="visually-hidden">${L.homeH1}</h1>
-
-  ${counters(counts(m.items), lang)}
-
+  <div class="home-grid">
+    <div class="recent-head"><h2 id="h-recent">${L.recent}</h2><p class="muted">${L.recentSub}</p>${recent.length ? '' : `<p class="empty">${L.nothing}</p>`}</div>
+    ${recent.length ? `<ol class="cards" id="cards-first" aria-labelledby="h-recent">\n${cardList(recent.slice(0, 1), 0)}\n    </ol>` : ''}
+    <details class="overview" id="overview">
+    <summary>${L.overviewH}</summary>
+    <div class="overview-body">
   <form class="filters" id="filters" role="search" data-of="${esc(L.shownOf('{k}', '{n}'))}">
     <label class="field f-search"><span class="field-l">${L.search}</span><input type="search" name="q" placeholder="${esc(L.searchHint)}" autocomplete="off"></label>
     <label class="field"><span class="field-l">${L.country}</span><select name="country"><option value="">${L.allCountries}</option>${options(countries)}</select></label>
@@ -904,6 +922,8 @@ function homePage(lang, m) {
     <label class="field f-topic"><span class="field-l">${L.topic}</span><select name="domain"><option value="">${L.allTopics}</option>${options(topics)}</select></label>
   </form>
   <p class="visually-hidden" id="shown" aria-live="polite"></p>
+
+  ${counters(counts(m.items), lang)}
 
   <section class="balance-sec" aria-labelledby="h-balance">
     <div class="sec-head">
@@ -914,18 +934,17 @@ function homePage(lang, m) {
     <div data-grouping="domain">${byTopic}</div>
     <div data-grouping="country" hidden>${byCountry}</div>
   </section>
-
-  <section class="recent-sec" aria-labelledby="h-recent">
-    <div class="sec-head baseline"><h2 id="h-recent">${L.recent}</h2><p class="muted">${L.recentSub}</p></div>
-    ${recent.length ? `<ol class="cards" id="cards">\n${recent.map((it, i) => card(it, lang, up, m, i >= 6)).join('\n')}\n    </ol>` : `<p class="empty">${L.nothing}</p>`}
-  </section>
+    </div>
+    </details>
+    ${recent.length > 1 ? `<ol class="cards" id="cards-rest" start="2" aria-labelledby="h-recent">\n${cardList(recent.slice(1), 1)}\n    </ol>` : ''}
+  </div>
 
   <section class="people-sec" aria-labelledby="h-people">
     <h2 id="h-people">${L.people}</h2>
     ${people}
   </section>
 </div>`;
-  return shell({ lang, path: [lang], title: L.homeTitle, body, view: 'home', m, home: true, log: true });
+  return shell({ lang, path: [lang], title: L.homeTitle, body, view: 'home', m, home: true });
 }
 
 /** Person (P1–P13). */
@@ -955,9 +974,8 @@ function subjectPage(lang, m, s) {
     .join('');
   const body = `<div class="page">
   <section class="identity" aria-labelledby="h-name">
-    <h1 id="h-name">${nameHtml(s.name, s.name_native, s.country)}</h1>
+    <div class="name-row"><h1 id="h-name">${nameHtml(s.name, s.name_native, s.country)}</h1><p class="scope">${L.coverageDocs(mine.length, documents, titles.join(', '), esc(s.name))}</p></div>
     <p class="muted">${L.sk[s.kind]} · ${esc(countryName(s.country, lang))} · ${L.items(mine.length)} · ${L.asOf(`<time datetime="${asOf}">${fmt(asOf, lang)}</time>`)}</p>
-    <p class="prose">${L.coverageDocs(mine.length, documents, titles.join(', '), esc(s.name))}</p>
   </section>
 
   ${counters(c, lang)}
@@ -984,7 +1002,7 @@ ${groupsHtml(mine, lang, up, m)}
     </section>
   </div>
 </div>`;
-  return shell({ lang, path, title: `${s.name} — KANVERIFY`, body, view: 'subject', attrs: ` data-subject="${s.id}"`, m, log: true });
+  return shell({ lang, path, title: `${s.name} — KANVERIFY`, body, view: 'subject', attrs: ` data-subject="${s.id}"`, m });
 }
 
 function redirectPage(lang, s) {
@@ -1065,7 +1083,7 @@ ${rowsHtml(listed, lang, up, m, true)}
     </ul>
   </section>
 </div>`;
-  return shell({ lang, path, title: `${L.d[domain]} — ${L.topics} — KANVERIFY`, body, view: 'topic', attrs: ` data-domain="${domain}"`, m, log: true });
+  return shell({ lang, path, title: `${L.d[domain]} — ${L.topics} — KANVERIFY`, body, view: 'topic', attrs: ` data-domain="${domain}"`, m });
 }
 
 /** The item page's quote block (I3): the translation group first, then the labelled original, 16 px apart. */
@@ -1115,7 +1133,7 @@ function claimPage(lang, m, claim) {
   <p class="note">${esc(cur.note[lang])}</p>
   <p><a class="strong" href="${correctionsHref}#entry-${cur.id}">${L.correctionsArrow}</a></p>
 </article>`;
-    return shell({ lang, path, title: `${L.itemNo(claim.id)} — KANVERIFY`, body, m, log: true }); // Stitch 339: "Change log →"
+    return shell({ lang, path, title: `${L.itemNo(claim.id)} — KANVERIFY`, body, m });
   }
 
   const s = cur.snap;
@@ -1135,13 +1153,13 @@ function claimPage(lang, m, claim) {
   const jurors = jurorsOf(m, cur, jury);
   const juryBlock = juryLineHtml(lang, cur, v, jurors);
 
-  // I4: the date after the chip, by verdict. An outcome confirmed on or before the deadline (EA-1, RN-1, SK-1)
-  // stands as of the day it was confirmed, not as of a deadline still to come.
+  // v4 §2.2 (replaces I4): the due phrase after the chip, for every verdict. A verdict published on or before a stated
+  // deadline (EA-1, RN-1, SK-1) adds the day it was published; the original deadline stays in the phrase.
   const dl = c.deadline ? `<time datetime="${c.deadline}">${fmtShort(c.deadline, lang)}</time>` : null;
-  const early = c.deadline && cur.date <= c.deadline;
-  const asOf = early ? `<time datetime="${cur.date}">${fmtShort(cur.date, lang)}</time>` : dl;
-  const when = !dl || v.verdict === 'unverifiable' ? ''
-    : v.verdict === 'to_evaluate' ? L.deadlineShort(dl) : v.verdict === 'pending' ? L.dueShort(dl) : L.asOfShort(asOf);
+  const early = c.deadline && c.deadline_basis === 'stated' && cur.date <= c.deadline;
+  const due = { deadline: c.deadline, basis: c.deadline_basis };
+  const when = `${duePhrase(due, lang, true)}${early ? ` · ${L.asOfShort(`<time datetime="${cur.date}">${fmtShort(cur.date, lang)}</time>`)}` : ''}`;
+  const deadlineLabel = c.deadline_basis === 'inferred' ? L.chainEndOfTerm : L.chainDue;
 
   // "Based on, in date order" (I9–I11, S2, S3, S5).
   const o = s.origin;
@@ -1149,11 +1167,11 @@ function claimPage(lang, m, claim) {
   if (!evidence.length && c.verifiability !== 'measurable') {
     // S3: the wording itself, one text line, no chain.
     const wording = L.wording.charAt(0).toUpperCase() + L.wording.slice(1);
-    basis = `<p>${esc(`${wording} · ${L.verif[c.verifiability]}${c.deadline ? '' : ` · ${lowerFirst(L.noDeadline)}`}`)}</p>`;
+    basis = `<p>${esc(`${wording} · ${L.verif[c.verifiability]}${c.deadline ? '' : ` · ${L.dueNone}`}`)}</p>`;
   } else if (v.verdict === 'pending' && !evidence.length && c.deadline) {
     // S5: one vertical step, the deadline.
     const detail = c.deadline_basis === 'inferred' ? L.chainInferred : L.chainStatedIn(`<span lang="${esc(o.lang)}">${esc(o.title)}</span>`);
-    basis = `<div class="chain-one"><span class="dot" aria-hidden="true"></span><span class="step-l">${L.deadline}</span><span class="step-d">${dl} · ${detail}</span></div>`;
+    basis = `<div class="chain-one"><span class="dot" aria-hidden="true"></span><span class="step-l">${deadlineLabel}</span><span class="step-d">${dl} · ${detail}</span></div>`;
   } else {
     // The chain: said → evidence by published_on → deadline → confirmed, sorted by date (ties in that order);
     // undated evidence after the dated steps. To be assessed ends at the deadline, then "Evidence: Awaiting" when
@@ -1168,7 +1186,7 @@ function claimPage(lang, m, claim) {
     });
     // The build machine's date: buildSite passes no "today" to item pages, and its call is left as it is (decision 0022).
     const passed = v.verdict === 'to_evaluate' && c.deadline && c.deadline < localToday();
-    if (c.deadline) chain.push({ date: c.deadline, rank: 2, label: L.deadline, detail: passed ? L.chainPassed : c.deadline_basis === 'inferred' ? L.chainInferred : L.chainStated });
+    if (c.deadline) chain.push({ date: c.deadline, rank: 2, label: deadlineLabel, detail: c.deadline_basis === 'inferred' ? L.chainInferred : passed ? L.chainPassed : L.chainStated });
     if (v.verdict !== 'to_evaluate') {
       chain.push({ date: cur.date, rank: 3, label: L.chainPublished });
     }
@@ -1193,8 +1211,12 @@ function claimPage(lang, m, claim) {
   if (v.verdict === 'to_evaluate' && openQ) {
     lead = `\n      <section class="item-sec"><h2 class="serif-h">${L.missing}</h2><p>${esc(openQ)}</p>${summary ? `<p class="muted">${esc(summary)}</p>` : ''}</section>`;
   } else {
+    // v4 §3.2: a summary opens with the first evidence's name and place, in 600 ink; none without evidence.
+    const e0 = evidence[0];
+    // The record does not tie a summary to one evidence row, so the lead is given only when there is exactly one.
+    const from = summary && evidence.length === 1 ? `<strong class="lead"><span lang="${esc(e0.lang)}">${esc(e0.title)}</span>, ${esc(e0.locator)}${L.colon}</strong>` : '';
     const text = summary || (v.verdict === 'pending' ? L.pendingMeaning : null);
-    if (text) lead += `\n      <section class="item-sec"><h2 class="serif-h">${L.summaryH}</h2><p>${esc(text)}</p></section>`;
+    if (text) lead += `\n      <section class="item-sec"><h2 class="serif-h">${L.summaryH}</h2><p>${from}${esc(text)}</p></section>`;
     if (openQ) lead += `\n      <section class="item-sec"><h2>${L.openQuestion}</h2><p>${esc(openQ)}</p></section>`;
   }
 
@@ -1207,7 +1229,7 @@ function claimPage(lang, m, claim) {
     const excerpt = tr
       ? `<p class="muted"><span class="label-inline">${L.transl}${L.colon}</span><span lang="${lang}">${esc(tr)}</span></p><p class="muted">${origLabel}<span lang="${esc(e.lang)}">${esc(e.excerpt)}</span></p>`
       : `<p class="muted">${e.lang !== lang ? origLabel : ''}<span lang="${esc(e.lang)}">${esc(e.excerpt)}</span></p>`;
-    return layer(`ev-${c.id}-${i + 1}`, L.evidence(i + 1), `<p>${line}</p>${excerpt}${docLines(e, lang)}`, i === 0);
+    return layer(`ev-${c.id}-${i + 1}`, `${L.evidence(i + 1)} · <span lang="${esc(e.lang)}">${esc(e.title)}</span>`, `<p>${line}</p>${excerpt}${docLines(e, lang)}`, i === 0);
   });
   layers.push(layer(`src-${c.id}`, L.whereSaid,
     `<p>${L.whereDoc(`<span lang="${esc(o.lang)}">${esc(o.title)}</span>`, esc(c.source_locator))}</p>` +
@@ -1249,10 +1271,11 @@ function claimPage(lang, m, claim) {
   const body = `<article class="page item">
   <section class="item-head" aria-labelledby="h-item">
     <p class="muted">${L.itemNo(c.id)} · ${L.ty[c.type]} · ${esc(L.d[c.domain])}</p>
-    <h1 id="h-item"><a href="${subjectHref}">${nameHtml(subject.name, subject.name_native, subject.country)}</a><span>, ${fmt(c.said_on, lang)}</span></h1>
+    <h1 id="h-item"><a href="${subjectHref}">${nameHtml(subject.name, subject.name_native, subject.country)}</a></h1>
+    <p class="said muted">${L.saidOn(`<time datetime="${c.said_on}">${fmt(c.said_on, lang)}</time>`)}</p>
     <div class="quote-block">${quoteBlock(c.quote_original, c.lang, translationOf(c, c.lang, 'quote', lang), lang)}</div>
     <div class="verdict-area">
-      <p class="verdict-line">${chip(v.verdict, lang)}${when ? `<span class="muted">${when}</span>` : ''}</p>
+      <p class="verdict-line">${chip(v.verdict, lang)}<span class="muted">${when}</span></p>
       ${juryBlock}
     </div>
   </section>
@@ -1278,7 +1301,7 @@ function claimPage(lang, m, claim) {
     </div>
   </section>
 </article>`;
-  return shell({ lang, path, title: `${L.by(L.ty[c.type], subject.name, fmt(c.said_on, lang))} — KANVERIFY`, body, m, log: true });
+  return shell({ lang, path, title: `${L.by(L.ty[c.type], subject.name, fmt(c.said_on, lang))} — KANVERIFY`, body, m });
 }
 
 /**
@@ -1483,7 +1506,7 @@ function rootPage() {
  * For the tests only (design/site-v2.md §6 check 7): the model and the pages, so a test can set one entry's review
  * state to false before B1 adds it to the ledger. The build does not use this.
  */
-export const forTests = Object.freeze({ model: (db, makersDir = MAKERS) => withMakers(model(db), makersDir), homePage, subjectPage, topicPage, claimPage, correctionsPage });
+export const forTests = Object.freeze({ model: (db, makersDir = MAKERS) => withMakers(model(db), makersDir), homePage, subjectPage, topicPage, claimPage, correctionsPage, duePhrase });
 
 /**
  * index.json for one language (ia.md section 2), nothing else: no excerpt, URL, hash, jury,

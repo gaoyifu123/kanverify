@@ -1,4 +1,4 @@
-// Filters for the public site (design/site-v2.md §2, step A8; site-v3 H4–H8, P5, T3, and the theme label of G3). The pages are complete without this script: it
+// Filters for the public site (design/site-v2.md §2, step A8; site-v3 H4–H8, P5, T3, the theme label of G3; site-v4 §4.1, §4.2). The pages are complete without this script: it
 // only shows and hides the cards, rows and bar rows the generator printed, by their data-* attributes. It draws
 // nothing, reads no data file and holds no label (the words come from the page). The pure parts are on
 // window.KVViews for the tests.
@@ -59,10 +59,18 @@
 
   function home(main) {
     var form = main.querySelector('#filters');
-    var cards = all(main, '#cards > li');
+    var cards = all(main, '.cards > li'); // v4 §4.1: both lists (#cards-first, #cards-rest), in document order
     var status = main.querySelector('#shown');
     var by = main.querySelector('.group-by');
     var sub = main.querySelector('#balance-sub');
+    // v4 §4.2: the overview is open beside the records on a wide screen; on a phone it starts closed.
+    var overview = main.querySelector('#overview');
+    if (overview && window.matchMedia) {
+      var wide = window.matchMedia('(min-width: 1024px)');
+      var openWide = function () { if (wide.matches) overview.open = true; };
+      openWide();
+      if (wide.addEventListener) wide.addEventListener('change', openWide);
+    }
     if (by) {
       var buttons = all(by, 'button');
       buttons.forEach(function (b) {

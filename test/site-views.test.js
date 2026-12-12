@@ -97,14 +97,14 @@ function el(attrs = {}, sel = {}) {
   return e;
 }
 
-function run(main, { toggle = null, theme = null } = {}) {
+function run(main, { toggle = null, theme = null, matchMedia = null } = {}) {
   const listeners = [];
   const document = {
     addEventListener: (t, fn) => listeners.push(fn),
     querySelector: (s) => (s === 'main[data-view]' ? main : s === '[data-theme-toggle]' ? toggle : null),
     documentElement: { getAttribute: () => theme },
   };
-  runInNewContext(readFileSync(new URL('../src/site-assets/views.js', import.meta.url), 'utf8'), { window: {}, document });
+  runInNewContext(readFileSync(new URL('../src/site-assets/views.js', import.meta.url), 'utf8'), { window: matchMedia ? { matchMedia } : {}, document });
   listeners.forEach((fn) => fn());
 }
 
@@ -147,7 +147,7 @@ test('wiring, home (site-v3 H4, H5, H8): a filter shows every match and says "{k
   const byButtons = [el({ 'data-group-by': 'domain', 'aria-pressed': 'true' }), el({ 'data-group-by': 'country', 'aria-pressed': 'false' })];
   const by = el({}, { button: byButtons });
   const groupings = [el({ 'data-grouping': 'domain' }), el({ 'data-grouping': 'country', hidden: '' })];
-  run(el({ 'data-view': 'home' }, { '#filters': [form], '#cards > li': cards, '#shown': [status], '#balance-sub': [sub], '.group-by': [by], '[data-grouping]': groupings }));
+  run(el({ 'data-view': 'home' }, { '#filters': [form], '.cards > li': cards, '#shown': [status], '#balance-sub': [sub], '.group-by': [by], '[data-grouping]': groupings }));
   fields.country.value = 'CA';
   form.fire('change');
   assert.deepEqual(cards.map((c) => c.hidden), [true, true, true, true, true, true, true, false]);
@@ -162,6 +162,28 @@ test('wiring, home (site-v3 H4, H5, H8): a filter shows every match and says "{k
   assert.equal(sub.textContent, 'by country');
   byButtons[0].fire('click');
   assert.equal(sub.textContent, 'by theme');
+});
+
+test('wiring, home (v4 §4.2): the overview opens on a wide screen, and when the screen becomes wide; it stays as it is on a phone', () => {
+  const media = (matches) => {
+    const q = { matches, listeners: [], addEventListener(t, fn) { this.listeners.push(fn); } };
+    return { q, matchMedia: (s) => { assert.equal(s, '(min-width: 1024px)'); return q; } };
+  };
+  const wide = media(true);
+  const open = el();
+  run(el({ 'data-view': 'home' }, { '#overview': [open] }), { matchMedia: wide.matchMedia });
+  assert.equal(open.open, true);
+  const phone = media(false);
+  const closed = el();
+  run(el({ 'data-view': 'home' }, { '#overview': [closed] }), { matchMedia: phone.matchMedia });
+  assert.equal(closed.open, undefined);
+  phone.q.matches = true;
+  phone.q.listeners.forEach((fn) => fn());
+  assert.equal(closed.open, true);
+  // No matchMedia (an old browser): nothing breaks, the block stays as printed.
+  const plain = el();
+  run(el({ 'data-view': 'home' }, { '#overview': [plain] }));
+  assert.equal(plain.open, undefined);
 });
 
 test('wiring, topic page (site-v3 T3: controls always shown); country hides other bar and item rows; order re-orders the bars', () => {

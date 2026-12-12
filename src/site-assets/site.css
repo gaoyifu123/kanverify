@@ -2,12 +2,14 @@
    framework, no web font, no imported sheet, nothing from another server. buildSite writes it as
    assets/kanverify.css. The review desk does not use this file: it serves design/mockups/kanverify.css.
    Two sizes (--text 17 px, --large 24 px; mono at 0.94em), two weights (400, 600), spacing 4/8/16/24/32/48 px.
-   Colours are Stitch's, unchanged (founder 2026-12-08), including the outline on controls (G10). */
+   Colours are Stitch's (founder 2026-12-08), except where site v4 departs (decision 0042): the control border --edge
+   and the 44 px --target of the header controls (design/site-v4-codex-review.md §5). */
 
 :root {
   color-scheme: light;
   --bg: #f7f6f3; --surface: #ffffff; --ink: #1c1c1a; --ink-2: #4a4945;
-  --rule: #979490;      /* Stitch "outline": every border, controls included (G10) */
+  --rule: #979490;      /* Stitch "outline": every line but a control's border */
+  --edge: #85827a;      /* v4 §5.1: the border that identifies a control, 3.56 : 1 on --bg */
   --accent: #1d4f7a; --on-accent: #ffffff;
   --pat-ink: #1c1c1a;   /* pattern strokes and chip text: the same in both themes */
   --v-unverifiable: #d8d4ca; --v-pending: #f1efea; --v-to_evaluate: #e9d7a6;
@@ -22,6 +24,7 @@
   --s1: 4px; --s2: 8px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
   --radius: 4px; --radius-card: 8px; --measure: 65ch; --column: 42rem; --page: 80rem;
   --p: 8px;            /* pattern pitch in bar segments */
+  --target: 44px;      /* v4 §5.2: minimum target of the header controls and the home overview summary */
 }
 /* Dark: by the system unless the reader chose light, or forced by the theme button (theme.js). Verdict hues and
    --pat-ink do not change: the tiles read as printed swatches. */
@@ -29,13 +32,13 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #161614; --surface: #20201d; --ink: #f2f0ea; --ink-2: #b8b5ad;
-    --rule: #6a6a67; --accent: #7eb0db; --on-accent: #101e2b;
+    --rule: #6a6a67; --edge: #6a6a67; --accent: #7eb0db; --on-accent: #101e2b;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #161614; --surface: #20201d; --ink: #f2f0ea; --ink-2: #b8b5ad;
-  --rule: #6a6a67; --accent: #7eb0db; --on-accent: #101e2b;
+  --rule: #6a6a67; --edge: #6a6a67; --accent: #7eb0db; --on-accent: #101e2b;
 }
 
 /* ------------------------------------------------------------ base */
@@ -72,7 +75,7 @@ button { font: inherit; color: inherit; margin: 0; }
 input, select {
   font: inherit; color: var(--ink); background-color: var(--surface);
   width: 100%; min-width: 0; margin: 0;
-  border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s1) var(--s2);
+  border: 1px solid var(--edge); border-radius: var(--radius); padding: var(--s1) var(--s2);
   -webkit-appearance: none; appearance: none;
 }
 /* The select arrow Stitch shows (Tailwind's forms plugin), drawn inline: no request. */
@@ -97,18 +100,21 @@ select {
 
 .site-header { display: flex; flex-direction: column; gap: var(--s2); border-bottom: 1px solid var(--rule); padding-bottom: var(--s4); }
 .head-1 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4); }
-.head-brand { display: flex; align-items: baseline; gap: var(--s4); }
+.head-brand { display: flex; align-items: center; gap: var(--s4); }
 .brand {
   font-family: var(--serif); font-size: var(--large); line-height: 32px; font-weight: 600; letter-spacing: -0.2px;
   color: var(--ink); text-decoration: none;
 }
-.back { text-decoration: underline; }
+.back { text-decoration: underline; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); } /* visible text stays where it is */
 .tools { display: flex; align-items: center; gap: var(--s4); }
 .ctl {
   display: inline-block; padding: var(--s1) var(--s2); line-height: 24px; font-weight: 600; cursor: pointer;
-  background: var(--surface); color: var(--accent); border: 1px solid var(--rule); border-radius: var(--radius);
+  background: var(--surface); color: var(--accent); border: 1px solid var(--edge); border-radius: var(--radius);
   text-decoration: none;
 }
+/* v4 §5.2: 44 px targets for the language, theme and back controls; the look stays. */
+.ctl, .back { display: inline-flex; align-items: center; justify-content: center;
+              min-height: var(--target); min-width: var(--target); }
 .tagline { color: var(--ink-2); }
 .head-2 {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2);
@@ -155,6 +161,8 @@ select {
 .counter { display: flex; flex-direction: column; gap: var(--s1); border-left: 2px solid var(--accent); padding-left: var(--s2); min-width: 0; }
 .counter .n { font-size: var(--large); line-height: 32px; letter-spacing: -0.2px; font-weight: 600; color: var(--accent); }
 .title-block .counters { border-bottom: 0; padding-bottom: 0; padding-top: var(--s1); }
+.counts-block { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.counts-note { color: var(--ink-2); max-width: var(--measure); } /* v4 §1: what Reviewed and Awaiting review count */
 
 /* ------------------------------------------------------------ section heads, legend, balance (H6–H13, P4, T4) */
 
@@ -166,7 +174,7 @@ select {
 .group-by { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .group-by button {
   padding: var(--s1) var(--s2); line-height: 24px; font-weight: 600; cursor: pointer;
-  background: var(--surface); color: var(--accent); border: 1px solid var(--rule); border-radius: var(--radius);
+  background: var(--surface); color: var(--accent); border: 1px solid var(--edge); border-radius: var(--radius);
 }
 .group-by button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
@@ -191,8 +199,8 @@ select {
 .half-l { justify-content: flex-end; border-right: 2px solid var(--ink); padding-right: var(--s1); }
 .half-r { justify-content: flex-start; padding-left: var(--s1); }
 .seg { height: 16px; min-width: 3px; flex-shrink: 1; border: 1px solid var(--pat-ink); }
+/* v4 §4.2: the Home balance (.brows-ratio) is always stacked, inside the overview; no desktop row for it. */
 @media (min-width: 768px) {
-  .brows-ratio .brow { grid-template-columns: minmax(0, 3fr) minmax(0, 7fr) minmax(0, 2fr); grid-template-areas: "label bar counts"; }
   .brows-six .brow { grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 4fr); grid-template-areas: "label bar counts"; }
 }
 
@@ -209,7 +217,7 @@ select {
 
 .fbtn, .chip-btn, .chips a {
   display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2);
-  background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink); border: 1px solid var(--edge); border-radius: var(--radius);
   text-decoration: none; cursor: pointer; text-align: left; font-variant-numeric: tabular-nums;
 }
 .chip-btn[aria-pressed="true"], .chips a[aria-current="page"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
@@ -223,9 +231,31 @@ select {
 
 /* ------------------------------------------------------------ home (H14–H21) */
 
-.recent-sec { display: flex; flex-direction: column; gap: var(--s5); }
-.cards { list-style: none; display: grid; gap: var(--s5); grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-@media (min-width: 1024px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* v4 §4 (decision 0042, departs from Stitch): records first, the overview beside them on a wide screen and after the
+   first card on a phone; one card size, one column, equal heights within a list. */
+.home-grid { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
+.home-grid > * { min-width: 0; }
+.recent-head { display: flex; flex-direction: column; gap: var(--s1); }
+.overview > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: var(--s4);
+  min-height: var(--target); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-weight: 600;
+}
+.overview > summary::-webkit-details-marker { display: none; }
+.overview > summary::after { content: "+"; flex: none; font-weight: 600; line-height: 24px; color: var(--accent); }
+.overview[open] > summary::after { content: "\2212"; }
+.overview-body { display: flex; flex-direction: column; gap: var(--s5); padding-top: var(--s4); }
+.overview .filters { grid-template-columns: minmax(0, 1fr); }
+.overview .filters .f-search, .overview .filters .f-topic { grid-column: auto; }
+@media (min-width: 1024px) {
+  .home-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: "head side" "first side" "rest side"; grid-template-rows: auto auto 1fr; gap: var(--s5) var(--s6); }
+  .recent-head { grid-area: head; } #cards-first { grid-area: first; } #cards-rest { grid-area: rest; }
+  .overview { grid-area: side; align-self: start; }
+  /* views.js opens the overview at this width; its summary hides only once it is open, so without the script it
+     can still be opened. */
+  .overview[open] > summary { display: none; }
+  .overview-body { padding-top: 0; }
+}
+.cards { list-style: none; display: grid; gap: var(--s5); grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; align-items: stretch; }
 .cards > li { display: flex; min-width: 0; }
 .card {
   display: flex; flex-direction: column; gap: var(--s4); width: 100%; padding: var(--s5);
@@ -247,7 +277,7 @@ select {
 .card-foot { flex-direction: column; align-items: flex-start; gap: var(--s1); margin-top: auto; }
 .card-sub { display: flex; flex-direction: column; gap: var(--s1); color: var(--ink-2); }
 .card-summary, .row-summary {
-  color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
 }
 
 .people-sec { display: flex; flex-direction: column; gap: var(--s4); }
@@ -283,6 +313,8 @@ select {
 
 /* ------------------------------------------------------------ person (P1–P8) and topic (T1–T6) */
 
+.name-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s4); }
+.scope { color: var(--ink); max-width: var(--measure); } /* v4 §6.1: beside the name, ink, not muted */
 .identity { display: flex; flex-direction: column; gap: var(--s2); border-bottom: 1px solid var(--rule); padding-bottom: var(--s5); }
 .title-block { display: flex; flex-direction: column; gap: var(--s4); border-bottom: 1px solid var(--rule); padding-bottom: var(--s4); }
 .person-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); align-items: start; }
@@ -312,6 +344,7 @@ select {
 .translated p { font-family: var(--sans); }
 blockquote.quote { font-family: var(--serif); }
 .verdict-area { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s4); padding-top: var(--s1); }
+.lead { font-weight: 600; } /* v4 §3.2: the summary's source lead */
 .verdict-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); }
 
 .jury { display: flex; flex-direction: column; gap: var(--s1); width: 100%; max-width: var(--measure); }
@@ -361,6 +394,20 @@ blockquote.quote { font-family: var(--serif); }
 .chain li.waiting .dot { border-color: var(--rule); }
 .step-l { font-weight: 600; line-height: 24px; }
 .step-d, .step-x { color: var(--ink-2); }
+.chain .step-l, .chain .step-x { overflow-wrap: anywhere; hyphens: auto; } /* v4 §5.3: long labels and publishers wrap */
+/* Below 400 px the chain is a vertical list (coordinator, after Fable's review of v4): one step per row, the dot and its
+   line on the left, label and date on one line, the detail under them. Words never break inside. !important: the
+   generator sets the column count inline for the wider layout. */
+@media (max-width: 399.98px) {
+  .chain { grid-template-columns: minmax(0, 1fr) !important; }
+  .chain li { display: grid; grid-template-columns: 12px auto minmax(0, 1fr); column-gap: var(--s2); align-items: baseline; padding-bottom: var(--s2); }
+  .chain .mark { grid-column: 1; grid-row: 1 / span 2; align-self: stretch; flex-direction: column; width: 12px; margin: 7px 0 calc(-1 * var(--s2)); }
+  .chain .line { flex: 1; width: 1px; height: auto; }
+  .chain .step-l, .chain .step-d, .chain .step-x { overflow-wrap: normal; hyphens: manual; min-width: 0; }
+  .chain .step-l { grid-column: 2; grid-row: 1; }
+  .chain .step-d { grid-column: 3; grid-row: 1; }
+  .chain .step-x { grid-column: 2 / span 2; grid-row: 2; }
+}
 .chain-one { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
 
 /* Accordions: Full record and the rules box (I12, I15). */

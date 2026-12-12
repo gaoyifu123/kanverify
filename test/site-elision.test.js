@@ -52,8 +52,8 @@ test('every French label that joins de/que to a name or label elides', () => {
   assert.equal(fr.by('Promesse', 'Hervé Morin', 'x'), 'Promesse d’Hervé Morin, x');
   assert.equal(fr.by('Promesse', 'yannick Jadot', 'x'), 'Promesse d’yannick Jadot, x');
   assert.equal(fr.by('Promesse', 'Gabriel Attal', 'x'), 'Promesse de Gabriel Attal, x');
-  assert.match(fr.coverageDocs(1, 1, 't', 'Emmanuel Macron'), /Tout ce qu’Emmanuel Macron a dit/);
-  assert.match(fr.coverageDocs(1, 1, 't', 'Gabriel Attal'), /Tout ce que Gabriel Attal a dit/);
+  assert.match(fr.coverageDocs(1, 1, 't', 'Emmanuel Macron'), /et non tout ce qu’Emmanuel Macron a dit/);
+  assert.match(fr.coverageDocs(1, 1, 't', 'Gabriel Attal'), /et non tout ce que Gabriel Attal a dit/);
   assert.match(fr.coverage(1, 1, 'Emmanuel Macron'), /Les propos d’Emmanuel Macron /);
   assert.match(fr.coverage(1, 1, 'Gabriel Attal'), /Les propos de Gabriel Attal /);
   assert.equal(fr.changedFromTo(fr.v.unverifiable, fr.v.came_true), 'Verdict modifié d’Invérifiable en Réalisée.');

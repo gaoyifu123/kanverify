@@ -61,7 +61,7 @@ test('check 2: two sizes and two weights in site.css', () => {
   for (const [, f] of CSS.matchAll(/(?<![-\w])font:\s*([^;}]+)/g)) assert.equal(f.trim(), 'inherit');
 });
 
-test('check 3 (site-v3 H3, founder Q1): three counters, Logged = Verified + To be verified; six counts where they remain, fixed order', () => {
+test('check 3 (site-v3 H3, founder Q1; v4 §1 words): three counters, Logged = Reviewed + Awaiting review; six counts where they remain, fixed order', () => {
   const three = (h) => ['logged', 'verified', 'to-verify'].map((k) => Number(h.match(new RegExp(`data-count="${k}"><span class="n">(\\d+)</span>`))[1]));
   let pages = 0;
   for (const [p, h] of html()) {
@@ -102,7 +102,7 @@ test('check 3 (site-v3 H3, founder Q1): three counters, Logged = Verified + To b
     items.filter((i) => ['pending', 'to_evaluate'].includes(i.verdict)).length];
   for (const lang of ['en', 'fr']) assert.deepEqual(three(page(`${lang}/index.html`)), def(JSON.parse(page(`${lang}/index.json`)).items));
   assert.deepEqual(three(page('en/index.html')), [7, 5, 2]);
-  assert.match(page('fr/index.html'), /<span>Enregistrées<\/span>[\s\S]*?<span>Vérifiées<\/span>[\s\S]*?<span>À vérifier<\/span>/);
+  assert.match(page('fr/index.html'), /<span>Enregistrées<\/span>[\s\S]*?<span>Examinées<\/span>[\s\S]*?<span>À examiner<\/span>/); // v4 §1
   // Unverifiable counts as verified: the fixture has none, so one item is changed in memory.
   const { model, homePage } = forTests;
   const m = model(db);
@@ -148,7 +148,12 @@ test('check 6: a verdict never alone on a card or a row', () => {
 test('decision 0040: no page says how a verdict was confirmed; an entry published by majority reads exactly like any other', () => {
   const { model, homePage, subjectPage, topicPage, claimPage } = forTests;
   const said = /by a person|par une personne|relue|reviewed|Human editor|Éditeur humain|jury’s majority|majorité du jury|class="review"/i;
-  for (const [p, h] of html()) assert.doesNotMatch(h, said, p);
+  // Decision 0042: "Reviewed" names a count (v4 §1). Only the exact counter cell and the exact note and sub-line
+  // sentences are taken out before the check; the bare word anywhere else still fails it.
+  const sentences = ['en', 'fr'].flatMap((l) => ['countsNote', 'balanceSubTopic', 'balanceSubCountry', 'balanceSubPerson'].map((k) => SITE_LABELS[l][k]));
+  const cell = new RegExp(`<div class="counter" data-count="verified"><span class="n">\\d+</span><span>(${SITE_LABELS.en.cVerified}|${SITE_LABELS.fr.cVerified})</span></div>`, 'g');
+  for (const [p, h] of html()) assert.doesNotMatch(sentences.reduce((rest, a) => rest.split(a).join(''), h.replace(cell, '')), said, p);
+  assert.match('<p>Reviewed by a person</p>', said); // the bare word is still caught
   for (const lang of ['en', 'fr']) {
     assert.ok(page(`${lang}/claim/${ids.came2}/index.html`).includes(`<p class="jury-line">${lang === 'en' ? 'Published on ' : 'Publié le '}`));
     const pages = (m) => {
@@ -163,18 +168,18 @@ test('decision 0040: no page says how a verdict was confirmed; an entry publishe
   }
 });
 
-test('check 8 (site-v3 I5, I6): juries of 2, 3 and 4 members; one line when the jury voted as one; the tally when divided; each vote written', () => {
+test('check 8 (site-v3 I5, I6; v4 §3.1 words): juries of 2, 3 and 4 members; one line when the jury voted as one; the tally when divided; each vote written', () => {
   const jury = (id, lang = 'en') => page(`${lang}/claim/${id}/index.html`).match(/<div class="jury">([\s\S]*?<p class="jury-line">[^<]*<\/p>)/)[1];
-  assert.match(jury(ids.came2), /<span class="jury-h">AI jury<\/span>[\s\S]*<span class="muted">2 \/ 2 Came true<\/span>/);
-  assert.match(jury(ids.partly3), /AI jury: 2 of 3 say Partly came true/);
+  assert.match(jury(ids.came2), /<span class="jury-h">Model opinions<\/span>[\s\S]*<span class="muted">2 \/ 2 Came true<\/span>/);
+  assert.match(jury(ids.partly3), /Model opinions: 2 of 3 say Partly came true/);
   assert.match(jury(ids.partly3), /<li data-v="not_came_true" class="dissent">[\s\S]*?<span>Mistral AI<\/span><svg class="swatch"[\s\S]*?<\/svg><span class="visually-hidden">: Did not come true<\/span>/);
-  assert.match(jury(ids.came4), /AI jury: 3 of 4 say Came true/);
+  assert.match(jury(ids.came4), /Model opinions: 3 of 4 say Came true/);
   assert.equal((jury(ids.came4).match(/<li data-v=/g) || []).length, 4);
   // A verdict other than the jury's, which voted as one: the jury's own line, then only the date (decision 0040).
   assert.doesNotMatch(jury(ids.changed), /jury-tally/);
   assert.match(jury(ids.changed), /2 \/ 2 Came true/);
   assert.match(jury(ids.changed), /<p class="jury-line">Published on [^<]+\.<\/p>$/);
-  assert.match(jury(ids.came4, 'fr'), /Jury IA\u00a0: 3 sur 4 disent Réalisée/); // G15
+  assert.match(jury(ids.came4, 'fr'), /Avis des modèles\u202f: 3 sur 4 disent Réalisée/); // G15, v4 §3.1 (NNB)
 });
 
 test('check 9 (site-v3 I3): on /en/, a French quote shows Translation first and "Original (French)" under it, never in a closed <details>', () => {
@@ -198,11 +203,11 @@ test('check 10 (site-v3 S1, S4): what is missing opens To be assessed, its summa
     assert.ok(p.includes(`<h2 class="serif-h">${summary}</h2><p>${SITE_LABELS[lang].pendingMeaning}</p>`));
     assert.doesNotMatch(p, /Verification will begin/);
   }
-  // The pending card shows its deadline line as its reason.
-  assert.match(page('en/index.html'), new RegExp(`<li id="c-${ids.pending}"[\\s\\S]*?<span class="card-summary">Deadline 13\\u00a0May 2030, inferred: end of term</span>`));
+  // The pending card shows its due phrase as its reason (v4 §2.2).
+  assert.match(page('en/index.html'), new RegExp(`<li id="c-${ids.pending}"[\\s\\S]*?<span class="card-summary">Inferred deadline: end of term, <time datetime="2030-05-13">13\\u00a0May 2030</time></span>`));
 });
 
-test('check 11 (site-v3 I10): the chain is one column per step at every width, and its text wraps', () => {
+test('check 11 (site-v3 I10): the chain is one column per step from 400 px (a vertical list below, see site-v4.test.js), and its text wraps', () => {
   assert.doesNotMatch(CSS, /\.step-[lxd][^{]*\{[^}]*(white-space: nowrap|text-overflow)/);
   for (const [p, h] of html()) {
     for (const [, n, list] of h.matchAll(/<ol class="chain" style="grid-template-columns:repeat\((\d+), minmax\(0, 1fr\)\)">([\s\S]*?)<\/ol>/g)) {
@@ -263,13 +268,14 @@ test('check 14 (site-v3 H4, H5, H6, P5, P7, T3, P13, T8): every page is complete
   assert.match(CSS, /\[hidden\] \{ display: none !important; \}/);
 });
 
-test('check 16: contrast pairs in both themes; verdict hues and --pat-ink are not redefined in dark; one outline colour (site-v3 G10)', () => {
+test('check 16: contrast pairs in both themes; verdict hues and --pat-ink are not redefined in dark; lines in --rule, control borders in --edge (site-v3 G10, v4 §5.1)', () => {
   const block = (re) => Object.fromEntries([...CSS.match(re)[1].matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
   const light = block(/:root \{([\s\S]*?)\n\}/);
   const darkMedia = block(/:root:not\(\[data-theme="light"\]\) \{([\s\S]*?)\}/);
   const darkForced = block(/:root\[data-theme="dark"\] \{([\s\S]*?)\}/);
   assert.deepEqual(darkMedia, darkForced, 'the two dark blocks are the same');
   for (const k of Object.keys(darkMedia)) assert.ok(!k.startsWith('v-') && k !== 'pat-ink', k);
+  // v4 §5.1: a control's border reaches 3 : 1 on the page and on the surface, both themes (WCAG 1.4.11).
   const lum = (hex) => {
     const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -278,17 +284,20 @@ test('check 16: contrast pairs in both themes; verdict hues and --pat-ink are no
   for (const [name, t] of [['light', light], ['dark', { ...light, ...darkMedia }]]) {
     for (const fg of ['ink', 'ink-2', 'accent']) for (const bg of ['bg', 'surface']) assert.ok(ratio(t[fg], t[bg]) >= 4.5, `${name} ${fg} on ${bg}`);
     assert.ok(ratio(t['on-accent'], t.accent) >= 4.5, `${name} on-accent`);
+    for (const bg of ['bg', 'surface']) assert.ok(ratio(t.edge, t[bg]) >= 3, `${name} edge on ${bg}`);
     for (const v of VERDICTS) assert.ok(ratio(t['pat-ink'], t[`v-${v}`]) >= 4.5, `${name} chip text on ${v}`);
   }
-  // G10 (founder 2026-12-08: Stitch's colours, unchanged): every border, controls included, is Stitch's outline.
+  // G10 (Stitch's outline) for every line; v4 §5.1 (decision 0042): --edge back for the border of a control.
   assert.equal(light.rule, '#979490');
   assert.equal(darkMedia.rule, '#6a6a67');
-  assert.doesNotMatch(CSS, /--edge/);
+  assert.equal(light.edge, '#85827a');
+  assert.equal(darkMedia.edge, '#6a6a67');
 });
 
-test('checks 17 and 18 (stylesheet part): no fixed widths that force a scroll; controls sized by padding (site-v3 G4); focus ring', () => {
+test('checks 17 and 18 (stylesheet part): no fixed widths that force a scroll; controls sized by padding (site-v3 G4), header controls 44 px (v4 §5.2); focus ring', () => {
   assert.doesNotMatch(CSS.replace(/min-width: \d+px\)/g, ''), /(?<!max-|min-)width:\s*\d{3,}px/);
-  assert.doesNotMatch(CSS, /--target|min-height: 44px/);
+  assert.match(CSS, /--target: 44px;/);
+  assert.match(CSS, /\.ctl, \.back \{[^}]*min-height: var\(--target\); min-width: var\(--target\);/);
   for (const sel of ['.ctl', 'input, select', '.group-by button', '.fbtn, .chip-btn, .chips a']) {
     const rule = CSS.slice(CSS.indexOf(`${sel} {`));
     assert.match(rule.slice(0, rule.indexOf('}')), /padding: var\(--s1\) var\(--s2\)/, sel);
@@ -303,7 +312,7 @@ test('check 19: every label in both languages; /fr/ pages show no English label'
   for (const k of ['updatedOn', 'added', 'correctionsArrow', 'quietNote', 'countsAria', 'balance', 'balanceSub', 'groupBy', 'byTopic', 'byCountry',
     'recent', 'recentSub', 'search', 'searchHint', 'kindLabel', 'allKinds', 'allTopics', 'shownOf', 'clearFilters', 'saidOn',
     'filterVerdict', 'filterTopic', 'allN', 'barsHeading', 'countsOrder', 'itemsOnTopic', 'summaryH',
-    'deadlineOn', 'juryTally', 'chainSaid', 'chainPublished', 'chainStated', 'chainInferred', 'juryDate',
+    'dueStated', 'dueInferred', 'dueNone', 'countsNote', 'overviewH', 'juryTally', 'chainSaid', 'chainPublished', 'chainStated', 'chainInferred', 'chainDue', 'chainEndOfTerm', 'juryDate',
     'mShort', 'otherLangName']) {
     for (const lang of ['en', 'fr']) assert.ok(Object.hasOwn(SITE_LABELS[lang], k), `${lang} ${k}`);
   }
@@ -324,12 +333,12 @@ test('check 19: every label in both languages; /fr/ pages show no English label'
   }
 });
 
-test('header (site-v3 G1–G6) and footer (G9, R1): date and new items, change log link, quiet line with the Method link', () => {
+test('header (site-v3 G1–G6, v4 §7) and footer (G9, R1): date and new items, Corrections link, quiet line with the Method link', () => {
   for (const lang of ['en', 'fr']) {
     const L = SITE_LABELS[lang];
     const h = page(`${lang}/index.html`);
     const newest = db.prepare('SELECT max(substr(confirmed_at, 1, 10)) AS d FROM publications').get().d;
-    assert.match(h, new RegExp(`<div class="head-2">\\s*<p><time datetime="${newest}">[^<]+</time> · \\${L.addedShort(7)}</p>\\s*<a href="\\.\\./${lang}/corrections/">${L.changeLog}</a>`));
+    assert.match(h, new RegExp(`<div class="head-2">\\s*<p><time datetime="${newest}">[^<]+</time> · \\${L.addedShort(7)}</p>\\s*<a href="\\.\\./${lang}/corrections/">${L.correctionsArrow}</a>`));
     assert.ok(h.includes(`<p class="quiet">${L.quietNote} <a href="../${lang}/method/">${L.method}</a></p>`));
     assert.doesNotMatch(h, /site-nav|foot-links/); // G1, G9: no header nav, no footer link row
     assert.doesNotMatch(h, /class="back"/); // G1: no "← Home" on Home
@@ -419,7 +428,7 @@ test('review F3: the jury table names each juror by maker mark and model name, n
   }
 });
 
-test('review F4: a Pending card with no deadline and no summary still has a reason line ("No deadline")', () => {
+test('review F4: a Pending card with no deadline and no summary still has a reason line ("No deadline stated", v4 §2.1)', () => {
   // The ledger cannot hold this case today (a measurable claim needs a deadline; a vague or hedged one can only be
   // "unverifiable"), so the fixture's model is changed in memory.
   const { model, homePage } = forTests;
@@ -431,6 +440,6 @@ test('review F4: a Pending card with no deadline and no summary still has a reas
     const h = homePage(lang, m);
     const at = h.indexOf(`<li id="c-${ids.pending}"`);
     const card = h.slice(at, h.indexOf('</li>', at));
-    assert.ok(card.includes(`<span class="card-summary">${SITE_LABELS[lang].noDeadline}</span>`), card);
+    assert.ok(card.includes(`<span class="card-summary">${SITE_LABELS[lang].dueNone}</span>`), card);
   }
 });

@@ -358,7 +358,7 @@ test('all text is escaped and only http(s) addresses become links', () => {
   assert.match(fr, /Nous ferons &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt; &amp; mieux\./);
   assert.match(fr, /: javascript:alert\(1\)<\/p>/); // site-v3 I13: the address as text, not a link
   // site-v3 S3: no chain, one text line.
-  assert.ok(page(`en/claim/${ids.vague}/index.html`).includes('<p>The wording itself · Vague · no deadline</p>'));
+  assert.ok(page(`en/claim/${ids.vague}/index.html`).includes('<p>The wording itself · Vague · No deadline stated</p>')); // v4 §2.1 dueNone (Fable P2-6)
   // The JSON index keeps the words but cannot be read as markup.
   const index = JSON.parse(page('en/index.json'));
   assert.equal(index.items.find((i) => i.id === ids.vague).q, 'Nous ferons <script>alert("x")</script> & mieux.');
@@ -573,7 +573,7 @@ test('jury block: every counted vote = the verdict → tally, confirmed; links t
 
 test('jury block: some votes = the verdict → the tally, the jury divided; the date line only (decision 0040)', () => {
   const { en, fr } = juryLines(jurySnap('came_true', [['openai', 'came_true'], ['anthropic', 'to_evaluate']]));
-  assert.equal(en.tally, 'AI jury: 1 of 2 say Came true');
+  assert.equal(en.tally, 'Model opinions: 1 of 2 say Came true');
   assert.deepEqual(en.members, ['Anthropic: To be assessed', 'OpenAI: Came true']);
   assert.equal(en.person, `Published on ${JD.en}.`);
   assert.deepEqual(fr.members, [`Anthropic${NNB}: À évaluer`, `OpenAI${NNB}: Réalisée`]);
@@ -582,7 +582,7 @@ test('jury block: some votes = the verdict → the tally, the jury divided; the 
 
 test('jury block: no vote = the verdict → no tally (k = 0); the date line only (decision 0040)', () => {
   const { en, fr } = juryLines(jurySnap('came_true', [['mistral', 'pending'], ['gemini', 'to_evaluate']]));
-  assert.equal(en.tally, 'AI jury'); // site-v3 I5: a divided jury with no vote for the verdict: the heading alone
+  assert.equal(en.tally, 'Model opinions'); // site-v3 I5, v4 §3.1: a divided jury with no vote for the verdict: the heading alone
   assert.deepEqual(en.members, ['Google: To be assessed', 'Mistral AI: Pending']);
   assert.deepEqual(en.swatches, ['to_evaluate', 'pending']);
   assert.equal(en.person, `Published on ${JD.en}.`);
@@ -594,10 +594,10 @@ test('jury block: 2, 3 and 4 members render; the tally counts the votes for the 
   const two = juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'came_true']])).en;
   assert.equal(two.ratio, '2 / 2 Came true');
   const three = juryLines(jurySnap('partly_came_true', [['anthropic', 'partly_came_true'], ['openai', 'partly_came_true'], ['mistral', 'not_came_true']])).en;
-  assert.equal(three.tally, 'AI jury: 2 of 3 say Partly came true');
+  assert.equal(three.tally, 'Model opinions: 2 of 3 say Partly came true');
   assert.deepEqual(three.members, ['Anthropic: Partly came true', 'Mistral AI: Did not come true', 'OpenAI: Partly came true']);
   const four = juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'came_true'], ['gemini', 'came_true'], ['mistral', 'pending']])).en;
-  assert.equal(four.tally, 'AI jury: 3 of 4 say Came true');
+  assert.equal(four.tally, 'Model opinions: 3 of 4 say Came true');
   assert.equal(four.members.length, 4);
   // site-v3 I6 (founder: follow Stitch): the member that voted otherwise is muted, by one class, the same for everyone.
   assert.deepEqual([...four.block.matchAll(/<li data-v="([a-z_]+)"( class="dissent")?>/g)].map((m) => [m[1], Boolean(m[2])]),
@@ -767,10 +767,10 @@ test('the person page groups items by where they were said; each group counts ex
     // site-v3 P8: "Published {short date} · {n} items"; the role stays on the item page.
     assert.match(groups[1].body, lang === 'en' ? /<p class="muted">Published <time datetime="2020-01-01">1 Jan 2020<\/time> · <span class="gcount" data-n="2">2 items<\/span><\/p>/
       : /<p class="muted">Publié le <time datetime="2020-01-01">1er janv\. 2020<\/time> · <span class="gcount" data-n="2">2 éléments<\/span><\/p>/);
-    // site-v3 P3: the coverage sentence names the 3 documents, each once.
+    // site-v3 P3, v4 §6.1: the scope sentence names the 3 documents, each once.
     assert.match(html, lang === 'en'
-      ? /These 5 items come from 3 documents \(<span lang="en">Interview g2<\/span>, <span lang="fr">Programme g1<\/span>, <span lang="fr">Programme g3<\/span>\)\. Anything Group Party said outside these documents is not recorded here\./
-      : /Ces 5 éléments proviennent de 3 documents \(<span lang="en">Interview g2<\/span>, <span lang="fr">Programme g1<\/span>, <span lang="fr">Programme g3<\/span>\)\. Tout ce que Group Party a dit en dehors de ces documents n’est pas consigné ici\./);
+      ? /<p class="scope">Covers only these 5 items, from 3 documents \(<span lang="en">Interview g2<\/span>, <span lang="fr">Programme g1<\/span>, <span lang="fr">Programme g3<\/span>\), not everything Group Party has said\.<\/p>/
+      : /<p class="scope">Ne couvre que ces 5\u00a0éléments, tirés de 3\u00a0documents \(<span lang="en">Interview g2<\/span>, <span lang="fr">Programme g1<\/span>, <span lang="fr">Programme g3<\/span>\), et non tout ce que Group Party a dit\.<\/p>/);
     assert.ok(html.includes(lang === 'en' ? 'These are counts, not a score.' : 'Ce sont des décomptes, pas un score.'));
     assert.doesNotMatch(html, /<pattern|url\(#/, 'site-v3 G11: inline squares, no shared SVG pattern block');
   }
@@ -792,16 +792,17 @@ test('a withdrawn item leaves no trace in groups, counts or index.json', () => {
 
 test('summary lines and what is missing are shown on rows and cards, escaped', () => {
   const en = page('en/subject/4-group-party/index.html');
-  // site-v3 H19, P10: to_evaluate's closed row shows what is missing as plain text; P12: the open row adds the summary.
-  assert.ok(en.includes('<span class="row-summary">Missing &lt;i&gt;the decree&lt;/i&gt;.</span>'));
+  // site-v3 H19, P10: to_evaluate's closed row shows what is missing as plain text, after the due phrase (v4 §2.2);
+  // P12: the open row adds the summary.
+  assert.ok(en.includes(`<span class="row-summary">Due <time datetime="2026-10-01">1${NBSP}Oct 2026</time> · Missing &lt;i&gt;the decree&lt;/i&gt;.</span>`));
   assert.match(en, /<div class="row-body"><p>Based on: [^]*?<\/p><p class="muted">Summary &lt;b&gt;bold&lt;\/b&gt; &amp; &quot;quoted&quot;\.<\/p>/);
   assert.ok(en.includes(`<a href="../../../en/claim/${ids.g2}/">Full record, item ${ids.g2}</a>`));
-  // site-v3 P10: Pending without a summary gives its deadline as the reason; vague without evidence is based on "the wording itself".
+  // site-v3 P10, v4 §2.2: Pending without a summary gives its due phrase as the reason; vague without evidence is based on "the wording itself".
   const g1a = en.slice(en.indexOf(`id="r-${ids.g1a}"`));
-  assert.ok(g1a.slice(0, g1a.indexOf('</summary>')).includes(`<span class="row-summary">Deadline 1${NBSP}January 2027, stated</span>`));
+  assert.ok(g1a.slice(0, g1a.indexOf('</summary>')).includes(`<span class="row-summary">Due <time datetime="2027-01-01">1${NBSP}Jan 2027</time></span>`));
   assert.ok(en.includes(', and the wording itself (vague).</p>'));
   // The home card carries the same line (H19).
-  assert.ok(page('fr/index.html').includes('<span class="card-summary">Il manque &lt;i&gt;le décret&lt;/i&gt;.</span>'));
+  assert.ok(page('fr/index.html').includes(`<span class="card-summary">Échéance le <time datetime="2026-10-01">1er${NBSP}oct. 2026</time> · Il manque &lt;i&gt;le décret&lt;/i&gt;.</span>`));
   for (const [path, content] of files) {
     assert.ok(!content.includes('<b>bold') && !content.includes('<i>the decree'), `unescaped summary in ${path}`);
   }
@@ -844,10 +845,10 @@ test('the item page lists its basis as a dated chain', () => {
   assert.ok(en.includes('<ol class="chain" style="grid-template-columns:repeat(5, minmax(0, 1fr))">'));
   assert.match(en, /<li><span class="mark" aria-hidden="true"><span class="dot"><\/span><span class="line"><\/span><\/span><span class="step-l">Said<\/span><time class="step-d" datetime="2023-01-01">1 Jan 2023<\/time><span class="step-x">Platform, p\. 4<\/span><\/li>/);
   assert.match(en, /<details class="layer" id="src-\d+">/);
-  assert.ok(en.includes(`<span class="step-l">Deadline</span><time class="step-d" datetime="2027-12-31">31${NBSP}Dec 2027</time><span class="step-x">Stated</span>`));
+  assert.ok(en.includes(`<span class="step-l">Due</span><time class="step-d" datetime="2027-12-31">31${NBSP}Dec 2027</time><span class="step-x">Stated</span>`)); // v4 §2.2
   // Two pieces of evidence: numbered as in Full record (I11); the undated one last; Légifrance's label as the publisher.
   assert.ok(en.includes('<span class="step-l">Evidence 1</span><span class="step-d">Date not stated</span><span class="step-x">Légifrance (official database)</span>'));
-  // Decision 0040: the last step is the date it was published, nothing about who confirmed it.
+  // Decision 0040: the last step is the date it was published, nothing about who confirmed it (Fable P2-3: "Published").
   assert.match(en, /<span class="step-l">Published<\/span><time class="step-d" datetime="[^"]+">[^<]+<\/time><\/li>/);
   assert.doesNotMatch(between(en, '<ol class="chain"', '</ol>'), /<a /);
   const fr = page(`fr/claim/${ids.early}/index.html`);
@@ -861,7 +862,7 @@ test('the item page lists its basis as a dated chain', () => {
   // site-v3 S3: a vague claim without evidence has no chain, one text line.
   const vague = page(`fr/claim/${ids.vague}/index.html`);
   assert.doesNotMatch(vague, /<ol class="chain"/);
-  assert.ok(vague.includes('<p>La formulation elle-même · Imprécise · pas d’échéance</p>'));
+  assert.ok(vague.includes('<p>La formulation elle-même · Imprécise · Aucune échéance énoncée</p>')); // v4 §2.1 dueNone (Fable P2-6)
 });
 
 test('corrections entries carry their ledger id; the withdrawn page links to its own entry', () => {
@@ -910,21 +911,27 @@ function buildRenounced(verdict, fn) {
   }
 }
 
-const layerIds = (html) => [...html.matchAll(/<details class="layer" id="([^"]+)"(?: open)?>\s*<summary><span class="t">([^<]+)<\/span>/g)].map((m) => `${m[1]}=${m[2]}`);
+const layerIds = (html) => [...html.matchAll(/<details class="layer" id="([^"]+)"(?: open)?>\s*<summary><span class="t">(.*?)<\/span><\/summary>/g)].map((m) => `${m[1]}=${m[2].replace(/<[^>]+>/g, '')}`);
 const chainOf = (html) => between(html, '<ol class="chain"', '</ol>');
 
 test('reversal under not_came_true: numbered among the evidence; the format-11 "wait ends here" display is gone', () => {
   buildRenounced('not_came_true', (read, id) => {
     const en = read(`en/claim/${id}/index.html`);
-    assert.deepEqual(layerIds(en), [1, 2, 3, 4].map((n) => `ev-${id}-${n}=Evidence ${n}`).concat(`src-${id}=Where it was said`)); // site-v3 S6: no jury, so no "How this was decided" layer
+    // site-v3 S6: no jury, so no "How this was decided" layer. v4 §3.3: each evidence title is "Evidence n · {title}".
+    assert.deepEqual(layerIds(en).map((x) => x.replace(/ · [^·]+$/, '')), [1, 2, 3, 4].map((n) => `ev-${id}-${n}=Evidence ${n}`).concat(`src-${id}=Where it was said`));
+    assert.equal(layerIds(en)[0], `ev-${id}-1=Evidence 1 · Renonciation A`);
+    for (const x of layerIds(en).slice(0, 4)) assert.match(x, /=Evidence \d · \S/);
     // site-v3 I12: Evidence 1 open; its panel opens with "{kind}, {publisher} — {title} (published …)".
-    assert.match(en, new RegExp(`id="ev-${id}-1" open>\\s*<summary><span class="t">Evidence 1</span></summary>\\s*<div class="panel"><p>Public reversal by the speaker, <span lang="[a-z]+">Ren Publisher</span> — <span lang="[a-z]+">Renonciation A</span> \\(published `));
+    assert.match(en, new RegExp(`id="ev-${id}-1" open>\\s*<summary><span class="t">Evidence 1 · <span lang="[a-z]+">Renonciation A</span></span></summary>\\s*<div class="panel"><p>Public reversal by the speaker, <span lang="[a-z]+">Ren Publisher</span> — <span lang="[a-z]+">Renonciation A</span> \\(published `));
     assert.doesNotMatch(en, /ren-\d|wait for the deadline|Ends the wait|publicly gave up/);
+    // v4 §3.2, Fable P1-1: four pieces of evidence, so the summary gets no "{name}, {locator}:" lead.
+    assert.doesNotMatch(en, /class="lead"/);
+    assert.match(en, /<h2 class="serif-h">Summary<\/h2><p>[^<]+<\/p>/); // the summary is there, without a lead
     // site-v2 §3 "Chain": the step shows the publisher; title, kind and publisher are in its `title`.
     // site-v3 I10, I11: the step shows the publisher, the label is plain and numbered among four.
     assert.ok(chainOf(en).includes('<span class="step-l">Evidence 1</span>'));
     assert.ok(chainOf(en).includes('<span class="step-x" lang="fr">Ren Publisher</span>'));
-    assert.match(read(`fr/claim/${id}/index.html`), /<span class="t">Preuve 4<\/span><\/summary>\s*<div class="panel"><p>Revirement public de l’auteur, /);
+    assert.match(read(`fr/claim/${id}/index.html`), /<span class="t">Preuve 4 · <span lang="[a-z]+">[^<]+<\/span><\/span><\/summary>\s*<div class="panel"><p>Revirement public de l’auteur, /);
     // site-v3 P12: the row's "Based on" sentence names it with its publisher.
     assert.ok(read('en/subject/1-test-subject/index.html').includes('<span lang="fr">Renonciation A</span> (<span lang="fr">Ren Publisher</span>'));
   });
@@ -1028,7 +1035,7 @@ test('decision 0014: every item page links to the rules page of its version, and
   }
 });
 
-test('a verdict confirmed before the deadline shows the date it was confirmed, not "as of" the deadline (SK-1, EA-1)', () => {
+test('a verdict confirmed before the deadline shows the date it was confirmed, after the original deadline (SK-1, EA-1; v4 §2.2)', () => {
   for (const [verdict, rules] of [['not_came_true', ['SK-1', 'EV-1']], ['came_true', ['EA-1', 'EV-1']]]) {
     const snap = currentSnapshot(ids.cameTrue);
     snap.verdict.verdict = verdict;
@@ -1037,11 +1044,11 @@ test('a verdict confirmed before the deadline shows the date it was confirmed, n
     const dir = mkdtempSync(join(tmpdir(), 'kv-early-'));
     try {
       buildSite(fakeLedger(snap), join(dir, 'site'), { today: TODAY });
-      for (const [lang, asOf] of [['en', 'as of'], ['fr', 'au']]) {
+      for (const [lang, due, asOf] of [['en', 'Due', 'as of'], ['fr', 'Échéance le', 'au']]) {
         const html = readFileSync(join(dir, 'site', lang, 'claim', String(snap.claim.id), 'index.html'), 'utf8');
         const line = between(html, '<p class="verdict-line">', '</p>');
-        assert.match(line, new RegExp(`<span class="muted">${asOf} <time datetime="2026-11-22">`), `${verdict} ${lang}`);
-        assert.doesNotMatch(line, new RegExp(snap.claim.deadline), `${verdict} ${lang}`);
+        // An item settled early keeps the original deadline in the phrase, then the day it was published.
+        assert.match(line, new RegExp(`<span class="muted">${due} <time datetime="${snap.claim.deadline}">[^<]+</time> · ${asOf} <time datetime="2026-11-22">[^<]+</time></span>`), `${verdict} ${lang}`);
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
