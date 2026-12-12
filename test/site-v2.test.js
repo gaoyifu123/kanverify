@@ -145,33 +145,21 @@ test('check 6: a verdict never alone on a card or a row', () => {
   }
 });
 
-test('check 7: what switches when an entry is not reviewed (before B1, only in a test); nothing shows while all are', () => {
+test('decision 0040: no page says how a verdict was confirmed; an entry published by majority reads exactly like any other', () => {
   const { model, homePage, subjectPage, topicPage, claimPage } = forTests;
+  const said = /by a person|par une personne|relue|reviewed|Human editor|Éditeur humain|jury’s majority|majorité du jury|class="review"/i;
+  for (const [p, h] of html()) assert.doesNotMatch(h, said, p);
   for (const lang of ['en', 'fr']) {
-    const L = SITE_LABELS[lang];
-    // As built every entry is confirmed by a person, and Stitch shows no mark for that (site-v3 H18, G9).
-    for (const [p, h] of html()) assert.ok(!h.includes('class="review"') && !h.includes(L.notReviewed), p);
-    assert.ok(page(`${lang}/claim/${ids.came2}/index.html`).includes(`<p class="jury-line">${lang === 'en' ? 'Confirmed by a person on ' : 'Confirmé par une personne le '}`));
-    // One entry set to not reviewed: the card's type line, the row's bottom line, the item's person line and chain say so (v3 risk 6).
+    assert.ok(page(`${lang}/claim/${ids.came2}/index.html`).includes(`<p class="jury-line">${lang === 'en' ? 'Published on ' : 'Publié le '}`));
+    const pages = (m) => {
+      const claim = m.claims.get(ids.partly3);
+      const it = m.items.find((x) => x.id === ids.partly3);
+      return [homePage(lang, m), subjectPage(lang, m, m.subjects.get(it.s)), topicPage(lang, m, 'health'), claimPage(lang, m, claim)];
+    };
+    const before = pages(model(db));
     const m = model(db);
-    const claim = m.claims.get(ids.partly3);
-    claim.current.reviewed = false;
-    const it = m.items.find((x) => x.id === ids.partly3);
-    const mark = `<span class="review">${L.notReviewed}</span>`;
-    const h = homePage(lang, m);
-    const at = h.indexOf(`<li id="c-${ids.partly3}"`);
-    assert.ok(h.slice(at, h.indexOf('</li>', at)).includes(`· ${mark}</span>`));
-    assert.equal(h.split('class="review"').length - 1, 1);
-    const s = subjectPage(lang, m, m.subjects.get(it.s));
-    const r = s.indexOf(`id="r-${ids.partly3}"`);
-    assert.ok(s.slice(r, s.indexOf('</details>', r)).includes(mark));
-    assert.ok(topicPage(lang, m, 'health').includes(mark));
-    const item = claimPage(lang, m, claim);
-    assert.ok(item.match(/<p class="jury-line">[^<]*<\/p>/)[0].startsWith(`<p class="jury-line">${L.notReviewed}. `));
-    assert.match(item, new RegExp(`<span class="step-l">${L.chainPublished}</span><time[^>]*>[^<]+</time><span class="step-x">${L.chainMajority}</span></li>\\s*</ol>`));
-    assert.ok(!item.includes(`<span class="step-x">${L.chainByPerson}</span>`));
-    // The other items are unchanged.
-    assert.ok(claimPage(lang, m, m.claims.get(ids.came2)).includes(`<span class="step-x">${L.chainByPerson}</span></li>`));
+    m.claims.get(ids.partly3).current.reviewed = false;
+    assert.deepEqual(pages(m), before, lang);
   }
 });
 
@@ -182,10 +170,10 @@ test('check 8 (site-v3 I5, I6): juries of 2, 3 and 4 members; one line when the 
   assert.match(jury(ids.partly3), /<li data-v="not_came_true" class="dissent">[\s\S]*?<span>Mistral AI<\/span><svg class="swatch"[\s\S]*?<\/svg><span class="visually-hidden">: Did not come true<\/span>/);
   assert.match(jury(ids.came4), /AI jury: 3 of 4 say Came true/);
   assert.equal((jury(ids.came4).match(/<li data-v=/g) || []).length, 4);
-  // Changed by a person against a jury that voted as one: the jury's own line, then the person.
+  // A verdict other than the jury's, which voted as one: the jury's own line, then only the date (decision 0040).
   assert.doesNotMatch(jury(ids.changed), /jury-tally/);
   assert.match(jury(ids.changed), /2 \/ 2 Came true/);
-  assert.match(jury(ids.changed), /Changed by a person on [^;]+; the AI jury voted otherwise\./);
+  assert.match(jury(ids.changed), /<p class="jury-line">Published on [^<]+\.<\/p>$/);
   assert.match(jury(ids.came4, 'fr'), /Jury IA\u00a0: 3 sur 4 disent Réalisée/); // G15
 });
 
@@ -313,13 +301,12 @@ test('check 19: every label in both languages; /fr/ pages show no English label'
   const keys = (o, prefix = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`])).sort();
   assert.deepEqual(keys(SITE_LABELS.fr), keys(SITE_LABELS.en));
   for (const k of ['updatedOn', 'added', 'correctionsArrow', 'quietNote', 'countsAria', 'balance', 'balanceSub', 'groupBy', 'byTopic', 'byCountry',
-    'recent', 'recentSub', 'search', 'searchHint', 'kindLabel', 'allKinds', 'allTopics', 'shownOf', 'clearFilters', 'saidOn', 'reviewed',
-    'notReviewed', 'footerLineMajority', 'filterVerdict', 'filterTopic', 'allN', 'barsHeading', 'countsOrder', 'itemsOnTopic', 'summaryH',
-    'deadlineOn', 'juryTally', 'chainSaid', 'chainConfirmed', 'chainPublished', 'chainByPerson', 'chainMajority', 'chainStated', 'chainInferred',
+    'recent', 'recentSub', 'search', 'searchHint', 'kindLabel', 'allKinds', 'allTopics', 'shownOf', 'clearFilters', 'saidOn',
+    'filterVerdict', 'filterTopic', 'allN', 'barsHeading', 'countsOrder', 'itemsOnTopic', 'summaryH',
+    'deadlineOn', 'juryTally', 'chainSaid', 'chainPublished', 'chainStated', 'chainInferred', 'juryDate',
     'mShort', 'otherLangName']) {
     for (const lang of ['en', 'fr']) assert.ok(Object.hasOwn(SITE_LABELS[lang], k), `${lang} ${k}`);
   }
-  assert.ok(Object.hasOwn(SITE_LABELS.en.juryPerson, 'majority') && Object.hasOwn(SITE_LABELS.fr.juryPerson, 'majority'));
   const en = SITE_LABELS.en;
   const fr = SITE_LABELS.fr;
   const english = [];
@@ -419,7 +406,7 @@ test('review F1: an open row lifts the line clamp on its quote and its summary (
   }
 });
 
-test('review F3: the jury table names each juror by maker mark and model name, never the provider code; the person who confirmed is the last row (site-v3 I16, I17; components.md "Juror names and logos")', () => {
+test('review F3: the jury table names each juror by maker mark and model name, never the provider code; no row for who confirmed (site-v3 I16, I17; decision 0040)', () => {
   for (const lang of ['en', 'fr']) {
     const h = page(`${lang}/claim/${ids.came4}/index.html`);
     const table = h.match(/<table>[\s\S]*?<\/table>/)[0];
@@ -427,7 +414,7 @@ test('review F3: the jury table names each juror by maker mark and model name, n
     // The fixture's ids are made up ("anthropic-model"), so each falls back to the maker's name.
     assert.deepEqual(jurors, ['Anthropic · Anthropic', 'Google · Google', 'Mistral AI · Mistral AI', 'OpenAI · OpenAI']);
     const rows = [...table.matchAll(/<tr><td>(.*?)<\/td>/g)];
-    assert.equal(rows.at(-1)[1], SITE_LABELS[lang].humanEditor);
+    assert.equal(rows.length, jurors.length, 'jurors only');
     assert.doesNotMatch(table, /<td>(mistral|anthropic|openai|gemini|claude|codex)<\/td>/);
   }
 });

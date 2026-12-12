@@ -15,7 +15,7 @@
 
 1. **Unanimous verdicts:** unchanged from 0027, one click. The click can also be made on the review page.
 2. **Split verdicts are grouped by pattern:** the majority verdict plus the minority vote. For example, "2 not came true,
-   1 to evaluate" is one group. Each group shows its first 2 items to review (all items when the group has 2 or fewer).
+   1 to evaluate" is one group. Each group shows samples to review: max(2, ceil(n/10) + 1) of its n members, capped at n, taken from different sources where possible (Fable review P2-2; the same rule for every group).
    - If the founder's choice on every sample item equals the majority, the rest of the group can be published by
      majority in one click. Each item adopts a majority juror's vote and is confirmed through the desk's normal
      adopt and confirm path, with the same checks.
@@ -55,5 +55,9 @@
   shown on Corrections.
 - **The confirming hand moves from the founder to the coordinator.** Until now the founder clicked at the desk
   himself. Mitigation: point 6. Every ledger entry made this way can be matched to one click of his in the log.
+- **The phone click is an audit trail, not authentication** (Fable review of PR 1, P1-4). Nothing proves the founder
+  made a click: the coordinator applies only the raw export of the page's answers, records its sha256 and each answer's
+  time in the log, and the desk lists every entry published from the phone until the founder presses "Seen", so he
+  sees each one and can withdraw what he did not click.
 - **Unpublished conclusions sit on claude.ai.** They are visible only to the founder, but they are off this machine.
   The record of truth stays local; the page is a copy that is regenerated each time.

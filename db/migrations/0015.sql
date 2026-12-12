@@ -12,21 +12,21 @@ ALTER TABLE claims ADD COLUMN second_source_id INTEGER REFERENCES sources(id) CH
 -- companion assertion: no "unverifiable" verdict is without its open question
 SELECT id FROM verdicts
 WHERE verdict = 'unverifiable'
-  AND length(trim(coalesce(open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0
-  AND length(trim(coalesce(open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0;
+  AND length(trim(coalesce(open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279, 8206, 8207, 12644, 4447, 4448, 65440, 10240, 6158, 65039))) = 0
+  AND length(trim(coalesce(open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279, 8206, 8207, 12644, 4447, 4448, 65440, 10240, 6158, 65039))) = 0;
 
 CREATE TRIGGER verdicts_unverifiable_says_why_insert BEFORE INSERT ON verdicts
 WHEN NEW.verdict = 'unverifiable'
-     AND length(trim(coalesce(NEW.open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0
-     AND length(trim(coalesce(NEW.open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0
+     AND length(trim(coalesce(NEW.open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279, 8206, 8207, 12644, 4447, 4448, 65440, 10240, 6158, 65039))) = 0
+     AND length(trim(coalesce(NEW.open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279, 8206, 8207, 12644, 4447, 4448, 65440, 10240, 6158, 65039))) = 0
 BEGIN
   SELECT RAISE(ABORT, 'an "unverifiable" verdict says why it cannot be checked, or which condition did not arise, in its open question (principle 1)');
 END;
 
 CREATE TRIGGER verdicts_unverifiable_says_why_update BEFORE UPDATE ON verdicts
 WHEN NEW.verdict = 'unverifiable'
-     AND length(trim(coalesce(NEW.open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0
-     AND length(trim(coalesce(NEW.open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0
+     AND length(trim(coalesce(NEW.open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279, 8206, 8207, 12644, 4447, 4448, 65440, 10240, 6158, 65039))) = 0
+     AND length(trim(coalesce(NEW.open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279, 8206, 8207, 12644, 4447, 4448, 65440, 10240, 6158, 65039))) = 0
 BEGIN
   SELECT RAISE(ABORT, 'an "unverifiable" verdict says why it cannot be checked, or which condition did not arise, in its open question (principle 1)');
 END;
@@ -53,8 +53,8 @@ SELECT
   -- "bilingual" below requires both.
   (v.id IS NOT NULL
    AND (v.verdict NOT IN ('to_evaluate', 'unverifiable')
-        OR length(trim(coalesce(v.open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) > 0
-        OR length(trim(coalesce(v.open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) > 0)) AS question_stated,
+        OR length(trim(coalesce(v.open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279, 8206, 8207, 12644, 4447, 4448, 65440, 10240, 6158, 65039))) > 0
+        OR length(trim(coalesce(v.open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279, 8206, 8207, 12644, 4447, 4448, 65440, 10240, 6158, 65039))) > 0)) AS question_stated,
   -- Decision 0035 (format 15): the second report of a quote, when there is one, is a 'statement'
   -- that exists, from another publisher (kv_publisher_key) than the origin, with another archived
   -- file. Like the origin it is never evidence.

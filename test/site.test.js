@@ -560,34 +560,34 @@ test('jury block: every counted vote = the verdict → tally, confirmed; links t
   assert.equal(en.ratio, '2 / 2 Came true');
   assert.deepEqual(en.members, ['Anthropic: Came true', 'OpenAI: Came true']);
   assert.deepEqual(en.swatches, ['came_true', 'came_true']);
-  assert.equal(en.person, `Confirmed by a person on ${JD.en}.`);
+  assert.equal(en.person, `Published on ${JD.en}.`); // decision 0040
   assert.equal(en.links, null); // site-v3 I7: no links line
   assert.equal(fr.ratio, '2 / 2 Réalisée');
   assert.deepEqual(fr.members, [`Anthropic${NNB}: Réalisée`, `OpenAI${NNB}: Réalisée`]);
-  assert.equal(fr.person, `Confirmé par une personne le ${JD.fr}.`);
+  assert.equal(fr.person, `Publié le ${JD.fr}.`);
   assert.match(enPage, new RegExp(`<details class="layer" id="decided-${id}">\\s*<summary><span class="t">How this was decided`));
   // Under the chip, before the summary.
   assert.ok(enPage.indexOf('class="verdict-line"') < enPage.indexOf('class="jury"'));
   assert.ok(enPage.indexOf('class="jury-line"') < enPage.indexOf('Summary of the outcome.'));
 });
 
-test('jury block: some votes = the verdict → decided by a person, the jury divided', () => {
+test('jury block: some votes = the verdict → the tally, the jury divided; the date line only (decision 0040)', () => {
   const { en, fr } = juryLines(jurySnap('came_true', [['openai', 'came_true'], ['anthropic', 'to_evaluate']]));
   assert.equal(en.tally, 'AI jury: 1 of 2 say Came true');
   assert.deepEqual(en.members, ['Anthropic: To be assessed', 'OpenAI: Came true']);
-  assert.equal(en.person, `Decided by a person on ${JD.en}; the AI jury was divided.`);
+  assert.equal(en.person, `Published on ${JD.en}.`);
   assert.deepEqual(fr.members, [`Anthropic${NNB}: À évaluer`, `OpenAI${NNB}: Réalisée`]);
-  assert.equal(fr.person, `Tranché par une personne le ${JD.fr}${NNB}; le jury d’IA était partagé.`);
+  assert.equal(fr.person, `Publié le ${JD.fr}.`);
 });
 
-test('jury block: no vote = the verdict → changed by a person, no tally (k = 0)', () => {
+test('jury block: no vote = the verdict → no tally (k = 0); the date line only (decision 0040)', () => {
   const { en, fr } = juryLines(jurySnap('came_true', [['mistral', 'pending'], ['gemini', 'to_evaluate']]));
   assert.equal(en.tally, 'AI jury'); // site-v3 I5: a divided jury with no vote for the verdict: the heading alone
   assert.deepEqual(en.members, ['Google: To be assessed', 'Mistral AI: Pending']);
   assert.deepEqual(en.swatches, ['to_evaluate', 'pending']);
-  assert.equal(en.person, `Changed by a person on ${JD.en}; the AI jury voted otherwise.`);
+  assert.equal(en.person, `Published on ${JD.en}.`);
   assert.deepEqual(fr.members, [`Google${NNB}: À évaluer`, `Mistral AI${NNB}: En attente`]);
-  assert.equal(fr.person, `Modifié par une personne le ${JD.fr}${NNB}; le jury d’IA avait voté autrement.`);
+  assert.equal(fr.person, `Publié le ${JD.fr}.`);
 });
 
 test('jury block: 2, 3 and 4 members render; the tally counts the votes for the verdict; a dissenting vote is muted (site-v3 I6)', () => {
@@ -614,17 +614,17 @@ test('jury block: a Mistral vote entered by hand (decision 0026, channel "manual
   assert.deepEqual(fr.members, [`Anthropic${NNB}: Réalisée`, `Mistral AI${NNB}: Réalisée`, `OpenAI${NNB}: Réalisée`]);
 });
 
-test('jury block: no counted vote → written by a person, the person line only', () => {
+test('jury block: no counted vote → the date line only (decision 0040)', () => {
   for (const snap of [jurySnap('came_true', [['anthropic', 'came_true', 'm', 1]]), jurySnap('came_true', [['anthropic', 'came_true']], { round: null })]) {
     const { en, fr } = juryLines(snap);
-    assert.equal(en.person, `Written by a person on ${JD.en}, without an AI jury vote.`);
-    assert.equal(fr.person, `Rédigé par une personne le ${JD.fr}, sans vote du jury d’IA.`);
+    assert.equal(en.person, `Published on ${JD.en}.`);
+    assert.equal(fr.person, `Publié le ${JD.fr}.`);
     assert.equal(en.tally, null);
     assert.deepEqual(en.members, []);
     assert.equal(en.links, null);
   }
   // The real ledger fixture: a verdict resting on no round.
-  assert.match(page(`en/claim/${ids.pending}/index.html`), /<div class="jury"><p class="jury-line">Written by a person on /);
+  assert.match(page(`en/claim/${ids.pending}/index.html`), /<div class="jury"><p class="jury-line">Published on /);
 });
 
 test('jury block: companies A–Z whatever the input order or agreement; one company twice shows each model', () => {
@@ -652,7 +652,7 @@ test('jury block: an unknown provider, or "decided by the jury" with no vote for
   const noVotes = jurySnap('came_true', [], { decidedBy: 'jury', round: null });
   assertPreviousSiteKept((site) => () => buildSite(fakeLedger(noVotes), site, { today: TODAY }), /decided by the jury, but no counted vote/);
   // decided_by = 'jury' with one matching vote builds.
-  assert.ok(juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'pending']], { decidedBy: 'jury' })).en.person.startsWith('Decided by a person'));
+  assert.ok(juryLines(jurySnap('came_true', [['anthropic', 'came_true'], ['openai', 'pending']], { decidedBy: 'jury' })).en.person.startsWith('Published on'));
 });
 
 function currentSnapshot(id) {
@@ -847,7 +847,8 @@ test('the item page lists its basis as a dated chain', () => {
   assert.ok(en.includes(`<span class="step-l">Deadline</span><time class="step-d" datetime="2027-12-31">31${NBSP}Dec 2027</time><span class="step-x">Stated</span>`));
   // Two pieces of evidence: numbered as in Full record (I11); the undated one last; Légifrance's label as the publisher.
   assert.ok(en.includes('<span class="step-l">Evidence 1</span><span class="step-d">Date not stated</span><span class="step-x">Légifrance (official database)</span>'));
-  assert.match(en, /<span class="step-l">Confirmed<\/span><time class="step-d" datetime="[^"]+">[^<]+<\/time><span class="step-x">Person<\/span><\/li>/);
+  // Decision 0040: the last step is the date it was published, nothing about who confirmed it.
+  assert.match(en, /<span class="step-l">Published<\/span><time class="step-d" datetime="[^"]+">[^<]+<\/time><\/li>/);
   assert.doesNotMatch(between(en, '<ol class="chain"', '</ol>'), /<a /);
   const fr = page(`fr/claim/${ids.early}/index.html`);
   assert.ok(fr.includes('<span class="step-x">Légifrance (base officielle)</span>'));

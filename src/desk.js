@@ -65,12 +65,16 @@ function filled(v) {
   return typeof v === 'string' && v.trim().length > 0;
 }
 // Characters that show nothing: whitespace, the zero-width and joiner family, soft hyphen, BOM, and
-// U+180E, U+2800, U+115F, U+3164 (decision 9, item 6), which neither JavaScript's trim nor the schema knows.
-const BLANK_RE = /[\s\u00AD\u115F\u180E\u200B-\u200F\u2060\u2800\u3164\uFEFF]/gu;
+// U+180E, U+2800, U+115F, U+3164 (decision 9, item 6), which neither JavaScript's trim nor the schema knows; and U+1160,
+// U+FFA0, U+FE0F, which the open-question rules of format 15 also count as blank (Fable review of PR 1, P2-4).
+const BLANK_RE = /[\s\u00AD\u115F\u1160\u180E\u200B-\u200F\u2060\u2800\u3164\uFE0F\uFEFF\uFFA0]/gu;
 /** True when the text has something a reader can see. */
 export function deskFilled(v) {
   return typeof v === 'string' && v.replace(BLANK_RE, '').length > 0;
 }
+/** A juror's "unverifiable" that gives no open question: valid as a vote, but not as it is a verdict (format 15). */
+const missingQuestion = (vote) => vote?.verdict === 'unverifiable' && !deskFilled(vote.open_question_fr) && !deskFilled(vote.open_question_en);
+const MISSING_QUESTION = 'the jurors’ “Unverifiable” gives no open question, which publication needs (principle 1): press E and write why it cannot be checked, or which condition did not arise, in French and English; then confirm';
 /** Local time with its UTC offset, e.g. 2026-11-22T10:31:07+01:00. */
 export function localIso(d = new Date()) {
   const pad = (n) => String(Math.trunc(Math.abs(n))).padStart(2, '0');
@@ -365,6 +369,15 @@ function voteMatchesVerdict(vote, verdict) {
  * Decision 0037 points 2 and 3: the pattern of a split round from its counted votes ({ vote }), or null when the votes
  * are not split. `why` says why its items are never batched (always one by one); null when they can be grouped.
  */
+/**
+ * Decision 0037 (Fable review of PR 1, P2-2): how many samples a group of n items needs before the rest may be published
+ * by majority: 2, and one more per 10 items beyond the first 10 (ceil(n / 10) + 1), never more than the group has. The
+ * same rule for every group (principle 3).
+ */
+export function samplesNeeded(n) {
+  return Math.min(n, Math.max(2, Math.ceil(n / 10) + 1));
+}
+
 export function splitPattern(valid) {
   const tally = new Map();
   for (const v of valid) tally.set(v.vote.verdict, (tally.get(v.vote.verdict) ?? 0) + 1);
@@ -877,11 +890,15 @@ ${p.pack.claim?.quote_original}`) ?? [];
     return { byClaim: out, unlinked };
   }
 
-  /** Writes vote n of a round into the workspace: verdict (decided_by jury, based on that round) and its evidence. */
-  function applyVote(p, claimId, n, round) {
+  /**
+   * Writes vote n of a round into the workspace: verdict (decided_by jury, based on that round) and its evidence.
+   * `question`: the open question the founder wrote, for a vote that gives none (format 15, principle 1).
+   */
+  function applyVote(p, claimId, n, round, question = null) {
     const v = p.votes.find((x) => x.n === n);
     if (!v?.valid) throw new DeskError(`vote ${n} does not pass the program's checks and cannot be adopted`);
-    const vote = v.vote;
+    const vote = missingQuestion(v.vote) && question ? { ...v.vote, ...question } : v.vote;
+    if (missingQuestion(vote)) throw new DeskError(MISSING_QUESTION);
     // Before anything is written: evidenceOfVote may refuse an excerpt it cannot store word for word.
     const evidence = evidenceOfVote(vote, p.pack, sourceLang, p.translations);
     const existing = db.prepare('SELECT id FROM verdicts WHERE claim_id = ?').get(claimId);
@@ -1015,9 +1032,12 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const adopted = currentVerdict ? valid.find((v) => voteMatchesVerdict(v.vote, currentVerdict))?.n ?? null : null;
     const preselect = !currentVerdict && unanimous ? valid[0].n : null;
     const mismatch = PACK_CLAIM_FIELDS.filter((f) => (p.pack.claim?.[f] ?? null) !== (ws.claim[f] ?? null));
-    const after = publishPreview(claimId, preselect ? () => applyVote(p, claimId, preselect, round) : null);
+    // A unanimous "unverifiable" without an open question cannot be written as it is: the founder writes it (E) first.
+    const asks = preselect !== null && missingQuestion(valid.find((v) => v.n === preselect).vote);
+    const after = publishPreview(claimId, preselect && !asks ? () => applyVote(p, claimId, preselect, round) : null);
     const ruleProblems = verdictRuleProblems(p, ws.claim, after.state);
     const stops = [];
+    if (asks) stops.push(MISSING_QUESTION);
     if (!p.closed) stops.push('no jury round has been closed for this pack yet: when the judges have voted, run node src/jury.js tally on the pack; until then no vote is shown');
     if (p.roundProblems.length > 0) stops.push(`round ${p.closed.round} of the jury cannot be confirmed: ${p.roundProblems.join('; ')}. Run the jury again and close a new round (node src/jury.js tally)`);
     if (p.checked.problems.length > 0) stops.push('the evidence pack does not pass its checks; send it back (reason 1)');
@@ -1317,7 +1337,9 @@ ${p.pack.claim?.quote_original}`) ?? [];
       return inTransaction(db, () => {
         const before = workspaceOf(db, claimId);
         // A verdict from an older round is not a base to edit from: start from the pre-selected vote, or from nothing.
-        if ((!before.verdict || view.stale) && view.preselect) applyVote(p, claimId, view.preselect, view.round);
+        if ((!before.verdict || view.stale) && view.preselect) {
+          applyVote(p, claimId, view.preselect, view.round, { open_question_fr: next.open_question_fr, open_question_en: next.open_question_en });
+        }
         const cur = db.prepare('SELECT * FROM verdicts WHERE claim_id = ?').get(claimId);
         const baseRow = (view.stale && !view.preselect) || view.direct ? null : cur;
         // A vague or hedged item: VG-1; a vague prediction is vague for want of a time range too (VG-3).
@@ -1507,13 +1529,15 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const kept = view.ws.verdict && !view.stale ? view.ws.verdict.verdict : null;
     for (const v of view.valid) {
       if (out.some((c) => c.verdict === v.vote.verdict)) continue;
+      // `published`: the summary confirming would publish, word for word (Fable review of PR 1, P2-3).
+      const published = (state) => ({ fr: state.verdict?.summary_fr ?? null, en: state.verdict?.summary_en ?? null });
       if (v.vote.verdict === kept) {
-        out.push({ verdict: kept, vote: null, shown: view.shown, canConfirm: view.canConfirm, stops: view.stops });
+        out.push({ verdict: kept, vote: null, shown: view.shown, canConfirm: view.canConfirm, stops: view.stops, published: published(view.after.state) });
         continue;
       }
       try {
         const after = adoptedView(view, v.n, actions, world);
-        out.push({ verdict: v.vote.verdict, vote: v.n, shown: after.shown, canConfirm: after.canConfirm, stops: after.stops });
+        out.push({ verdict: v.vote.verdict, vote: v.n, shown: after.shown, canConfirm: after.canConfirm, stops: after.stops, published: published(after.after.state) });
       } catch (error) {
         out.push({ verdict: v.vote.verdict, vote: v.n, shown: null, canConfirm: false, stops: [error.message] });
       }
@@ -1579,7 +1603,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
 
   /**
    * Decision 0037 points 2 to 4: the split items of the queue, in groups (splitState), or listed one by one with the
-   * reason. A group needs two samples (all its items when it has two or fewer), taken from different sources where it
+   * reason. A group needs samplesNeeded(n) samples (two up to 10 items, all when it has two or fewer), from different sources where it
    * can (the claim's own source: items of one document share its extraction), then in claim order. Once every sample
    * was confirmed with the majority verdict, the rest can be published by majority; a sample confirmed with another
    * verdict, sent back or rejected puts the whole group back to one by one.
@@ -1604,7 +1628,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
         for (const m of g.members) oneByOne.push({ item: m.item, why: `a sample of its group was ${d.changed.action === 'confirm' ? 'confirmed with another verdict' : 'sent back or rejected'} (${String(d.changed.at).slice(0, 10)})`, minority: m.minority });
         continue;
       }
-      const needed = Math.min(2, fixed.has(g.key) ? fixed.get(g.key).size : d.agreed + g.members.length);
+      const needed = samplesNeeded(fixed.has(g.key) ? fixed.get(g.key).size : d.agreed + g.members.length);
       const pending = Math.max(0, needed - d.agreed);
       const used = new Set(d.claims.map(sourceOf));
       const picked = new Set();
@@ -2145,11 +2169,42 @@ ${p.pack.claim?.quote_original}`) ?? [];
       viewNonce: chosen && nonce ? newViewNonce(chosen.claimId, chosen.round) : null, standard: loadStandard(),
       position: at >= 0 ? { n: at + 1, of: oneByOne.length } : null, unlinked: vq.unlinked,
       onlySkipped: oneByOne.length > 0 && oneByOne.every((x) => x.skippedAt),
-      batches, batch: current, unanimous, groups,
+      batches, batch: current, unanimous, groups, phone: phonePublished(),
     });
   }
 
+  // ------------------------------------------------ Fable review of PR 1, P1-4: what the phone published
+
+  /**
+   * The ledger entries written from the review page (decision 0037 point 6) since the founder last said "Seen" at the
+   * desk, oldest first. His "Seen" names the last entry he was shown, so an entry written after the page was made is
+   * never acknowledged unseen. An audit trail he reads, not a proof of who clicked (decision 0037, objections).
+   */
+  function phonePublished(entries = readActions(logPath)) {
+    const { effective } = actionState(entries);
+    const ack = effective.findLast((e) => e.action === 'seen_phone_publications');
+    const after = ack ? Math.max(effective.findIndex((e) => e.id === ack.through), effective.indexOf(ack)) : -1;
+    return effective.slice(after + 1).filter((e) => e.via === 'review-page' && e.action === 'confirm' && Number.isInteger(e.publication_id)).map((e) => {
+      const pub = db.prepare('SELECT snapshot FROM publications WHERE id = ?').get(e.publication_id);
+      const snap = pub ? JSON.parse(pub.snapshot) : null;
+      const subject = snap ? db.prepare('SELECT name, name_native, country FROM subjects WHERE id = ?').get(snap.subject.id) : null;
+      return {
+        id: e.id, item: e.item, claimId: e.claim_id, publicationId: e.publication_id, verdict: snap?.verdict.verdict ?? null,
+        speaker: subject?.name ?? null, speakerNative: subject?.name_native ?? null, speakerCountry: subject?.country ?? null,
+        clickedAt: e.clicked_at ?? null, at: e.at, majorityBatch: e.majority_batch === true,
+      };
+    });
+  }
+  function phoneSeen(through) {
+    const list = phonePublished();
+    if (list.length === 0) throw new DeskError('nothing new was published from the phone');
+    if (through !== list.at(-1).id) throw new DeskError('more items were published from the phone since this page was shown; look at the list again');
+    log({ queue: 'admin', item: 'phone', action: 'seen_phone_publications', through, count: list.length });
+    return `Seen: ${list.length} item${list.length === 1 ? '' : 's'} published from the phone.`;
+  }
+
   return {
+    phonePublished: () => phonePublished(), phoneSeen,
     candidateQueue, candidateView: (id) => findCandidate(id), verdictQueue, verdictView: (id) => findVerdict(id),
     candidateAction, verdictAction, confirmUnanimous, splitGroups, adoptAndConfirm, publishRestByMajority, pageServed, checkNotTooSoon, undo, today, candidatePage, verdictPage,
     adminAction, adminPage, adminSearch: (q) => adminSearch(q, deskActions()),
@@ -2231,6 +2286,31 @@ export function autoImport(db, candidatesPath, { subject = null, reviewPath, log
     });
   }
   return result;
+}
+
+// ---------------------------------------------------------------- second-source (decision 0035 backfill)
+
+/**
+ * Links an existing claim to the second media report of its quote (claims.second_source_id; Fable review of PR 1,
+ * P1-1), for the claims recorded before format 15 kept it. The same checks as at import (secondSourceProblems: a
+ * statement in the database, another publisher, another file, archived here with its hash), one log line with the
+ * reason. A published claim then shows "Changed, not confirmed" in Admin and is confirmed again there (snapshot shape 3).
+ * @returns {string} what was done
+ */
+export function linkSecondSource(db, claimId, sourceId, { note, logPath = DEFAULT_LOG_PATH, evidenceDir = DEFAULT_EVIDENCE_DIR, now = () => new Date() } = {}) {
+  if (!deskFilled(note)) throw new Error('say why with --note "<the candidates file or report that names this second report>"');
+  const claim = db.prepare('SELECT id, source_id, second_source_id FROM claims WHERE id = ?').get(claimId);
+  if (!claim) throw new Error(`there is no claim ${claimId}`);
+  if (claim.second_source_id === sourceId) return `claim ${claimId} is already linked to source ${sourceId}; nothing to do`;
+  if (claim.second_source_id !== null) throw new Error(`claim ${claimId} already has second source ${claim.second_source_id}; register a corrected claim instead of replacing it`);
+  const origin = db.prepare('SELECT * FROM sources WHERE id = ?').get(claim.source_id);
+  const problems = secondSourceProblems(db, { second_source_id: sourceId }, origin, { evidenceDir });
+  if (problems.length > 0) throw new Error(`not linked: ${problems.join('; ')}`);
+  inTransaction(db, () => {
+    db.prepare('UPDATE claims SET second_source_id = ? WHERE id = ?').run(sourceId, claimId);
+    appendAction(logPath, { by: 'coordinator', queue: 'admin', item: `c${claimId}`, action: 'link_second_source', claim_id: claimId, source_id: sourceId, was: null, note: note.trim() }, now());
+  });
+  return `claim ${claimId}: second report source ${sourceId} linked`;
 }
 
 // ---------------------------------------------------------------- HTTP
@@ -2393,6 +2473,11 @@ function handlePost(desk, path, body, res) {
     desk.setToast(r.toast, 'verdict');
     return sendJson(res, 200, { ok: true, toast: r.toast, written: r.written, refused: r.refused, next: '/verdicts' });
   }
+  if (path === '/api/phone-seen') {
+    const text = desk.phoneSeen(String(body.through ?? ''));
+    desk.setToast(text, 'verdict');
+    return sendJson(res, 200, { ok: true, toast: text, next: '/verdicts' });
+  }
   if (path === '/api/undo') {
     const r = desk.undo();
     desk.setToast(r.toast, r.queue);
@@ -2447,13 +2532,27 @@ async function main(argv) {
     args: argv, allowPositionals: true,
     options: {
       subject: { type: 'string' }, review: { type: 'string' }, packs: { type: 'string', multiple: true }, port: { type: 'string' },
-      db: { type: 'string' }, log: { type: 'string' },
+      db: { type: 'string' }, log: { type: 'string' }, note: { type: 'string' },
     },
   });
   const reviewPath = defaultReviewPath(values.review);
   // --db and --log point the desk at another database and log (e.g. a copy for testing); default data/.
   const db = values.db ? openDatabase(resolve(values.db)) : openDatabase();
   const logPath = values.log ? resolve(values.log) : DEFAULT_LOG_PATH;
+  if (positionals[0] === 'second-source') {
+    try {
+      const [claimId, sourceId] = positionals.slice(1, 3).map(Number);
+      if (!Number.isInteger(claimId) || !Number.isInteger(sourceId)) {
+        console.error('Usage: node src/desk.js second-source <claims.id> <sources.id> --note "<why>" [--db <database>] [--log <actions.jsonl>]');
+        process.exitCode = 2;
+        return;
+      }
+      console.log(linkSecondSource(db, claimId, sourceId, { note: values.note, logPath }));
+    } finally {
+      db.close();
+    }
+    return;
+  }
   if (positionals[0] === 'auto-import') {
     try {
       const file = positionals[1];

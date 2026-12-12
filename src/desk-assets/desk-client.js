@@ -187,6 +187,22 @@
     });
   }
 
+  /** Fable review of PR 1, P1-4: "Seen" under the list of items published from the phone. Click only, no key. */
+  function wirePhoneSeen() {
+    for (const button of document.querySelectorAll('button[data-phone-seen]')) {
+      button.addEventListener('click', async () => {
+        const r = await post('/api/phone-seen', { through: button.dataset.phoneSeen });
+        if (!r) return;
+        if (r.error) {
+          const slot = button.closest('section')?.querySelector('.form-error');
+          if (slot) { slot.textContent = r.error; slot.hidden = false; } else toast(r.error, { error: true });
+          return;
+        }
+        await go(r.next);
+      });
+    }
+  }
+
   /** Decision 0037: a group's "publish rest by majority" button; unticked lines go to the one-by-one queue. Click only, no key. */
   function wireMajorityBatch() {
     for (const button of document.querySelectorAll('button[data-majority-batch]')) {
@@ -215,7 +231,7 @@
 
   // ---- Admin (design/desk-admin.md): writes go to /api/admin. The final withdrawal buttons have no key and are armed
   // here: both reasons filled and different, a reason picked, and for a subject the number of items typed (§5, §6.3).
-  const BLANK = /[\s\u00AD\u115F\u180E\u200B-\u200F\u2060\u2800\u3164\uFEFF]/gu;
+  const BLANK = /[\s\u00AD\u115F\u1160\u180E\u200B-\u200F\u2060\u2800\u3164\uFE0F\uFEFF\uFFA0]/gu;
   const seen = (v) => String(v ?? '').replace(BLANK, '').length > 0;
   let dialogAt = Date.now();
   async function adminPost(data, slot = null) {
@@ -345,6 +361,7 @@
     }
     wireBulk();
     wireMajorityBatch();
+    wirePhoneSeen();
     const mark = document.querySelector('.source-text mark');
     if (mark) {
       const box = mark.closest('.source-text');

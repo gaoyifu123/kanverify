@@ -22,9 +22,7 @@ const doc = (id, kind, publisher = 'Pub', { sha256 = String(id).padStart(64, '0'
 const UNITS = [{ unit: 1, text: 'Article 16. La taxe d’habitation sur les résidences principales est supprimée.' }];
 const okVote = (over = {}) => ({
   verdict: 'came_true', reasoning: 'r', summary_fr: 'f', summary_en: 'e', rules_applied: ['VG-1', 'EV-1'],
-  evidence: [{ source_id: 1, excerpt: "La taxe d'habitation sur les résidences principales est supprimée", locator: '§1' }],
-  // Principle 1 (format 15): "unverifiable" says why it cannot be checked.
-  ...(over.verdict === 'unverifiable' && { open_question_fr: 'Rien ne permet de le vérifier.', open_question_en: 'Nothing allows it to be checked.' }), ...over,
+  evidence: [{ source_id: 1, excerpt: "La taxe d'habitation sur les résidences principales est supprimée", locator: '§1' }], ...over,
 });
 
 test('voteProblems: a well-formed vote on official evidence passes, and excerpts are checked verbatim', () => {

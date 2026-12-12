@@ -599,6 +599,19 @@ function unanimousCard(list = []) {
  * once each was confirmed with the majority verdict, one button publishes the ticked rest by majority. Each rest line
  * shows the minority juror's reason, so a doubtful item can be unticked and reviewed one by one.
  */
+/** Fable review of PR 1, P1-4: what was published from the phone since the founder last said "Seen" here. */
+function phoneCard(list = []) {
+  if (!list.length) return '';
+  const line = (x) => `<li>item #${esc(x.claimId)} · <b>${nameHtml(x.speaker ?? '', x.speakerNative, x.speakerCountry)}</b> · ${verdictChip(x.verdict)} · ledger entry ${esc(x.publicationId)}${x.majorityBatch ? ' · rest by majority' : ''} · clicked ${esc(String(x.clickedAt ?? '').slice(0, 16).replace('T', ' '))} · <a href="/admin?item=${esc(x.claimId)}">look at it</a></li>`;
+  return `<section class="card phone" aria-labelledby="phone-title">
+<h2 id="phone-title">Published from the phone since your last visit: ${esc(list.length)}</h2>
+<p class="muted">Each line is a ledger entry the review page's answers wrote, as confirmed by you. If one is not what you clicked, withdraw it in Admin.</p>
+<ul class="unanimous-list">${list.map(line).join('')}</ul>
+<p class="form-error" role="alert" hidden></p>
+<button type="button" data-phone-seen="${esc(list.at(-1).id)}" class="primary">Seen</button>
+</section>`;
+}
+
 function groupsCard(groups = []) {
   if (!groups.length) return '';
   const short = (q) => (q.length > QUOTE_CHARS ? `${q.slice(0, QUOTE_CHARS).trimEnd()}…` : q);
@@ -620,7 +633,7 @@ ${groups.map(group).join('')}
 export function renderVerdictPage(d) {
   const v = d.view;
   const unlinked = d.unlinked.length ? `<details class="muted"><summary>${d.unlinked.length} evidence pack(s) without a workspace item</summary><ul>${d.unlinked.map((u) => `<li><span class="mono">${esc(u.path)}</span>: ${esc(u.why)}</li>`).join('')}</ul></details>` : '';
-  const top = `${batchNav(d.batches, d.batch)}${unanimousCard(d.unanimous)}${groupsCard(d.groups)}`;
+  const top = `${phoneCard(d.phone)}${batchNav(d.batches, d.batch)}${unanimousCard(d.unanimous)}${groupsCard(d.groups)}`;
   if (!v) {
     const none = d.unanimous?.length ? 'Nothing else in this batch to review one by one.' : `No verdicts waiting in this batch. Today: ${d.today.confirmed} confirmed, ${d.today.sentBack} sent back.`;
     const body = `<div class="panel"><p>${none}</p><p class="muted">${d.counts.candidates} flagged candidates left: press ${kbd('Q')} to switch.</p></div>${unlinked}${actionsBar([button({ key: 'Q', text: 'Candidates', href: '/candidates' }), button({ key: 'Z', text: 'Undo', undo: true, spacer: true })])}`;

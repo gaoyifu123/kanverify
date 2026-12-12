@@ -870,9 +870,9 @@ export function voteProblems(vote, claim, docs, texts, today, { withinUnit = fal
   if (vague && verdict !== 'unverifiable') problems.push('vague or hedged claim, verdict must be unverifiable (VG-1)');
   if (verdict !== 'pending' && !(filled(vote.summary_fr) && filled(vote.summary_en))) problems.push('summary missing in French or English');
   if (verdict === 'to_evaluate' && !(filled(vote.open_question_fr) && filled(vote.open_question_en))) problems.push('to_evaluate without an open question in both languages (DL-4)');
-  // Principle 1 (record format 15): "unverifiable" says in its open question why it cannot be checked (VG-1) or which
-  // condition did not arise (VG-2), as db/schema.sql requires to save and publish it.
-  if (verdict === 'unverifiable' && !(filled(vote.open_question_fr) && filled(vote.open_question_en))) problems.push('unverifiable without an open question in both languages saying why it cannot be checked or which condition did not arise (principle 1)');
+  // An "unverifiable" vote without an open question still counts: the judge prompt asks for none, and changing it would
+  // void every pending round (Fable review of PR 1, P1-2). The open question is required where the verdict is saved and
+  // published (db/schema.sql, format 15); the desk asks the founder for it (src/desk.js missingQuestion).
   problems.push(...rulesAppliedProblems(vote.rules_applied, standard));
   if (vague && Array.isArray(vote.rules_applied) && !vote.rules_applied.includes('VG-1')) problems.push('rules_applied must name VG-1 on a vague or hedged claim');
   // The deadline and renunciation rules are shared with confirm() (src/rules.js). A pack's claim carries

@@ -72,11 +72,13 @@ export function reviewPageData(desk, db, { now = new Date() } = {}) {
   const { groups, oneByOne } = desk.splitGroups();
   const unanimous = items.filter((x) => x.oneClick).map((x) => ({
     ...itemData(db, desk, x), verdict: x.after.state.verdict.verdict, fp: { item: x.id, claim_id: x.claimId, round: x.round, shown: x.shown },
+    published: { fr: x.after.state.verdict.summary_fr ?? null, en: x.after.state.verdict.summary_en ?? null },
   }));
   const member = (m) => ({
     ...itemData(db, desk, m.item),
     minority: m.minority.map((v) => ({ juror: COMPANY[v.provider] ?? v.provider, verdict: v.verdict, reasoning: v.reasoning ?? null, summary: v.summary_en ?? v.summary_fr ?? null })),
-    choices: m.choices.map((c) => ({ verdict: c.verdict, canConfirm: c.canConfirm, why: c.canConfirm ? null : c.stops.join('; ') })),
+    choices: m.choices.map((c) => ({ verdict: c.verdict, canConfirm: c.canConfirm, why: c.canConfirm ? null : c.stops.join('; '), published: c.published })),
+    published: m.majority.published,
     fp: {
       item: m.item.id, claim_id: m.item.claimId, round: m.item.round,
       shown: Object.fromEntries(m.choices.filter((c) => c.canConfirm).map((c) => [c.verdict, c.shown])),
@@ -108,16 +110,18 @@ function itemDetails(x, { open = false } = {}) {
 const speakerOf = (x) => ({ speaker: x.speaker, speakerNative: x.speakerNative, speakerCountry: x.speakerCountry });
 const speakerHtml = (x) => nameHtml(x.speaker, x.speakerNative, x.speakerCountry);
 const headline = (x) => `<b>${speakerHtml(x)}</b> · <q lang="${esc(x.lang)}">${esc(x.quote.length > 160 ? `${x.quote.slice(0, 160).trimEnd()}…` : x.quote)}</q>`;
+/** The summary that confirming would publish, exactly, in both languages (Fable review of PR 1, P2-3). */
+const publishes = (label, t) => (t && (t.en || t.fr) ? `<div class="publishes"><p class="label">${esc(label)}</p><p lang="en">${esc(t.en ?? '')}</p><p lang="fr">${esc(t.fr ?? '')}</p></div>` : '');
 const minorityLine = (x) => x.minority.map((v) => `<p class="minority">Minority, ${esc(v.juror)} (${esc(verdictName(v.verdict))}): ${esc(v.reasoning ?? v.summary ?? '')}</p>`).join('');
 
 /** One self-contained HTML file (inline CSS and script, no external asset), mobile first, English interface. */
 export function renderReviewPage(d) {
   const unanimous = d.unanimous.length ? `<section id="unanimous"><h2>Unanimous: ${d.unanimous.length}</h2>
 <p class="muted">Every juror gave the same verdict and every check passes. Untick an item to review it one by one at the desk.</p>
-<ul class="list">${d.unanimous.map((x) => `<li class="item" data-item="${esc(x.id)}"><label><input type="checkbox" data-unanimous="${esc(x.id)}" checked> ${headline(x)} · ${chip(x.verdict)}</label>${itemDetails(x)}<p class="status" data-status="${esc(x.id)}"></p></li>`).join('')}</ul>
+<ul class="list">${d.unanimous.map((x) => `<li class="item" data-item="${esc(x.id)}"><label><input type="checkbox" data-unanimous="${esc(x.id)}" checked> ${headline(x)} · ${chip(x.verdict)}</label>${publishes('Published text', x.published)}${itemDetails(x)}<p class="status" data-status="${esc(x.id)}"></p></li>`).join('')}</ul>
 <button type="button" class="primary" data-confirm-unanimous>Confirm ticked (<span data-n>${d.unanimous.length}</span>)</button></section>` : '';
   const sample = (g, x) => `<article class="item sample" data-item="${esc(x.id)}" data-sample-of="${esc(g.id)}">
-${headline(x)}${minorityLine(x)}${itemDetails(x, { open: true })}
+${headline(x)}${minorityLine(x)}${x.choices.filter((c) => c.canConfirm).map((c) => publishes(c.verdict === g.majority ? 'If you agree with the majority, published' : `If you choose ${verdictName(c.verdict)}, published`, c.published)).join('')}${itemDetails(x, { open: true })}
 <div class="choices">${x.choices.map((c) => `<button type="button" data-choice="${c.verdict === g.majority ? 'majority' : `verdict:${esc(c.verdict)}`}"${c.canConfirm ? '' : ` disabled title="${esc(c.why)}"`}>${c.verdict === g.majority ? 'Agree with majority: ' : 'Choose: '}${esc(verdictName(c.verdict))}</button>`).join('')}</div>
 <label class="note">Note (needed to send back)<textarea data-text="${esc(x.id)}" rows="2"></textarea></label>
 <div class="choices"><select data-reason="${esc(x.id)}" aria-label="Send back to"><option value="1">Evidence pack</option><option value="2" selected>Jury again</option><option value="3">The item itself</option><option value="4">Translation</option></select><button type="button" data-choice="send_back">Send back</button></div>
@@ -127,7 +131,7 @@ ${headline(x)}${minorityLine(x)}${itemDetails(x, { open: true })}
 <p class="muted">${esc(g.batch.replace(/^pack:/, ''))} · ${g.samples.length + g.rest.length + g.agreed} item(s). Samples confirmed at the desk with the majority: ${g.agreed} of ${g.needed}.</p>
 ${g.samples.length ? `<h3>Review these ${g.samples.length}</h3>${g.samples.map((x) => sample(g, x)).join('')}` : ''}
 ${g.rest.length ? `<h3>The rest: ${g.rest.length}</h3><p class="muted">Untick a doubtful item to review it one by one at the desk.</p>
-<ul class="list">${g.rest.map((x) => `<li class="item"><label><input type="checkbox" data-rest-of="${esc(g.id)}" value="${esc(x.id)}" checked> ${headline(x)}</label>${minorityLine(x)}${itemDetails(x)}</li>`).join('')}</ul>
+<ul class="list">${g.rest.map((x) => `<li class="item"><label><input type="checkbox" data-rest-of="${esc(g.id)}" value="${esc(x.id)}" checked> ${headline(x)}</label>${minorityLine(x)}${publishes('Published by majority', x.published)}${itemDetails(x)}</li>`).join('')}</ul>
 <button type="button" class="primary" data-publish-rest="${esc(g.id)}" disabled>Publish rest by majority (<span data-n>${g.rest.length}</span>)</button>
 <p class="status" data-status="${esc(g.id)}"></p>` : ''}
 </section>`;
@@ -338,13 +342,15 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 /**
  * The documents of a raw export of the `answers` collection: a JSON summary line, then one JSON object per line with
  * id, data, version and updatedAt. A wrapper tag (<untrusted-document-...> and its closing tag) around the whole or
- * around a line is ignored; anything else that is not exactly such an object stops the apply.
+ * around a line is ignored, at the start or end of a line only; anything else that is not exactly such an object stops
+ * the apply.
  * @returns {{ summary: object, documents: { id: string, data: object, version: number|string, updatedAt: string }[] }}
  */
 export function parseRawExport(text) {
-  // Numbered as in the file, so a refusal names the line to look at.
-  const lines = String(text).split(/\r?\n/)
-    .map((l, i) => ({ n: i + 1, line: l.replace(/<\/?untrusted-document-[^>]*>/g, '').trim() })).filter((x) => x.line !== '');
+  // Numbered as in the file, so a refusal names the line to look at. A wrapper tag is taken off only at the start or the
+  // end of a line, outside the JSON object, so a value that contains such a text keeps it (Fable review of PR 1, P2-6).
+  const unwrap = (l) => l.trim().replace(/^<untrusted-document-[^>]*>/, '').replace(/<\/untrusted-document-[^>]*>$/, '').trim();
+  const lines = String(text).split(/\r?\n/).map((l, i) => ({ n: i + 1, line: unwrap(l) })).filter((x) => x.line !== '');
   if (lines.length === 0) throw new Error('the export is empty');
   const parse = (line, n) => {
     try {

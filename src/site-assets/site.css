@@ -61,7 +61,7 @@ h1, .serif-h { font-family: var(--serif); font-size: var(--large); line-height: 
 h2, h3 { font-family: var(--sans); font-size: var(--text); line-height: 24px; }
 strong, .strong { font-weight: 600; }
 time, .n, .ctext, .counter .n, .tabular { font-variant-numeric: tabular-nums; }
-.muted, .label, .review { color: var(--ink-2); }
+.muted, .label { color: var(--ink-2); }
 .mono { font-family: var(--mono); font-size: 0.94em; overflow-wrap: anywhere; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .empty { color: var(--ink-2); }

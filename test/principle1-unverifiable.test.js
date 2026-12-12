@@ -55,11 +55,44 @@ test('format 15: the publication check holds even if the row guards were removed
   db.close();
 });
 
-test('format 15: a judge\'s "unverifiable" vote without the open question in both languages does not count (one ruler)', () => {
+test('format 15: a judge\'s "unverifiable" vote without an open question is still a valid vote (Fable P1-2: the judge prompt is unchanged)', () => {
   const claim = { type: 'promise', verifiability: 'vague', deadline: null, said_on: '2022-03-17' };
   const vote = { verdict: 'unverifiable', reasoning: 'r', summary_fr: 'Trop vague.', summary_en: 'Too vague.', rules_applied: ['VG-1'], evidence: [], open_question_fr: null, open_question_en: null };
-  const why = /unverifiable without an open question in both languages/;
-  assert.ok(voteProblems(vote, claim, [], new Map(), TODAY).some((p) => why.test(p)));
-  assert.ok(voteProblems({ ...vote, open_question_fr: 'Rien à mesurer.' }, claim, [], new Map(), TODAY).some((p) => why.test(p)));
-  assert.ok(!voteProblems({ ...vote, open_question_fr: 'Rien à mesurer.', open_question_en: 'Nothing to measure.' }, claim, [], new Map(), TODAY).some((p) => why.test(p)));
+  assert.deepEqual(voteProblems(vote, claim, [], new Map(), TODAY), []);
+});
+
+test('format 15: the site lists carry the open question of "unverifiable" too, in both languages (Fable P2-5)', async (t) => {
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { buildSite } = await import('../src/site.js');
+  const db = freshDb();
+  const claim = vagueClaim(db);
+  insert(db, claim, { fr: 'Aucun seuil ni date : rien à mesurer.', en: 'No threshold and no date: nothing to measure.' });
+  confirm(db, claim, 'founder', { today: TODAY });
+  const dir = mkdtempSync(join(tmpdir(), 'kv-oq-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  buildSite(db, join(dir, 'site'), { today: TODAY });
+  const item = JSON.parse(readFileSync(join(dir, 'site', 'en', 'index.json'), 'utf8')).items.find((x) => x.id === claim);
+  assert.deepEqual([item.oq_fr, item.oq_en], ['Aucun seuil ni date : rien à mesurer.', 'No threshold and no date: nothing to measure.']);
+  db.close();
+});
+
+test('format 15: an open question made only of invisible marks, fillers, braille blank or a variation selector counts as blank (Fable P2-4)', () => {
+  const marks = ['‎', '‏', 'ㅤ', 'ᅟ', 'ᅠ', 'ﾠ', '⠀', '᠎', '️'];
+  for (const m of marks) {
+    const db = freshDb();
+    const claim = vagueClaim(db);
+    const code = m.codePointAt(0).toString(16);
+    assert.throws(() => insert(db, claim, { fr: `${m} ${m}`, en: m }), SAYS_WHY, code);
+    // With the row guards gone, publication refuses it too.
+    db.exec('DROP TRIGGER verdicts_unverifiable_says_why_insert');
+    insert(db, claim, { fr: `${m} ${m}`, en: m });
+    assert.throws(() => confirm(db, claim, 'founder', { today: TODAY }), /"unverifiable" why it cannot be checked/, code);
+    db.close();
+  }
+  // A real text with such a mark inside is not blank.
+  const db = freshDb();
+  insert(db, vagueClaim(db), { fr: '‎Rien à mesurer.', en: 'Nothing to measure.️' });
+  db.close();
 });

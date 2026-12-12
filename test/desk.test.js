@@ -10,7 +10,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { evidencePath, storeEvidenceBytes } from '../src/archive.js';
-import { autoImport, candidateKey, claimQuoteSha, createDesk, evidenceOfVote, hasFigures, readActions, splitPattern, startDeskServer } from '../src/desk.js';
+import { autoImport, candidateKey, claimQuoteSha, createDesk, evidenceOfVote, hasFigures, linkSecondSource, readActions, samplesNeeded, splitPattern, startDeskServer } from '../src/desk.js';
 /** The newest ledger entry's id: what a confirmation just wrote. */
 const lastPublicationId = (s) => s.db.prepare('SELECT max(id) AS id FROM publications').get().id;
 import { blockerText, renderCandidatePage } from '../src/desk-view.js';
@@ -1026,6 +1026,27 @@ test('0012 A5: a vague claim goes to queue B without pack or jury; the founder w
 });
 
 // ---------------------------------------------------------------- re-check after decision 9: closed rounds (step-back 2026-11-23)
+
+test('Fable P1-2: a valid "unverifiable" vote without an open question: the desk asks for it, then publishes with it', (t) => {
+  const s = setup(t);
+  importOne(s);
+  writePack(s, ['unverifiable', 'unverifiable', 'unverifiable']);
+  let item = s.desk.verdictView('c1');
+  assert.equal(item.valid.length, 3, 'the votes count');
+  const ask = /the jurors’ “Unverifiable” gives no open question, which publication needs \(principle 1\): press E and write why it cannot be checked, or which condition did not arise, in French and English/;
+  assert.equal(item.canConfirm, false);
+  assert.match(item.stops.join(), ask);
+  assert.ok(!s.desk.verdictQueue().items.find((x) => x.id === 'c1').oneClick, 'not in the one-click list');
+  assert.throws(() => s.desk.verdictAction({ item: 'c1', action: 'adopt', vote: item.valid[0].n, round: item.round }), ask);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdicts').get().n, 0);
+  s.desk.verdictAction({ item: 'c1', action: 'edit', round: item.round, fields: {
+    verdict: 'unverifiable', summary_fr: 'La condition ne s’est pas produite.', summary_en: 'The condition did not arise.',
+    open_question_fr: 'La loi X n’a jamais été soumise au vote.', open_question_en: 'Law X was never put to a vote.' } });
+  item = s.desk.verdictView('c1');
+  assert.equal(item.canConfirm, true, item.stops.join('; '));
+  s.desk.verdictAction({ item: 'c1', action: 'confirm', round: item.round, shown: item.shown });
+  assert.equal(JSON.parse(pubRows(s)[0].snapshot).verdict.open_question_en, 'Law X was never put to a vote.');
+});
 
 test('re-check A: votes arriving one by one make no round until the jury step closes it; the ledger lists each vote once', (t) => {
   const s = setup(t);
@@ -3193,4 +3214,82 @@ test('0038: the desk and the review page show the native form after the speaker,
   const page = renderReviewPage(reviewPageData(s.desk, s.db));
   assert.ok(page.includes(`<b>Test Subject ${span}</b>`));
   assert.doesNotMatch(page, /习近平<i>/);
+});
+
+test('Fable P2-2 (0037): a group of n needs max(2, ceil(n / 10) + 1) samples, never more than n; the same rule for every group', () => {
+  assert.deepEqual([1, 2, 3, 10, 11, 20, 21, 35, 100].map(samplesNeeded), [1, 2, 2, 2, 3, 3, 4, 5, 11]);
+});
+
+test('Fable P2-3 (0037): the review page shows, per item and per choice, the exact summary that would be published', (t) => {
+  const s = threeSplits(t, [['came_true', 'came_true', 'came_true'], SPLIT, SPLIT]);
+  // c3: the founder adopted the second majority vote at the desk; the batch publishes that one as it is.
+  const v = s.desk.verdictView('c3');
+  s.desk.verdictAction({ item: 'c3', action: 'adopt', vote: v.valid.filter((x) => x.vote.verdict === 'partly_came_true')[1].n, round: v.round });
+  const html = renderReviewPage(reviewPageData(s.desk, s.db));
+  const block = (id) => html.slice(html.indexOf(`data-item="${id}"`), html.indexOf('data-status', html.indexOf(`data-item="${id}"`)));
+  const published = (label, n) => `<div class="publishes"><p class="label">${label}</p><p lang="en">X is in force (vote ${n}).</p><p lang="fr">X est en vigueur (vote ${n}).</p></div>`;
+  assert.ok(block('c1').includes(published('Published text', 1)), block('c1'));
+  assert.ok(block('c2').includes(published('If you agree with the majority, published', 1)), block('c2'));
+  assert.ok(block('c2').includes(published('If you choose Came true, published', 3)), block('c2'));
+  assert.ok(block('c3').includes(published('If you agree with the majority, published', 2)), block('c3'));
+});
+
+test('Fable P2-6: the export\'s wrapper tags are removed only around the JSON, never inside a value', () => {
+  const text = 'See <untrusted-document-ab12>quoted</untrusted-document-ab12> here.';
+  const doc = JSON.stringify({ id: 'c1', data: { choice: 'send_back:2', text, at: AT }, version: 1, updatedAt: UPDATED });
+  const summary = JSON.stringify({ collection: 'answers', count: 1 });
+  for (const raw of [`<untrusted-document-zz>\n${summary}\n${doc}\n</untrusted-document-zz>`, `<untrusted-document-zz>${summary}\n${doc}</untrusted-document-zz>`]) {
+    assert.equal(parseRawExport(raw).documents[0].data.text, text);
+  }
+});
+
+test('Fable P1-1 (0035): second-source links an existing claim to its second report, with the same checks, logged; refusals write nothing', (t) => {
+  const s = setup(t);
+  importOne(s);
+  const [claim] = claims(s.db);
+  const opts = { logPath: s.logPath, evidenceDir: s.evidenceDir, now: s.now };
+  const before = readActions(s.logPath).length;
+  const unarchived = addSource(s.db, 'statement', { publisher: 'Other Daily', url: 'https://example.org/u', sha256: 'c'.repeat(64), media_type: 'text/html' });
+  const twin = addSource(s.db, 'statement', { url: 'https://example.org/twin', sha256: s.store('<p>twin</p>'), media_type: 'text/html' });
+  const good = addSource(s.db, 'statement', { publisher: 'Other Daily', url: 'https://example.org/second', sha256: s.store('<p>Nous ferons X avant 2027.</p>'), media_type: 'text/html' });
+  const note = 'Second outlet named in pred-2 candidates file';
+  assert.throws(() => linkSecondSource(s.db, claim.id, unarchived, { ...opts, note }), /archived file of second source \d+ is missing/);
+  assert.throws(() => linkSecondSource(s.db, claim.id, twin, { ...opts, note }), /has the origin's publisher/);
+  assert.throws(() => linkSecondSource(s.db, claim.id, good, { ...opts, note: '  ' }), /--note/);
+  assert.throws(() => linkSecondSource(s.db, 999, good, { ...opts, note }), /no claim 999/);
+  assert.equal(s.db.prepare('SELECT second_source_id FROM claims WHERE id = ?').get(claim.id).second_source_id, null);
+  assert.equal(readActions(s.logPath).length, before, 'nothing logged');
+  linkSecondSource(s.db, claim.id, good, { ...opts, note });
+  assert.equal(s.db.prepare('SELECT second_source_id FROM claims WHERE id = ?').get(claim.id).second_source_id, good);
+  const line = readActions(s.logPath).at(-1);
+  assert.deepEqual([line.action, line.by, line.claim_id, line.source_id, line.note, line.was], ['link_second_source', 'coordinator', claim.id, good, note, null]);
+  // Once linked, another source is refused; the same one again is a no-op.
+  assert.throws(() => linkSecondSource(s.db, claim.id, unarchived, { ...opts, note }), /already has second source/);
+  assert.match(linkSecondSource(s.db, claim.id, good, { ...opts, note }), /already linked/);
+  assert.equal(readActions(s.logPath).length, before + 1);
+});
+
+test('Fable P1-4: the desk lists what was published from the phone since the founder last said "Seen"; Seen is logged', (t) => {
+  const s = threeSplits(t, [['came_true', 'came_true', 'came_true'], ['came_true', 'came_true', 'came_true'], SPLIT]);
+  assert.doesNotMatch(s.desk.verdictPage(), /Published from the phone/);
+  let data = reviewPageData(s.desk, s.db);
+  applyAnswers(s.desk, s.db, [answer(data, 'c1', 'confirm')], { logPath: s.logPath });
+  let list = s.desk.phonePublished();
+  assert.deepEqual(list.map((x) => [x.item, x.verdict, x.publicationId]), [['c1', 'came_true', 1]]);
+  const html = s.desk.verdictPage();
+  assert.match(html, /<h2 id="phone-title">Published from the phone since your last visit: 1<\/h2>/);
+  assert.match(html, /item #1 · <b>Test Subject<\/b> · <span class="verdict" data-v="came_true">Came true<\/span> · ledger entry 1/);
+  assert.match(html, new RegExp(`<button type="button" data-phone-seen="${list[0].id}" class="primary">Seen</button>`));
+  // Something published from the phone after the page was shown: the old Seen is refused, nothing hidden unseen.
+  data = reviewPageData(s.desk, s.db);
+  applyAnswers(s.desk, s.db, [answer(data, 'c2', 'confirm')], { logPath: s.logPath });
+  assert.throws(() => s.desk.phoneSeen(list[0].id), /published from the phone since this page was shown/);
+  list = s.desk.phonePublished();
+  assert.equal(list.length, 2);
+  s.desk.phoneSeen(list.at(-1).id);
+  const seen = readActions(s.logPath).at(-1);
+  assert.deepEqual([seen.action, seen.by, seen.through, seen.count], ['seen_phone_publications', 'founder', list.at(-1).id, 2]);
+  assert.deepEqual(s.desk.phonePublished(), []);
+  assert.doesNotMatch(s.desk.verdictPage(), /Published from the phone/);
+  assert.throws(() => s.desk.phoneSeen(list.at(-1).id), /nothing new/);
 });

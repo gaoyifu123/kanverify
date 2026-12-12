@@ -64,7 +64,7 @@ const T = {
     none: 'No items.', nothing: 'Nothing has been published yet.',
     main: 'Main', topics: 'Topics', method: 'Method', corrections: 'Corrections',
     requestCorrection: 'Request a correction', darkTheme: 'Dark theme',
-    footerLine: 'Every verdict rests on original documents and is confirmed by a person before publication.', how: 'How',
+    footerLine: 'Every verdict rests on original documents.', how: 'How',
     homeTitle: 'KANVERIFY — a chronicle of public promises',
     homeH1: 'A chronicle of public promises and predictions',
     tagline: 'A chronicle of what was promised or predicted in public, and what became of it.',
@@ -77,7 +77,6 @@ const T = {
     original: (name) => `Original (${name})`,
     missing: 'What is missing', openQuestion: 'Open question',
     basedOn: 'Based on', and: 'and', wording: 'the wording itself', noDeadline: 'No deadline',
-    confirmedOn: (d) => `Confirmed by a person on ${d}`,
     fullRecord: 'Full record', evidence: (n) => `Evidence ${n}`,
     // Decision 0014: the rules a verdict was judged by, under it (one muted line; for the designer to refine).
     // Decision 0014; design/components.md "Rules applied and the rules page".
@@ -91,18 +90,11 @@ const T = {
     criteria: 'Criteria',
     basisStated: (type) => `The deadline is stated in the ${type === 'prediction' ? 'prediction' : 'promise'}.`,
     basisInferred: (d) => `The promise gives no date. The deadline is the end of the term sought, ${d}.`, // promises only (VG-3)
-    howDecided: 'How this was decided', confirmedShort: 'Confirmed by a person',
+    howDecided: 'How this was decided',
     jurySummary: (n, unanimous) => `AI jury: ${n === 1 ? '1 vote' : `${n} votes`}${unanimous ? '' : ', not unanimous'}`,
-    decidedHuman: 'Verdict written by a person.', decidedJury: 'Verdict proposed by the AI jury.',
     juryListed: 'The AI jury’s first assessments are listed as recorded.', howJury: 'How the jury works',
-    // components.md "Jury line": the person first, then each member's vote.
-    juryPerson: {
-      confirmed: (d) => `Confirmed by a person on ${d}.`,
-      divided: (d) => `Decided by a person on ${d}; the AI jury was divided.`,
-      changed: (d) => `Changed by a person on ${d}; the AI jury voted otherwise.`,
-      none: (d) => `Written by a person on ${d}, without an AI jury vote.`,
-      majority: (d) => `Not yet reviewed by a person. Published on ${d} on the AI jury’s majority.`, // B2: only after B1
-    },
+    // Decision 0040: the jury block ends with the date only; the site never says how a verdict was confirmed.
+    juryDate: (d) => `Published on ${d}.`,
     juryMember: (name, vote) => `${name}: ${vote}`, howDecidedLink: 'How it was decided',
     company: 'Company', model: 'Model', instructions: 'Instructions', vote: 'Vote',
     history: 'History', firstPublished: (d) => `First published ${d}`, updated: (n, d) => `Updated ${n === 1 ? 'once' : `${n} times`} since ${d}`,
@@ -137,14 +129,11 @@ const T = {
     search: 'Search', searchHint: 'Person or topic...', kindLabel: 'Type', allKinds: 'All', allTopics: 'All topics',
     shownOf: (k, n) => `${k} of ${n} items`, clearFilters: 'Clear filters',
     saidOn: (d) => `Said ${d}`, publishedOn: (d) => `Published ${d}`,
-    reviewed: 'Reviewed by a person', notReviewed: 'Not yet reviewed by a person',
-    footerLineMajority: 'Every verdict rests on original documents. Items marked “Not yet reviewed by a person” were published on the AI jury’s majority; all others were confirmed by a person.',
     filterVerdict: 'Filter by verdict', filterTopic: 'Filter by topic', allN: (n) => `All ${n}`,
     barsHeading: 'Counts by person (shared scale)', countsOrder: (labels) => `Order of counts: ${labels.join(' · ')}.`,
     itemsOnTopic: 'Items on this topic', summaryH: 'Summary', deadlineOn: (d) => `Deadline ${d}`,
     juryTally: (k, n, verdict) => `AI jury: ${k} of ${n} say ${verdict}`, juryHeading: 'AI jury',
-    chainSaid: 'Said', chainConfirmed: 'Confirmed', chainPublished: 'Published', chainByPerson: 'Person',
-    chainMajority: 'AI jury majority', chainStated: 'Stated', chainInferred: 'Inferred: end of term',
+    chainSaid: 'Said', chainPublished: 'Published', chainStated: 'Stated', chainInferred: 'Inferred: end of term',
     mShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
     otherLangName: 'Français',
     // Site v3 (design/site-v3-stitch-fidelity.md): Stitch's words, our content.
@@ -172,9 +161,9 @@ const T = {
     evLine: (kind, publisher, title, date, locator) => `${kind}, ${publisher} — ${title} (${date ? `published ${date}, ` : ''}${locator}).`,
     whereDoc: (title, locator) => `Document: ${title}, ${locator}.`,
     whereMeta: (who, date, language) => `Speaker: ${who} · Date: ${date} · Original language: ${language}.`,
-    reviewer: 'Reviewer', verdictCol: 'Verdict', humanEditor: 'Human editor', confirmedOnShort: (d) => `Confirmed on ${d}`,
-    histFirst: (v) => `Verdict first published: ${v}`, histChanged: (a, b) => `Verdict changed by a person: ${a} → ${b}`,
-    histSame: (v) => `Verdict confirmed again by a person: ${v}`, histMajority: (v) => `Verdict published on the AI jury’s majority: ${v}`,
+    reviewer: 'Reviewer', verdictCol: 'Verdict',
+    histFirst: (v) => `Verdict first published: ${v}`, histChanged: (a, b) => `Verdict changed: ${a} → ${b}`,
+    histSame: (v) => `Verdict published again: ${v}`,
     correctionsLead: (a) => `A plain dated record of changes and items withdrawn from the archive. To ask for a correction, write to ${a}. Please give the item number.`,
     changedFromTo: (a, b) => `Verdict changed from ${a} to ${b}.`, republished: (v) => `Published again; verdict unchanged: ${v}.`,
     republishedPlain: 'Published again.', itemWithdrawn: (id) => `Item ${id} (Withdrawn)`,
@@ -193,7 +182,7 @@ const T = {
     none: 'Aucun élément.', nothing: 'Rien n’a encore été publié.',
     main: 'Menu principal', topics: 'Thèmes', method: 'Méthode', corrections: 'Corrections',
     requestCorrection: 'Demander une correction', darkTheme: 'Thème sombre',
-    footerLine: 'Chaque verdict repose sur des documents d’origine et est confirmé par une personne avant publication.', how: 'Comment',
+    footerLine: 'Chaque verdict repose sur des documents d’origine.', how: 'Comment',
     homeTitle: 'KANVERIFY — chronique des promesses publiques',
     homeH1: 'Chronique des promesses et prévisions publiques',
     tagline: 'Chronique de ce qui a été promis ou prédit publiquement, et de ce qu’il en est advenu.',
@@ -206,7 +195,6 @@ const T = {
     original: (name) => `Original (${name})`,
     missing: 'Ce qui manque', openQuestion: 'Question en suspens',
     basedOn: 'Fondé sur', and: 'et', wording: 'la formulation elle-même', noDeadline: 'Pas d’échéance',
-    confirmedOn: (d) => `Confirmé par une personne le ${d}`,
     fullRecord: 'Dossier complet', evidence: (n) => `Preuve ${n}`,
     rulesApplied: (v) => `Règles appliquées, version ${v}`, rulesTitle: (v) => `Règles de verdict, version ${v}`,
     rulesIntro: (v) => `Chaque verdict de ce site indique les règles selon lesquelles il a été rendu. Voici les règles de la version ${v}, en mots simples. Une règle n’est jamais modifiée sur place${NB}: une règle changée reçoit un nouvel identifiant, dans une nouvelle version.`,
@@ -218,17 +206,10 @@ const T = {
     criteria: 'Critères',
     basisStated: (type) => `L’échéance est fixée dans la ${type === 'prediction' ? 'prévision' : 'promesse'}.`,
     basisInferred: (d) => `La promesse ne donne pas de date. L’échéance est la fin du mandat brigué, le ${d}.`,
-    howDecided: 'Comment cela a été décidé', confirmedShort: 'Confirmé par une personne',
+    howDecided: 'Comment cela a été décidé',
     jurySummary: (n, unanimous) => `jury d’IA${NB}: ${n === 1 ? '1 vote' : `${n} votes`}${unanimous ? '' : ', non unanimes'}`,
-    decidedHuman: 'Verdict rédigé par une personne.', decidedJury: 'Verdict proposé par le jury d’IA.',
     juryListed: 'Les premières évaluations du jury d’IA sont indiquées telles qu’enregistrées.', howJury: 'Fonctionnement du jury',
-    juryPerson: {
-      confirmed: (d) => `Confirmé par une personne le ${d}.`,
-      divided: (d) => `Tranché par une personne le ${d}${NNB}; le jury d’IA était partagé.`,
-      changed: (d) => `Modifié par une personne le ${d}${NNB}; le jury d’IA avait voté autrement.`,
-      none: (d) => `Rédigé par une personne le ${d}, sans vote du jury d’IA.`,
-      majority: (d) => `Pas encore relue par une personne. Publiée le ${d} sur la majorité du jury d’IA.`,
-    },
+    juryDate: (d) => `Publié le ${d}.`,
     juryMember: (name, vote) => `${name}${NNB}: ${vote}`, howDecidedLink: 'Comment ce verdict a été rendu',
     company: 'Société', model: 'Modèle', instructions: 'Instructions', vote: 'Vote',
     history: 'Historique', firstPublished: (d) => `Première publication le ${d}`, updated: (n, d) => `Mise à jour ${n === 1 ? 'une fois' : `${n} fois`} depuis le ${d}`,
@@ -262,14 +243,11 @@ const T = {
     search: 'Rechercher', searchHint: 'Personne ou sujet...', kindLabel: 'Type', allKinds: 'Tous', allTopics: 'Tous les sujets',
     shownOf: (k, n) => `${k} sur ${n} éléments`, clearFilters: 'Effacer les filtres',
     saidOn: (d) => `Formulée le ${d}`, publishedOn: (d) => `Date de publication${NB}: ${d}`,
-    reviewed: 'Relue par une personne', notReviewed: 'Pas encore relue par une personne',
-    footerLineMajority: `Chaque verdict repose sur des documents d’origine. Les fiches marquées «${NB}Pas encore relue par une personne${NB}» ont été publiées sur la majorité du jury d’IA${NB}; toutes les autres ont été confirmées par une personne.`,
     filterVerdict: 'Filtrer par verdict', filterTopic: 'Filtrer par thème', allN: (n) => `Tous ${n}`,
     barsHeading: 'Décomptes par personne (échelle commune)', countsOrder: (labels) => `Ordre des décomptes${NB}: ${labels.join(' · ')}.`,
     itemsOnTopic: 'Fiches sur ce thème', summaryH: 'Résumé', deadlineOn: (d) => `Échéance${NB}: ${d}`,
     juryTally: (k, n, verdict) => `Jury IA${NB}: ${k} sur ${n} disent ${verdict}`, juryHeading: 'Jury IA',
-    chainSaid: 'Déclaré', chainConfirmed: 'Confirmé', chainPublished: 'Publié', chainByPerson: 'Personne',
-    chainMajority: 'Majorité du jury d’IA', chainStated: 'Énoncée', chainInferred: `Déduite${NB}: fin du mandat`,
+    chainSaid: 'Déclaré', chainPublished: 'Publié', chainStated: 'Énoncée', chainInferred: `Déduite${NB}: fin du mandat`,
     mShort: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
     otherLangName: 'English',
     backHome: '← Accueil', changeLog: 'Journal →', themeDark: 'Sombre', themeLight: 'Clair',
@@ -296,9 +274,9 @@ const T = {
     evLine: (kind, publisher, title, date, locator) => `${kind}, ${publisher} — ${title} (${date ? `publié le ${date}, ` : ''}${locator}).`,
     whereDoc: (title, locator) => `Document${NB}: ${title}, ${locator}.`,
     whereMeta: (who, date, language) => `Auteur${NB}: ${who} · Date${NB}: ${date} · Langue d’origine${NB}: ${language}.`,
-    reviewer: 'Évaluateur', verdictCol: 'Verdict', humanEditor: 'Éditeur humain', confirmedOnShort: (d) => `Confirmé le ${d}`,
-    histFirst: (v) => `Verdict publié pour la première fois${NB}: ${v}`, histChanged: (a, b) => `Verdict modifié par une personne${NB}: ${a} → ${b}`,
-    histSame: (v) => `Verdict confirmé à nouveau par une personne${NB}: ${v}`, histMajority: (v) => `Verdict publié sur la majorité du jury d’IA${NB}: ${v}`,
+    reviewer: 'Évaluateur', verdictCol: 'Verdict',
+    histFirst: (v) => `Verdict publié pour la première fois${NB}: ${v}`, histChanged: (a, b) => `Verdict modifié${NB}: ${a} → ${b}`,
+    histSame: (v) => `Verdict publié à nouveau${NB}: ${v}`,
     correctionsLead: (a) => `Liste chronologique des modifications et des éléments retirés des archives. Pour demander une correction, écrivez à ${a}. Merci d’indiquer le numéro de l’élément.`,
     changedFromTo: (a, b) => `Verdict modifié ${elide('de', a)} en ${b}.`, republished: (v) => `Publié à nouveau${NB}; verdict inchangé${NB}: ${v}.`,
     republishedPlain: 'Publié à nouveau.', itemWithdrawn: (id) => `Élément ${id} (retiré)`,
@@ -555,8 +533,9 @@ function model(db) {
       sum_fr: pair(s.verdict, 'summary', 'fr'),
       sum_en: pair(s.verdict, 'summary', 'en'),
       // "What is missing" travels with the item only for "to_evaluate" (ia.md, index.json).
-      oq_fr: s.verdict.verdict === 'to_evaluate' ? pair(s.verdict, 'open_question', 'fr') : null,
-      oq_en: s.verdict.verdict === 'to_evaluate' ? pair(s.verdict, 'open_question', 'en') : null,
+      // Principle 1 (format 15): "unverifiable" carries its open question like "to_evaluate".
+      oq_fr: ['to_evaluate', 'unverifiable'].includes(s.verdict.verdict) ? pair(s.verdict, 'open_question', 'fr') : null,
+      oq_en: ['to_evaluate', 'unverifiable'].includes(s.verdict.verdict) ? pair(s.verdict, 'open_question', 'en') : null,
       src: s.origin.id,
       evidence: s.evidence || [],
     };
@@ -604,25 +583,11 @@ function fmtShort(d, lang) {
   return `${lang === 'fr' && day === 1 ? '1er' : day}${NB}${T[lang].mShort[m - 1]} ${y}`;
 }
 
-/**
- * Review state of a ledger entry (D15). Only an explicit `reviewed: false` says "not reviewed". readLedger sets no
- * such field before B1, which is true today: confirm() in src/ledger.js, the only writer, needs a person.
- */
-const isReviewed = (entry) => entry.reviewed !== false;
 /** The claim (its ledger entries) an item was built from: the one whose current entry it is. */
 const claimIndex = new WeakMap();
 function claimOf(m, it) {
   if (!claimIndex.has(m)) claimIndex.set(m, new Map([...m.claims.values()].map((c) => [c.current.id, c])));
   return claimIndex.get(m).get(it.entryId);
-}
-const currentEntry = (m, it) => claimOf(m, it).current;
-
-/**
- * v3 risk 6: Stitch has no review mark, and today every entry is confirmed by a person. An entry that is not
- * reviewed says so in the card's type line and the row's bottom line, the slots the v3 spec names.
- */
-function reviewNote(entry, lang) {
-  return isReviewed(entry) ? '' : ` · <span class="review">${T[lang].notReviewed}</span>`;
 }
 
 /** Header row 2 (G5): the newest ledger date, and how many items were first published that day and still are. */
@@ -748,8 +713,8 @@ function rowBody(it, lang, up, m) {
   // To be assessed shows what is missing closed; its summary, when there is one, is the panel's second line.
   const extra = it.verdict === 'to_evaluate' && it[`oq_${lang}`] && it[`sum_${lang}`] ? `<p class="muted">${esc(it[`sum_${lang}`])}</p>` : '';
   const deadline = it.deadline ? `${L.deadlineColon(fmt(it.deadline, lang))}${it.basis === 'inferred' ? ` (${L.inferred})` : ''}` : L.noDeadline;
-  const entry = currentEntry(m, it);
-  const by = isReviewed(entry) ? L.confirmedOn(fmt(it.confirmed, lang)) : `<span class="review">${L.notReviewed}</span>`;
+  // Decision 0040: the date it was published, never how it was confirmed.
+  const by = L.publishedOn(fmt(it.confirmed, lang));
   return `<div class="row-body"><p>${L.basedOnColon}${joinAnd(parts, lang)}.</p>${extra}` +
     `<div class="row-foot"><span class="muted">${deadline} · ${by}</span><a href="${claimHref(up, lang, it.id)}">${L.fullRecordItem(it.id)}</a></div></div>`;
 }
@@ -776,7 +741,7 @@ function card(it, lang, up, m, hidden) {
     `<li id="c-${it.id}" data-country="${esc(s.country)}" data-kind="${s.kind}" data-domain="${it.domain}" data-q="${esc(words)}"${hidden ? ' hidden' : ''}>` +
     `<a class="card" href="${claimHref(up, lang, it.id)}"><span class="card-head"><span class="card-who">${nameHtml(s.name, s.name_native, s.country)}</span><time class="card-date" datetime="${it.said}">${fmtShort(it.said, lang)}</time></span>` +
     `${quoteLines(it, 'card', lang)}<span class="card-foot">${verdictTag(it.verdict, lang)}<span class="card-sub">` +
-    `<span class="card-meta">${L.ty[it.type]} · ${esc(L.d[it.domain])}${reviewNote(currentEntry(m, it), lang)}</span>${reasonLine(it, 'card', lang)}</span></span></a></li>`
+    `<span class="card-meta">${L.ty[it.type]} · ${esc(L.d[it.domain])}</span>${reasonLine(it, 'card', lang)}</span></span></a></li>`
   );
 }
 
@@ -1163,7 +1128,6 @@ function claimPage(lang, m, claim) {
   const role = pair(c, 'speaker_role', lang);
   const criteria = pair(c, 'criteria', lang);
   const evidence = s.evidence || [];
-  const reviewed = isReviewed(cur);
   // Only the votes of the round the verdict rests on (record format 11: verdict.based_on_round).
   // Earlier rounds stay in the snapshot but are not shown or counted as this verdict's jury; a
   // verdict that rests on no round (written from the wording alone) shows no jury.
@@ -1206,7 +1170,7 @@ function claimPage(lang, m, claim) {
     const passed = v.verdict === 'to_evaluate' && c.deadline && c.deadline < localToday();
     if (c.deadline) chain.push({ date: c.deadline, rank: 2, label: L.deadline, detail: passed ? L.chainPassed : c.deadline_basis === 'inferred' ? L.chainInferred : L.chainStated });
     if (v.verdict !== 'to_evaluate') {
-      chain.push({ date: cur.date, rank: 3, label: reviewed ? L.chainConfirmed : L.chainPublished, detail: reviewed ? L.chainByPerson : L.chainMajority });
+      chain.push({ date: cur.date, rank: 3, label: L.chainPublished });
     }
     const ordered = chain.filter((x) => x.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.rank - b.rank));
     ordered.push(...chain.filter((x) => !x.date));
@@ -1260,11 +1224,10 @@ function claimPage(lang, m, claim) {
   if (jurors.length) {
     // I16: Stitch's three columns; a vote's reasoning is never published (db/schema.sql), so the third is the model:
     // the full recorded id, while the first cell shows the maker's mark and the model's display name.
-    const human = reviewed ? `\n              <tr><td>${L.humanEditor}</td><td>${esc(L.v[v.verdict])}</td><td class="muted">${L.confirmedOnShort(fmt(cur.date, lang))}</td></tr>` : '';
     rows.push(layer(`decided-${c.id}`, L.howDecided, `<div class="table-scroll"><table>
             <thead><tr><th scope="col">${L.reviewer}</th><th scope="col">${L.verdictCol}</th><th scope="col">${L.model}</th></tr></thead>
             <tbody>
-              ${jurors.map((j) => `<tr><td><span class="juror">${j.mark}<span>${esc(j.label)}</span></span></td><td>${esc(L.v[j.verdict])}</td><td class="muted"><span class="mono">${esc(j.model)}</span> · <span class="mono">${esc(j.prompt_version)}</span></td></tr>`).join('\n              ')}${human}
+              ${jurors.map((j) => `<tr><td><span class="juror">${j.mark}<span>${esc(j.label)}</span></span></td><td>${esc(L.v[j.verdict])}</td><td class="muted"><span class="mono">${esc(j.model)}</span> · <span class="mono">${esc(j.prompt_version)}</span></td></tr>`).join('\n              ')}
             </tbody>
           </table></div>`));
   }
@@ -1276,8 +1239,7 @@ function claimPage(lang, m, claim) {
     if (e.status === 'withdrawn') sentence = L.withdrawnLabel;
     else if (e.snap) {
       const now = L.v[e.snap.verdict.verdict];
-      if (!isReviewed(e)) sentence = L.histMajority(now);
-      else if (prev?.snap && prev.snap.verdict.verdict !== e.snap.verdict.verdict) sentence = L.histChanged(L.v[prev.snap.verdict.verdict], now);
+      if (prev?.snap && prev.snap.verdict.verdict !== e.snap.verdict.verdict) sentence = L.histChanged(L.v[prev.snap.verdict.verdict], now);
       else sentence = i === 0 ? L.histFirst(now) : L.histSame(now);
     }
     return `<p${i < hist.length - 1 ? ' class="muted"' : ''}><time datetime="${e.date}">${fmt(e.date, lang)}</time> · ${esc(sentence)}</p>`;
@@ -1358,8 +1320,8 @@ function jurorsOf(m, cur, jury) {
  * The jury block under the verdict (I5, I6). A jury that voted as one: one line, "AI jury", each member's icon and
  * company, then "k / n {verdict}". A divided jury: the tally (votes equal to the published verdict; "AI jury" alone
  * when none is), the members, a member that voted otherwise in muted ink. Each vote is written as text for a screen
- * reader. Then the person line, found by comparing the published verdict with the counted votes. Without a counted
- * vote: the person line only. Stops the build on decided_by = 'jury' with no vote for the verdict.
+ * reader. Then the date it was published; never how it was confirmed (decision 0040). Without a counted vote: the
+ * date line only. Stops the build on decided_by = 'jury' with no vote for the verdict.
  * Members (components.md "Juror names and logos"): maker's mark · model name · vote pattern, from jurorsOf.
  */
 function juryLineHtml(lang, cur, v, jury) {
@@ -1369,8 +1331,7 @@ function juryLineHtml(lang, cur, v, jury) {
     throw new Error(`Ledger entry ${cur.id}: decided by the jury, but no counted vote is "${v.verdict}". Nothing was written.`);
   }
   const date = fmt(cur.date, lang);
-  const kase = !jury.length ? 'none' : agree === jury.length ? 'confirmed' : agree === 0 ? 'changed' : 'divided';
-  const person = `<p class="jury-line">${isReviewed(cur) ? L.juryPerson[kase](date) : L.juryPerson.majority(date)}</p>`;
+  const person = `<p class="jury-line">${L.juryDate(date)}</p>`;
   if (!jury.length) return `<div class="jury">${person}</div>`;
   const asOne = jury.every((j) => j.verdict === jury[0].verdict);
   const members = jury.map((x) => {
