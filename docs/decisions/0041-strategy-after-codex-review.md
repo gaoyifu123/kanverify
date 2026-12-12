@@ -52,6 +52,8 @@ All six points of the review are taken. The one exception is that its lawyer con
 the lawyer", and launch dates are not tied to a lawyer's answer. Going public still needs the founder's explicit
 word at the time (CLAUDE.md).
 
+Superseded by 0042: there is no lawyer.
+
 ## Objections and risks (principle 6)
 
 - **Publishing before legal advice.** Codex and the coordinator both pointed out the risk of going public before
