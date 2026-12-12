@@ -3018,3 +3018,29 @@ test('0037 review 1.5: a note typed with an agree answer is kept in the confirm 
   applyAnswers(s.desk, s.db, [answer(data, 'c1', 'majority', { text: 'Fine, but the source is thin.' })], { logPath: s.logPath });
   assert.equal(readActions(s.logPath).find((e) => e.action === 'confirm').note, 'Fine, but the source is thin.');
 });
+
+test('0038: the desk and the review page show the native form after the speaker, escaped, with its lang', (t) => {
+  const span = '<bdi class="name-native" lang="zh-Hans">习近平&lt;i&gt;</bdi>';
+  const native = (s) => s.db.prepare("UPDATE subjects SET country = 'CN', name_native = '习近平<i>' WHERE id = 1").run();
+  // The unanimous list.
+  let s = setup(t);
+  native(s);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'came_true']);
+  assert.ok(section(s.desk.verdictPage(), '<section class="card unanimous"').includes(`<b>Test Subject ${span}</b>`));
+  // One by one, and the admin page of the person.
+  s = setup(t);
+  native(s);
+  importOne(s);
+  writePack(s, ['came_true', 'came_true', 'not_came_true']);
+  const html = s.desk.verdictPage();
+  assert.ok(section(html, '<section class="card decision"').includes(`<b>Test Subject ${span}</b>`) || html.includes(`<p><b>Test Subject ${span}</b>`));
+  assert.ok(s.desk.adminPage({ subject: '1' }).includes(`<h1>Test Subject ${span}</h1>`));
+  assert.doesNotMatch(html, /习近平<i>/);
+  // The phone review page: the majority batch's samples.
+  s = threeSplits(t);
+  native(s);
+  const page = renderReviewPage(reviewPageData(s.desk, s.db));
+  assert.ok(page.includes(`<b>Test Subject ${span}</b>`));
+  assert.doesNotMatch(page, /习近平<i>/);
+});

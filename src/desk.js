@@ -1724,7 +1724,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
       unpublished: db.prepare('SELECT count(*) AS n FROM claims c WHERE c.subject_id = ? AND NOT EXISTS (SELECT 1 FROM publications p WHERE p.claim_id = c.id)').get(subjectId).n,
     };
     const hold = heldSince(actions, subjectId);
-    return { id: subjectId, name: s?.name ?? `subject #${subjectId}`, kind: s?.kind ?? null, ...n, held: hold ? { since: String(hold.at).slice(0, 10) } : null };
+    return { id: subjectId, name: s?.name ?? `subject #${subjectId}`, name_native: s?.name_native ?? null, country: s?.country ?? null, kind: s?.kind ?? null, ...n, held: hold ? { since: String(hold.at).slice(0, 10) } : null };
   }
   /** One item as a result row: what is public about it now, never the workspace. */
   function itemRow(claimId, actions) {
@@ -2068,12 +2068,16 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const inBatch = vq.items.filter((x) => x.batch === current);
     const oneByOne = inBatch.filter((x) => !x.oneClick);
     const chosen = wantedItem ?? oneByOne[0] ?? null;
-    const subjectName = (claim) => db.prepare('SELECT name FROM subjects WHERE id = ?').get(claim.subject_id)?.name ?? `person #${claim.subject_id}`;
+    // The speaker as the views show it: the Latin name, then the native form (decision 0038).
+    const speakerOf = (claim) => {
+      const s = db.prepare('SELECT name, name_native, country FROM subjects WHERE id = ?').get(claim.subject_id);
+      return { speaker: s?.name ?? `person #${claim.subject_id}`, speakerNative: s?.name_native ?? null, speakerCountry: s?.country ?? null };
+    };
     const unanimous = inBatch.filter((x) => x.oneClick).map((x) => ({
-      id: x.id, claimId: x.claimId, round: x.round, shown: x.shown, speaker: subjectName(x.ws.claim), quote: x.ws.claim.quote_original,
+      id: x.id, claimId: x.claimId, round: x.round, shown: x.shown, ...speakerOf(x.ws.claim), quote: x.ws.claim.quote_original,
       lang: x.ws.claim.lang, verdict: x.after.state.verdict.verdict, waived: x.waived,
     }));
-    const line = (x) => ({ id: x.id, claimId: x.claimId, speaker: subjectName(x.ws.claim), quote: x.ws.claim.quote_original, lang: x.ws.claim.lang });
+    const line = (x) => ({ id: x.id, claimId: x.claimId, ...speakerOf(x.ws.claim), quote: x.ws.claim.quote_original, lang: x.ws.claim.lang });
     const groups = splitGroups().groups.filter((g) => g.batch === current).map((g) => ({
       id: g.id, majority: g.majority, minority: g.minority, agreed: g.agreed, needed: g.needed, ready: g.ready,
       samples: g.samples.map((m) => line(m.item)),

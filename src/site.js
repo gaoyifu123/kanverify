@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { openDatabase } from './db.js';
 import { loadStandard } from './standard.js';
 import { jurorLabel, loadMakers, makerMark } from './site-makers.js';
+import { nameHtml } from './names.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MOCKUPS = resolve(here, '../design/mockups');
@@ -47,7 +48,7 @@ const elide = (word, next) => `${/^[aeiouyhàâäéèêëîïôöûüœæ]/iu.te
 
 // The snapshot shapes this code can show (the snapshot's "format", db/schema.sql publishable).
 // A shape not listed here stops the build rather than being shown wrongly.
-const SNAPSHOT_FORMATS = new Set([1]);
+const SNAPSHOT_FORMATS = new Set([1, 2]); // 2: subject.name_native (decision 0038)
 
 const T = {
   en: {
@@ -490,6 +491,9 @@ function checkLabels(s, entryId) {
   if (!SNAPSHOT_FORMATS.has(s.format)) {
     throw new Error(`Ledger entry ${entryId}: snapshot shape ${JSON.stringify(s.format ?? null)} is not one this code can show. Nothing was written.`);
   }
+  if ((s.format === 2) !== present(s.subject.name_native)) {
+    throw new Error(`Ledger entry ${entryId}: a shape ${s.format} snapshot ${s.format === 2 ? 'without' : 'with'} subject.name_native. Nothing was written.`);
+  }
   const need = [
     ['d', 'domain', s.claim.domain], ['ty', 'type', s.claim.type], ['verif', 'verifiability', s.claim.verifiability],
     ['v', 'verdict', s.verdict.verdict], ['sk', 'subject kind', s.subject.kind], ['kind', 'source kind', s.origin.kind],
@@ -563,7 +567,7 @@ function model(db) {
   items.sort((a, b) => a.id - b.id);
   const subjects = new Map();
   for (const [id, [, s]] of subjectSource) {
-    subjects.set(id, { id, name: s.name, kind: s.kind, country: s.country, slug: slugify(s.name), wikidata_id: s.wikidata_id });
+    subjects.set(id, { id, name: s.name, name_native: s.name_native ?? null, kind: s.kind, country: s.country, slug: slugify(s.name), wikidata_id: s.wikidata_id });
   }
   return { claims, items, subjects, sources };
 }
@@ -751,7 +755,7 @@ function rowBody(it, lang, up, m) {
  */
 function row(it, lang, up, m, showWho, open = false) {
   const s = m.subjects.get(it.s);
-  const who = showWho ? `<span class="row-who">${esc(s.name)} · ${esc(countryName(s.country, lang))}</span>` : '';
+  const who = showWho ? `<span class="row-who">${nameHtml(s.name, s.name_native, s.country)} · ${esc(countryName(s.country, lang))}</span>` : '';
   return (
     `<li data-verdict="${it.verdict}" data-domain="${it.domain}" data-country="${esc(s.country)}"><details class="row" id="r-${it.id}"${open ? ' open' : ''}><summary><span class="row-text">${who}${quoteLines(it, 'row', lang)}` +
     `${verdictTag(it.verdict, lang)}${reasonLine(it, 'row', lang)}</span></summary>${rowBody(it, lang, up, m)}</details></li>`
@@ -762,10 +766,10 @@ function row(it, lang, up, m, showWho, open = false) {
 function card(it, lang, up, m, hidden) {
   const L = T[lang];
   const s = m.subjects.get(it.s);
-  const words = fold([s.name, L.d[it.domain], it[lang] || '', it.q].join(' '));
+  const words = fold([s.name, s.name_native ?? '', L.d[it.domain], it[lang] || '', it.q].join(' '));
   return (
     `<li id="c-${it.id}" data-country="${esc(s.country)}" data-kind="${s.kind}" data-domain="${it.domain}" data-q="${esc(words)}"${hidden ? ' hidden' : ''}>` +
-    `<a class="card" href="${claimHref(up, lang, it.id)}"><span class="card-head"><span class="card-who">${esc(s.name)}</span><time class="card-date" datetime="${it.said}">${fmtShort(it.said, lang)}</time></span>` +
+    `<a class="card" href="${claimHref(up, lang, it.id)}"><span class="card-head"><span class="card-who">${nameHtml(s.name, s.name_native, s.country)}</span><time class="card-date" datetime="${it.said}">${fmtShort(it.said, lang)}</time></span>` +
     `${quoteLines(it, 'card', lang)}<span class="card-foot">${verdictTag(it.verdict, lang)}<span class="card-sub">` +
     `<span class="card-meta">${L.ty[it.type]} · ${esc(L.d[it.domain])}${reviewNote(currentEntry(m, it), lang)}</span>${reasonLine(it, 'card', lang)}</span></span></a></li>`
   );
@@ -912,7 +916,7 @@ function homePage(lang, m) {
     ? `<ul class="subjects">\n${subjects
         .map((s) => {
           const n = m.items.filter((it) => it.s === s.id).length;
-          return `    <li><a href="${up}${lang}/subject/${subjectDir(s)}/">${esc(s.name)} · ${esc(kindLong(s.kind, lang))} · ${esc(countryName(s.country, lang))} · ${L.items(n)}</a></li>`;
+          return `    <li><a href="${up}${lang}/subject/${subjectDir(s)}/">${nameHtml(s.name, s.name_native, s.country)} · ${esc(kindLong(s.kind, lang))} · ${esc(countryName(s.country, lang))} · ${L.items(n)}</a></li>`;
         })
         .join('\n')}\n  </ul>`
     : `<p class="empty">${L.nothing}</p>`;
@@ -981,7 +985,7 @@ function subjectPage(lang, m, s) {
     .join('');
   const body = `<div class="page">
   <section class="identity" aria-labelledby="h-name">
-    <h1 id="h-name">${esc(s.name)}</h1>
+    <h1 id="h-name">${nameHtml(s.name, s.name_native, s.country)}</h1>
     <p class="muted">${L.sk[s.kind]} · ${esc(countryName(s.country, lang))} · ${L.items(mine.length)} · ${L.asOf(`<time datetime="${asOf}">${fmt(asOf, lang)}</time>`)}</p>
     <p class="prose">${L.coverageDocs(mine.length, documents, titles.join(', '), esc(s.name))}</p>
   </section>
@@ -1056,7 +1060,7 @@ function topicPage(lang, m, domain) {
     ? balance(withItems.map((p, i) => ({
         c: p.c,
         attrs: ` data-country="${esc(p.s.country)}" data-items="${p.c.total}" data-i="${i}"`,
-        label: `<a href="${up}${lang}/subject/${subjectDir(p.s)}/">${esc(p.s.name)} · ${esc(countryName(p.s.country, lang))}</a>`,
+        label: `<a href="${up}${lang}/subject/${subjectDir(p.s)}/">${nameHtml(p.s.name, p.s.name_native, p.s.country)} · ${esc(countryName(p.s.country, lang))}</a>`,
       })), lang, 'six')
     : '';
   const listed = [...inTopic].sort((a, b) => {
@@ -1271,7 +1275,7 @@ function claimPage(lang, m, claim) {
   const body = `<article class="page item">
   <section class="item-head" aria-labelledby="h-item">
     <p class="muted">${L.itemNo(c.id)} · ${L.ty[c.type]} · ${esc(L.d[c.domain])}</p>
-    <h1 id="h-item"><a href="${subjectHref}">${esc(subject.name)}</a><span>, ${fmt(c.said_on, lang)}</span></h1>
+    <h1 id="h-item"><a href="${subjectHref}">${nameHtml(subject.name, subject.name_native, subject.country)}</a><span>, ${fmt(c.said_on, lang)}</span></h1>
     <div class="quote-block">${quoteBlock(c.quote_original, c.lang, translationOf(c, c.lang, 'quote', lang), lang)}</div>
     <div class="verdict-area">
       <p class="verdict-line">${chip(v.verdict, lang)}${when ? `<span class="muted">${when}</span>` : ''}</p>

@@ -3,6 +3,8 @@
 :root { --text: 1rem; }
 body { hyphens: none; -webkit-hyphens: none; text-align: left; line-height: 1.5; }
 .desk p, .desk li, .desk .quote, .desk dd { max-width: 70ch; }
+/* The name in the person's own script, after the Latin one (decision 0038): text size and weight (two sizes only). */
+.name-native { font-size: var(--text); font-weight: 400; }
 .desk h1, .desk h2 { font: 600 var(--text)/1.5 var(--sans); margin: 0; }
 .mono { font-size: 1em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

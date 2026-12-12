@@ -268,6 +268,9 @@ select {
 .row[open] > summary::after, .layer[open] > summary::after { content: "\2212"; }
 .row-text { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .row-who { font-weight: 600; line-height: 24px; }
+/* The name in the person's own script, after the Latin one (decision 0038): text size, so smaller beside a large
+   name, and the system fonts, which have CJK, Cyrillic and Ge'ez glyphs. */
+.name-native { font-size: var(--text); font-weight: 400; }
 .row-quotes { display: flex; border-left: 2px solid var(--accent); padding-left: var(--s2); }
 .row-text .vtag { align-self: flex-start; }
 /* An open row shows its quote and its reason in full: "What is missing" is never collapsed (components.md). */

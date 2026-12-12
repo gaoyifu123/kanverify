@@ -20,6 +20,7 @@ import { openDatabase } from './db.js';
 import { DEFAULT_LOG_PATH, DeskError, createDesk, defaultPackDirs, defaultReviewPath, localIso, readActions } from './desk.js';
 import { LABELS } from './desk-view.js';
 import { COMPANY } from './site-makers.js';
+import { nameHtml } from './names.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const verdictName = (v) => LABELS.verdict[v] ?? v;
@@ -32,7 +33,7 @@ const DECISIONS = new Set(['confirm', 'send_back', 'hold_one_by_one']);
 /** What the page shows of one queue item: nothing beyond what a decision needs. */
 function itemData(db, desk, x) {
   const c = x.ws.claim;
-  const subject = db.prepare('SELECT name FROM subjects WHERE id = ?').get(c.subject_id);
+  const subject = db.prepare('SELECT name, name_native, country FROM subjects WHERE id = ?').get(c.subject_id);
   const sources = [];
   const seen = new Set();
   const add = (id, role) => {
@@ -44,7 +45,7 @@ function itemData(db, desk, x) {
   add(c.source_id, 'said in');
   for (const s of x.p?.pack.sources ?? []) add(s.source_id, 'evidence');
   return {
-    id: x.id, claimId: x.claimId, speaker: subject?.name ?? `person #${c.subject_id}`, role: c.speaker_role_en ?? null,
+    id: x.id, claimId: x.claimId, speaker: subject?.name ?? `person #${c.subject_id}`, speakerNative: subject?.name_native ?? null, speakerCountry: subject?.country ?? null, role: c.speaker_role_en ?? null,
     quote: c.quote_original, lang: c.lang, translation: ['fr', 'en'].includes(c.lang) ? null : c.quote_en ?? null, deadline: c.deadline ?? null,
     votes: x.valid.map((v) => ({
       juror: `${COMPANY[v.vote.provider] ?? v.vote.provider}${v.vote.model ? ` (${v.vote.model})` : ''}`, verdict: v.vote.verdict,
@@ -81,7 +82,7 @@ export function reviewPageData(desk, db, { now = new Date() } = {}) {
       id: g.id, batch: g.batch, majority: g.majority, minority: g.minority, agreed: g.agreed, needed: g.needed,
       samples: g.samples.map(member), rest: g.rest.map(member),
     })),
-    oneByOne: oneByOne.map((o) => ({ id: o.item.id, claimId: o.item.claimId, speaker: itemData(db, desk, o.item).speaker, quote: o.item.ws.claim.quote_original, lang: o.item.ws.claim.lang, why: o.why })),
+    oneByOne: oneByOne.map((o) => ({ id: o.item.id, claimId: o.item.claimId, ...speakerOf(itemData(db, desk, o.item)), quote: o.item.ws.claim.quote_original, lang: o.item.ws.claim.lang, why: o.why })),
   };
 }
 
@@ -89,14 +90,16 @@ function itemDetails(x, { open = false } = {}) {
   const votes = x.votes.map((v) => `<li>${chip(v.verdict)} <b>${esc(v.juror)}</b>${v.summary ? `<br><span lang="en">${esc(v.summary)}</span>` : ''}${v.reasoning ? `<details><summary>Reason</summary><p>${esc(v.reasoning)}</p></details>` : ''}</li>`).join('');
   const sources = x.sources.map((s) => `<li>${esc(s.role)}: ${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>` : esc(s.title)}${s.publisher ? ` <span class="muted">(${esc(s.publisher)})</span>` : ''}</li>`).join('');
   return `<details class="full"${open ? ' open' : ''}><summary>Quote, votes and sources</summary>
-<p><b>${esc(x.speaker)}</b>${x.role ? ` <span class="muted">${esc(x.role)}</span>` : ''}</p>
+<p><b>${speakerHtml(x)}</b>${x.role ? ` <span class="muted">${esc(x.role)}</span>` : ''}</p>
 <blockquote lang="${esc(x.lang)}">${esc(x.quote)}</blockquote>${x.translation ? `<p class="muted" lang="en">${esc(x.translation)}</p>` : ''}
 <p>Deadline: ${esc(x.deadline ?? 'none')}</p>
 <ul class="votes">${votes}</ul>
 <ul class="sources">${sources}</ul>
 </details>`;
 }
-const headline = (x) => `<b>${esc(x.speaker)}</b> · <q lang="${esc(x.lang)}">${esc(x.quote.length > 160 ? `${x.quote.slice(0, 160).trimEnd()}…` : x.quote)}</q>`;
+const speakerOf = (x) => ({ speaker: x.speaker, speakerNative: x.speakerNative, speakerCountry: x.speakerCountry });
+const speakerHtml = (x) => nameHtml(x.speaker, x.speakerNative, x.speakerCountry);
+const headline = (x) => `<b>${speakerHtml(x)}</b> · <q lang="${esc(x.lang)}">${esc(x.quote.length > 160 ? `${x.quote.slice(0, 160).trimEnd()}…` : x.quote)}</q>`;
 const minorityLine = (x) => x.minority.map((v) => `<p class="minority">Minority, ${esc(v.juror)} (${esc(verdictName(v.verdict))}): ${esc(v.reasoning ?? v.summary ?? '')}</p>`).join('');
 
 /** One self-contained HTML file (inline CSS and script, no external asset), mobile first, English interface. */
@@ -162,6 +165,7 @@ header, main { max-width: 44rem; margin: 0 auto; padding: 0.75rem 1rem; }
 h1 { font-size: 1.5rem; margin: 0.5rem 0; } h2 { font-size: 1.0625rem; margin: 1.5rem 0 0.5rem; } h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
 section { border-top: 1px solid var(--rule); }
 .muted { color: var(--ink-2); font-size: 0.95rem; }
+.name-native { font-size: 0.85em; font-weight: 400; }
 a { color: var(--accent); }
 .list { list-style: none; padding: 0; margin: 0; }
 .item { background: var(--surface); border-radius: 8px; padding: 0.75rem; margin: 0.5rem 0; }

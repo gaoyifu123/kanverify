@@ -58,8 +58,12 @@ test('a database in an earlier record format (5 to 12) is refused, with no upgra
     const raw = new DatabaseSync(file);
     raw.exec(`PRAGMA user_version = ${old}`);
     raw.close();
-    assert.throws(() => openDatabase(file), new RegExp(`record format ${old}, code expects 13.*no upgrade route`), String(old));
+    assert.throws(() => openDatabase(file), new RegExp(`record format ${old}, code expects 14.*no upgrade route`), String(old));
   }
+  const raw = new DatabaseSync(file);
+  raw.exec('PRAGMA user_version = 13');
+  raw.close();
+  assert.throws(() => openDatabase(file), /record format 13, code expects 14\. Upgrade it first: node src\/db\.js upgrade/);
 });
 
 test('several processes opening one new file at once all succeed', async (t) => {

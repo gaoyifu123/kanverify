@@ -5,8 +5,9 @@
 // test format 14 written here: a new column, a new domain, a new row guard with its companion
 // assertion, and the publishable view recreated with the same shape.
 //
-// Test exemption (code-reviewer.md item 7): after the upgrade the file is format 14, which
-// openDatabase refuses, so it is read with DatabaseSync directly, with the same settings.
+// Test exemption (code-reviewer.md item 7): the fixture is format 13 and the test format 14 is not the
+// real one, and openDatabase refuses both, so they are made and read with DatabaseSync directly, with the
+// same settings. The last test of this group runs the real migration, db/migrations/0014.sql (decision 0038).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ import { confirm, hasUnconfirmedChanges, withdraw } from '../src/ledger.js';
 import { publisherKey } from '../src/rules.js';
 import { buildSite } from '../src/site.js';
 import { normalize, splitStatements, tokenize } from '../src/sql-statements.js';
-import { freshDb, readyClaim } from './helpers.js';
+import { readyClaim } from './helpers.js';
 
 const ROOT = new URL('..', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
@@ -28,7 +29,7 @@ const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('he
 const NOW = new Date(2026, 10, 24, 12, 0, 0);
 
 test('the kept copy of the current format is db/schema.sql byte for byte', () => {
-  assert.equal(SCHEMA_VERSION, 13);
+  assert.equal(SCHEMA_VERSION, 14);
   assert.equal(read(`db/formats/schema-${SCHEMA_VERSION}.sql`), read('db/schema.sql'));
 });
 
@@ -69,7 +70,10 @@ function fixtureFile(t) {
     const dir = mkdtempSync(join(tmpdir(), 'kv-upgrade-base-'));
     process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
     const file = join(dir, 'base.db');
-    const db = freshDb(file);
+    const db = rawOpen(file);
+    db.exec(BASE);
+    db.exec('PRAGMA user_version = 13');
+    db.prepare("INSERT INTO subjects (kind, name, country) VALUES ('person', 'Test Subject', 'FR')").run();
     const a = readyClaim(db);
     confirm(db, a.claim, 'founder');
     db.prepare("UPDATE verdicts SET summary_en = 'Summary, corrected.' WHERE id = ?").run(a.verdict);
@@ -109,7 +113,7 @@ const ledgerRows = (db) => db.prepare('SELECT * FROM publications ORDER BY id').
 
 test('an upgrade with a non-empty ledger leaves every ledger row as it was and the ledger working', (t) => {
   const { dir, file, claims } = fixtureFile(t);
-  const before = openDatabase(file);
+  const before = rawOpen(file);
   const rowsBefore = ledgerRows(before);
   const stateBefore = ledgerState(before);
   before.close();
@@ -148,6 +152,31 @@ test('an upgrade with a non-empty ledger leaves every ledger row as it was and t
   }
 });
 
+test('the real migration to format 14 (decision 0038): name_native added, the ledger and every snapshot as they were', (t) => {
+  const { file, claims } = fixtureFile(t);
+  const before = rawOpen(file);
+  const rowsBefore = ledgerRows(before);
+  before.close();
+  const r = upgradeDatabase(file, { now: NOW, busyTimeoutMs: 50 });
+  assert.deepEqual([r.upgraded, r.from, r.to], [true, 13, 14]);
+  const db = openDatabase(file);
+  try {
+    assert.deepEqual(ledgerRows(db), rowsBefore);
+    // A subject without a native name keeps every snapshot byte for byte (review of 0038, finding 5).
+    const published = db.prepare("SELECT claim_id FROM current_publications WHERE status = 'published' ORDER BY claim_id").all().map((r) => r.claim_id);
+    assert.deepEqual(published, [claims.a]);
+    for (const id of published) assert.equal(hasUnconfirmedChanges(db, id), false, `claim ${id}`);
+    // The withdrawn claim and the never-published one stay as they were too.
+    assert.equal(hasUnconfirmedChanges(db, claims.b), false);
+    assert.equal(hasUnconfirmedChanges(db, claims.c), false);
+    assert.throws(() => db.prepare("UPDATE subjects SET name_native = 'Xi Jinping' WHERE id = 1").run(), /CHECK/);
+    db.prepare("UPDATE subjects SET name_native = '习近平' WHERE id = 1").run();
+    assert.equal(hasUnconfirmedChanges(db, claims.a), true);
+  } finally {
+    db.close();
+  }
+});
+
 test('a file already at the target format is left alone', (t) => {
   const { dir, file } = fixtureFile(t);
   const fileSha = sha(file);
@@ -164,7 +193,7 @@ function assertRefused(t, migration, pattern, options) {
   const fileSha = sha(file);
   assert.throws(() => upgrade(dir, file, migration, options), pattern);
   assert.equal(sha(file), fileSha, 'the file is unchanged');
-  const db = openDatabase(file); // still format 13
+  const db = rawOpen(file); // still format 13
   assert.equal(ledgerRows(db).length, 4);
   db.close();
 }
@@ -252,7 +281,7 @@ test('refused cleanly: the file is busy with another writer', (t) => {
     other.exec('ROLLBACK');
     other.close();
   }
-  const db = openDatabase(file);
+  const db = rawOpen(file);
   db.close();
 });
 
@@ -302,7 +331,7 @@ test('defensive mode: no connection made by openDatabase can switch on writable_
 
 test('the ledger digest moves with any new entry', (t) => {
   const { file, claims } = fixtureFile(t);
-  const db = openDatabase(file);
+  const db = rawOpen(file);
   const a = ledgerState(db);
   confirm(db, claims.c, 'founder');
   const b = ledgerState(db);

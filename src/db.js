@@ -23,7 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = resolve(here, '../db/schema.sql');
 const MIGRATIONS_DIR = resolve(here, '../db/migrations');
 const DEFAULT_DB_PATH = resolve(here, '../data/kanverify.db');
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 const BUSY_WAIT_MS = 5000;
 
 /** The settings every connection gets, on any file. */

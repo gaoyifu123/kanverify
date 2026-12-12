@@ -11,6 +11,7 @@
 
 import { JURY_ROUTES, roundMembers } from './jury.js';
 import { SITE_LABELS, siteDate, siteShortDate } from './site.js';
+import { nameHtml } from './names.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -447,7 +448,7 @@ function promiseCard(d, c, v, { criteria = true, passage = '', fix }) {
     : '<li class="none">No deadline</li>';
   const left = `${quoteBlock(c.quote_original, c.lang)}${entityNote(c.quote_original, fix)}${quoteTranslations(c.lang, c.quote_fr, c.quote_en)}<p class="muted">${meta}</p>${passage}`;
   return `<section class="card promise" aria-label="The promise">
-<div class="card-head"><p><b>${esc(d.subject?.name ?? `person #${c.subject_id}`)}</b>${role ? ` · ${role}` : ''}</p><p class="muted">${esc(label('type', c.type))} #${esc(v.claimId)}</p></div>
+<div class="card-head"><p><b>${d.subject ? nameHtml(d.subject.name, d.subject.name_native, d.subject.country) : esc(`person #${c.subject_id}`)}</b>${role ? ` · ${role}` : ''}</p><p class="muted">${esc(label('type', c.type))} #${esc(v.claimId)}</p></div>
 ${criteria ? `<div class="split split-7-5"><div>${left}</div><div><h2>Criteria</h2>${plCopies(c.criteria_fr, c.criteria_en, 'criteria', fix)}</div></div>` : `<div>${left}</div>`}
 <ol class="rail" aria-label="Dates"><li><b>${esc(longDate(c.said_on))}</b> · <span class="doc-title" lang="${esc(d.origin?.lang)}">${esc(d.origin?.title ?? '')}</span>, ${esc(c.source_locator)}</li>${due}</ol>
 </section>`;
@@ -583,7 +584,7 @@ function batchNav(batches = [], current = null) {
 function unanimousCard(list = []) {
   if (!list.length) return '';
   const short = (q) => (q.length > QUOTE_CHARS ? `${q.slice(0, QUOTE_CHARS).trimEnd()}…` : q);
-  const line = (x) => `<li><label><input type="checkbox" name="unanimous" value="${esc(x.id)}" data-round="${esc(x.round)}" data-shown="${esc(x.shown)}" checked> <b>${esc(x.speaker)}</b> · <q lang="${esc(x.lang)}">${esc(short(x.quote))}</q> · ${verdictChip(x.verdict)}${x.waived?.pdfs.length ? ' · <b>original PDF not opened</b>' : ''}${x.waived?.publishers.length ? ' · <b>official publisher not ticked</b>' : ''}</label> <a href="/verdicts?item=${esc(encodeURIComponent(x.id))}">look at it</a></li>`;
+  const line = (x) => `<li><label><input type="checkbox" name="unanimous" value="${esc(x.id)}" data-round="${esc(x.round)}" data-shown="${esc(x.shown)}" checked> <b>${nameHtml(x.speaker, x.speakerNative, x.speakerCountry)}</b> · <q lang="${esc(x.lang)}">${esc(short(x.quote))}</q> · ${verdictChip(x.verdict)}${x.waived?.pdfs.length ? ' · <b>original PDF not opened</b>' : ''}${x.waived?.publishers.length ? ' · <b>official publisher not ticked</b>' : ''}</label> <a href="/verdicts?item=${esc(encodeURIComponent(x.id))}">look at it</a></li>`;
   return `<section class="card unanimous" aria-labelledby="unanimous-title">
 <h2 id="unanimous-title">Unanimous: ${esc(list.length)} item${list.length === 1 ? '' : 's'} where every juror gave the same verdict and every check passes</h2>
 <p class="muted">Untick a line to review that item one by one. Each ticked item is written to the ledger at once, as confirmed by you (decision 0027).</p>
@@ -601,7 +602,7 @@ function unanimousCard(list = []) {
 function groupsCard(groups = []) {
   if (!groups.length) return '';
   const short = (q) => (q.length > QUOTE_CHARS ? `${q.slice(0, QUOTE_CHARS).trimEnd()}…` : q);
-  const who = (x) => `<b>${esc(x.speaker)}</b> · <q lang="${esc(x.lang)}">${esc(short(x.quote))}</q>`;
+  const who = (x) => `<b>${nameHtml(x.speaker, x.speakerNative, x.speakerCountry)}</b> · <q lang="${esc(x.lang)}">${esc(short(x.quote))}</q>`;
   const group = (g) => `<div class="split-group" data-group="${esc(g.id)}">
 <h3>${verdictChip(g.majority)} by majority, minority ${g.minority.map((v) => verdictChip(v)).join(' ')}: ${esc(g.samples.length + g.rest.length)} item(s)</h3>
 <p class="muted">Samples: ${esc(g.agreed)} of ${esc(g.needed)} confirmed with the majority verdict.${g.samples.length ? ` Review one by one: ${g.samples.map((x) => `<a href="/verdicts?item=${esc(encodeURIComponent(x.id))}">item #${esc(x.claimId)}</a>`).join(', ')}.` : ''}</p>
@@ -889,7 +890,7 @@ function adminItemLink(x) {
 }
 const adminItemRow = (x) => `<li>${adminItemLink(x)}</li>`;
 function adminSubjectRow(x) {
-  return `<li><a href="/admin?subject=${esc(x.id)}">${esc(x.name)} · ${esc(KIND_LABEL[x.kind] ?? x.kind)} · ${esc(x.published)} published · ${esc(x.withdrawn)} withdrawn${x.held ? ' · held' : ''}</a></li>`;
+  return `<li><a href="/admin?subject=${esc(x.id)}">${nameHtml(x.name, x.name_native, x.country)} · ${esc(KIND_LABEL[x.kind] ?? x.kind)} · ${esc(x.published)} published · ${esc(x.withdrawn)} withdrawn${x.held ? ' · held' : ''}</a></li>`;
 }
 const more50 = (shown, total) => (total > shown ? `<p class="muted">Showing ${shown} of ${total}; narrow the search.</p>` : '');
 
@@ -910,7 +911,7 @@ function adminHomeBody(d) {
 ${r.items.length ? `<section class="card"><h2>Items</h2><ul class="admin-results">${r.items.map(adminItemRow).join('')}</ul>${more50(r.items.length, r.itemTotal)}</section>` : ''}`;
   }
   const reopened = d.reopened.length ? `<section class="card"><h2>Reopened for correction</h2><ul>${d.reopened.map((x) => `<li>${adminItemLink(x)} <button type="button" data-href="/verdicts?item=c${esc(x.id)}" class="tertiary">Open in Verdicts</button> <button type="button" data-admin-act="cancel_reopen" data-item="c${esc(x.id)}" class="tertiary">Cancel reopen</button></li>`).join('')}</ul></section>` : '';
-  const held = d.held.length ? `<section class="card"><h2>Held subjects</h2><ul>${d.held.map((x) => `<li>${esc(x.name)} · held since ${esc(x.held.since)} · ${esc(x.unpublished)} not yet published · <a href="/admin?subject=${esc(x.id)}">Release hold…</a></li>`).join('')}</ul></section>` : '';
+  const held = d.held.length ? `<section class="card"><h2>Held subjects</h2><ul>${d.held.map((x) => `<li>${nameHtml(x.name, x.name_native, x.country)} · held since ${esc(x.held.since)} · ${esc(x.unpublished)} not yet published · <a href="/admin?subject=${esc(x.id)}">Release hold…</a></li>`).join('')}</ul></section>` : '';
   const line = (x) => {
     const head = `${esc(x.at)} · ${esc(x.text)}${x.note ? ` · “${esc(cut(String(x.note), 60))}”` : ''}${x.missing ? ' · <b>not in the ledger</b>' : ''}`;
     return x.items ? `<li><details><summary>${head}</summary><p class="mono">${x.items.map((i) => `#${esc(i)}`).join(' ')}</p></details></li>` : `<li>${head}</li>`;
@@ -926,7 +927,7 @@ function snapshotBody(s, standard) {
   const role = plInline(c.speaker_role_fr, c.speaker_role_en);
   const oq = v.open_question_fr || v.open_question_en ? `<div class="oq"><span class="label">What is missing</span>${plCopies(v.open_question_fr, v.open_question_en, 'version')}</div>` : '';
   const evidence = (s.evidence ?? []).map((e, i) => `<li><span class="mono">[${i + 1}]</span> <span lang="${esc(e.lang)}">${esc(e.title ?? `source ${e.source_id}`)}</span> · ${esc(e.publisher ?? '?')} · ${esc(e.published_on ? longDate(e.published_on) : 'no date')}</li>`).join('');
-  return `<p><b>${esc(s.subject?.name ?? '')}</b>${role ? ` · ${role}` : ''}</p>
+  return `<p><b>${nameHtml(s.subject?.name ?? '', s.subject?.name_native, s.subject?.country)}</b>${role ? ` · ${role}` : ''}</p>
 ${quoteBlock(c.quote_original, c.lang)}
 <p class="muted">${esc(longDate(c.said_on))} · <span lang="${esc(s.origin?.lang)}">${esc(s.origin?.title ?? '')}</span>, ${esc(c.source_locator ?? '')}</p>
 <p>${verdictChip(v.verdict, true)}</p>
@@ -1011,7 +1012,7 @@ function adminSubjectBody(d) {
   if (!x) return `${adminSearchBox('')}<p>There is no subject ${esc(d.subjectId)}.</p>`;
   const word = x.kind === 'person' ? 'person' : (KIND_LABEL[x.kind] ?? x.kind).toLowerCase();
   const n = x.dryRun.length;
-  const head = `<section class="card"><h1>${esc(x.name)}</h1><p class="muted">${esc(KIND_LABEL[x.kind] ?? x.kind)} · ${esc(x.published)} published · ${esc(x.withdrawn)} withdrawn · ${esc(x.unpublished)} not yet published (in the queues)</p>
+  const head = `<section class="card"><h1>${nameHtml(x.name, x.name_native, x.country)}</h1><p class="muted">${esc(KIND_LABEL[x.kind] ?? x.kind)} · ${esc(x.published)} published · ${esc(x.withdrawn)} withdrawn · ${esc(x.unpublished)} not yet published (in the queues)</p>
 ${x.held ? `<p class="ok-line">Held since the withdrawal of ${esc(x.held.since)}: the desk will not confirm this ${esc(word)}'s items until the hold is released.</p>` : ''}</section>`;
   const list = `<section class="card"><h2>Items with a ledger entry</h2>${x.items.length ? `<ul class="admin-results">${x.items.map(adminItemRow).join('')}</ul>` : '<p class="muted">None.</p>'}</section>`;
   const bar = actionsBar([

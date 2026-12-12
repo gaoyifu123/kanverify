@@ -162,6 +162,18 @@ INSERT INTO source_kinds (code) VALUES
 -- wikidata_id is optional: 'Q' and a number without a leading zero, e.g. 'Q42'. It tells
 -- apart people with the same name and links to outside references. Two subjects cannot
 -- share one.
+-- name_native (record format 14, decision 0038) is the name in the person's own script, from
+-- Wikidata's P1559 or the person's own official page; empty when there is none. It holds at
+-- least one character from the broad ranges of non-Latin letters, the same for every script
+-- (principle 3): U+0370-1CFF, U+2C00-2DDF, U+3041-9FFF, U+A000-D7FF, U+F900-FAFF and
+-- U+20000-3FFFF, without the Latin blocks inside them (U+1D00-1DBF is left out entirely, as are
+-- Latin Extended C, D and E), the combining blocks, the Hangul fillers U+115F, U+1160, U+3164,
+-- the Ogham space U+1680, U+180E, kanbun, CJK strokes, enclosed and squared CJK, Yijing
+-- hexagrams and Yi radicals. Emoji, arrows, mathematical letters, braille and Latin Extended G
+-- are outside every range. It holds no bidi control (U+061C, U+200E-200F, U+202A-202E,
+-- U+2066-2069), so it cannot reorder the text around it, and no NUL byte (length() stops at a
+-- NUL in text, so the bytes are searched). src/subjects.js also requires a real letter of a
+-- non-Latin script, refuses every control and format character and stores the form in NFC.
 CREATE TABLE subjects (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   kind        TEXT NOT NULL CHECK (kind IN ('person', 'party', 'government', 'institution')),
@@ -171,7 +183,11 @@ CREATE TABLE subjects (
                                  OR (wikidata_id GLOB 'Q[1-9]*'
                                      AND substr(wikidata_id, 2) NOT GLOB '*[^0-9]*'
                                      -- nothing hidden after a NUL character
-                                     AND length(CAST(wikidata_id AS BLOB)) = length(wikidata_id)))
+                                     AND length(CAST(wikidata_id AS BLOB)) = length(wikidata_id))),
+  name_native TEXT CHECK (name_native IS NULL
+                          OR (name_native GLOB ('*[' || char(880, 45, 4446, 4449, 45, 5759, 5761, 45, 6157, 6159, 45, 6831, 6912, 45, 7423, 11264, 45, 11359, 11392, 45, 11492, 11499, 45, 11743, 12353, 45, 12438, 12445, 45, 12643, 12645, 45, 12686, 12704, 45, 12735, 12784, 45, 12799, 13312, 45, 19903, 19968, 45, 40959, 40960, 45, 42124, 42192, 45, 42751, 43008, 45, 43823, 43888, 45, 55295, 63744, 45, 64255, 131072, 45, 262143) || ']*')
+                              AND NOT name_native GLOB ('*[' || char(1564, 8206, 45, 8207, 8234, 45, 8238, 8294, 45, 8297) || ']*')
+                              AND instr(CAST(name_native AS BLOB), x'00') = 0))
 ) STRICT;
 
 -- The workspace has two triggers. This one: a subject's public id cannot be changed,
@@ -477,11 +493,15 @@ LEFT JOIN verdicts v ON v.claim_id = c.id;
 -- it changes only when this json_object changes shape, so an upgrade that leaves the shape
 -- alone leaves every published claim as it was. Shape 1 is the first with the key (record
 -- format 13); no earlier shape is in any ledger. The site refuses a shape it does not know.
+-- Shape 2 (record format 14, decision 0038) is shape 1 with subject.name_native. A subject
+-- without a native name still gives shape 1, byte for byte: json_patch with a null value adds
+-- no key. So the upgrade leaves every published claim as it was, and a native name reaches the
+-- public page only when its claims are confirmed again.
 CREATE VIEW publishable AS
 SELECT
   c.id AS claim_id,
   json_object(
-    'format', 1,
+    'format', CASE WHEN sub.name_native IS NULL THEN 1 ELSE 2 END,
     'claim', json_object(
       'id', c.id, 'type', c.type, 'domain', c.domain,
       'speaker_role_fr', c.speaker_role_fr, 'speaker_role_en', c.speaker_role_en,
@@ -491,9 +511,10 @@ SELECT
       'verifiability', c.verifiability,
       'deadline', c.deadline, 'deadline_basis', c.deadline_basis,
       'criteria_fr', c.criteria_fr, 'criteria_en', c.criteria_en),
-    'subject', json_object(
+    'subject', json_patch(json_object(
       'id', sub.id, 'wikidata_id', sub.wikidata_id,
       'name', sub.name, 'kind', sub.kind, 'country', sub.country),
+      json_object('name_native', sub.name_native)),
     'origin', json_object(
       'id', o.id, 'kind', o.kind, 'url', o.url, 'title', o.title, 'publisher', o.publisher,
       'published_on', o.published_on, 'retrieved_on', o.retrieved_on,
