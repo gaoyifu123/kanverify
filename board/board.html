@@ -9,32 +9,32 @@
 -->
 <script type="application/json" id="board-data">{
  "meta": {
-  "day": 19,
+  "day": 20,
   "totalDays": 32,
-  "updated": "2026-12-11 23:15:44",
-  "launch": "about Dec 23 (checkpoint Dec 15)",
-  "headline": "Six-month roadmap drafted by three agents (16 decisions for you). Batch P1: 6 verdicts published, 6 split ones wait at the desk. Batch P2 (Amodei, Hansen, Medvedev x2) voted by Codex and Claude; one Mistral paste in the morning."
+  "updated": "2026-12-13 00:10:01",
+  "launch": "Quiet launch 23 Dec (F8 = A); you deploy it yourself",
+  "headline": "Site v4 done (Codex design review). 2 new topic sets in: 15 claims on Moon, cars, the rich, debt and housing; national plans of the five permanent members being archived. Phone review page: https://claude.ai/artifact/R2HCMLXQQxGYnZNzYyQ6dj"
  },
  "counts": [
   {
-   "label": "Confirmed items",
-   "value": "93",
-   "target": "Distinct items in the ledger (132 confirmations incl. re-votes); 6 added on 11 Dec"
+   "label": "Published items",
+   "value": "95",
+   "target": "Confirmed verdicts on the site; claims in the database: 267"
   },
   {
-   "label": "Waiting at the desk",
-   "value": "6 + 2",
-   "target": "6 split verdicts of batch P1; 2 Altman claims, now dated"
+   "label": "Waiting for you",
+   "value": "Mistral paste + desk",
+   "target": "P2 (4 packs) and P3 (claim 214) for Mistral; at the desk: 224 and 232 to reconfirm, 4 split items, Altman 234/235, 8 held topic-set-3 items"
   },
   {
    "label": "Tests",
-   "value": "604",
+   "value": "685",
    "target": "All passing on main"
   },
   {
    "label": "Jury",
    "value": "3",
-   "target": "Codex + Claude on subscription, Mistral by hand through Le Chat (0026); majority decides (0023)"
+   "target": "Codex + Claude on subscription, Mistral by hand (0026)"
   }
  ],
  "done": [
@@ -123,37 +123,21 @@
   "After 0035/0036 (11 Dec): 11 more claims entered (Yan Xuetong, Rutte, Khosla x2, Attali, Kurzweil, Alexandre, Davidson, Musk robotaxi, Musk Starship, Trump Ukraine 24 hours). New people's claims in the workspace: 17 predictions, 17 promises",
   "Your desk call applied (11 Dec): 9 kept, 5 dropped, Altman judged by Claude and Mistral (GPT steps aside). New people's claims in the workspace: 24 predictions, 19 promises",
   "Batch P1 (13 past-due claims of the new people): evidence found; 10 packs cut; Codex and Claude voted on 9 (e.g. Lichtman, Trump 24 hours, Tedros, Macron under-15 ban: did not come true; Trump mail-in order: came true)",
-  "Code (11 Dec, branch, not yet in main): JSON sources can be cut into packs; decision 0032 step-aside in the jury (GPT out on Altman, Claude out on Amodei); 611 tests; first review sent back, fixes made, desk check being finished"
+  "Code (11 Dec, branch, not yet in main): JSON sources can be cut into packs; decision 0032 step-aside in the jury (GPT out on Altman, Claude out on Amodei); 611 tests; first review sent back, fixes made, desk check being finished",
+  "Phone review page and majority batches (0037); native-script names (0038); what may leave this machine (0039)",
+  "Codex (GPT 6.3) reviews on GitHub: code, strategy, roadmap and visual design; all findings fixed (0040–0042)",
+  "Site v4: 256 pages, 1,536 renders checked, no overflow, 44 px controls",
+  "Roadmap: F2 = 10 h a week, F8 = quiet launch 23 Dec",
+  "Topic set 3: 15 claims imported after independent review (0043 for trend qualifiers)",
+  "Topic set 4 lists fixed: China's 14th and 15th plans, Russia, UK, France, US (0044)"
  ],
  "next": [
-  "Morning: one Mistral paste for batch P2 (folder data\\jury-share\\p2), then the desk: 6 split P1 verdicts, 2 Altman claims",
-  "Round-2 predictions: 28 candidates found (22 past due); review, then archive the clean ones",
-  "Checkpoint 15 Dec: launch checklist (roadmap G1)",
-  "Deploy only on your word"
+  "Mistral: one paste for P2 and P3 (any time; the instruction is in chat)",
+  "Topic set 4: archive, independent review, import; held items come to you",
+  "15 Dec: launch checklist and hosting options (G1)",
+  "23 Dec: quiet launch, deployed by you"
  ],
  "needs": [
-  {
-   "id": "roadmap-f8",
-   "t": "Launch form (roadmap F8)",
-   "d": "Recommended: quiet launch about 23 Dec, written down as an accepted legal risk (the lawyer has not answered yet). Full roadmap: https://claude.ai/artifact/NE9Gwc1Pu66pztLk3D25st",
-   "options": [
-    "A: launch ~23 Dec, accepted risk",
-    "B: launch after the lawyer answers",
-    "C: wait for May"
-   ],
-   "placeholder": "Anything to add"
-  },
-  {
-   "id": "roadmap-f2",
-   "t": "Your weekly time budget (roadmap F2)",
-   "d": "Recommended: 3 hours a week, measured; 5 hours only for three weeks after 13 May.",
-   "options": [
-    "2 h",
-    "3 h",
-    "5 h"
-   ],
-   "placeholder": "Anything to add"
-  },
   {
    "id": "roadmap-other",
    "t": "The other 14 roadmap decisions",
@@ -970,17 +954,63 @@
    "t": "A promise to keep a state must hold every day of the period: one change in force that cuts or worsens it = did not come true, final, even if undone (rules 0.10, SK-1; promises only). Fable reviewed, all findings closed. Merged into main on 10 Dec, after the desk",
    "by": "You decided in chat (10 Dec)",
    "s": "done"
+  },
+  {
+   "id": "0037",
+   "t": "Phone review page; split verdicts published by majority after a sample",
+   "by": "You decided in chat (12–13 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "0038",
+   "t": "Names of non-Latin-script people also shown in their own script",
+   "by": "You decided in chat (12–13 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "0039",
+   "t": "What may leave this machine: a fixed table in PRINCIPLES.md",
+   "by": "You decided in chat (12–13 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "0040",
+   "t": "The site says nothing about how a verdict was confirmed",
+   "by": "You decided in chat (12–13 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "0041",
+   "t": "Roadmap and selection strategy rewritten after Codex's review",
+   "by": "You decided in chat (12–13 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "0042",
+   "t": "Codex's design review taken in full; no lawyer items",
+   "by": "You decided in chat (12–13 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "roadmap",
+   "t": "F2 = 10 hours a week; F8 = quiet launch on 23 December",
+   "by": "You decided in chat (12–13 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "0043",
+   "t": "\"If current trends continue\" is a hedge: judge the outcome only",
+   "by": "You decided in chat (12–13 Dec)",
+   "s": "done"
+  },
+  {
+   "id": "0044",
+   "t": "National plans of the five permanent members, by one ruler; repealed plans recorded under RN-1",
+   "by": "You decided in chat (12–13 Dec)",
+   "s": "done"
   }
  ],
  "open": [
-  {
-   "t": "Fable 5.2 out of credits",
-   "d": "Since 8 Dec Opus 5.5 has stood in for the reviews Fable should do (rules 0.9, Admin page). Recorded each time; a Fable re-check later is possible if you want it."
-  },
-  {
-   "t": "Legal consequences of the \"not news\" positioning",
-   "d": "Defamation rules do not look at what a site calls itself. Ask a lawyer before promoting."
-  },
   {
    "t": "Where to host the static site",
    "d": "Still open. Needed before launch (about 23 Dec)."
