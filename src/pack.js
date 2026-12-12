@@ -29,8 +29,8 @@ import { candidateProblems, checkVerbatim, htmlToParagraphs, loadPrompt, normali
 import { textRefusal } from './ai/index.js';
 import { isLegifranceSource, legifranceToUnits } from './legifrance.js';
 import {
-  OFFICIAL_KINDS, REVERSAL_TYPES, deadlineProblem, filled, futureEvidence, renunciationAdmitted, renunciationProblems, renunciationRefusal,
-  twoIndependent,
+  OFFICIAL_KINDS, REVERSAL_TYPES, deadlineProblem, filled, futureEvidence, publisherKey, renunciationAdmitted, renunciationProblems,
+  renunciationRefusal, twoIndependent,
 } from './rules.js';
 import { loadStandard, rulesAppliedProblems } from './standard.js';
 
@@ -228,6 +228,36 @@ function sourceRow(db, id) {
   return Number.isInteger(id) ? db.prepare('SELECT * FROM sources WHERE id = ?').get(id) ?? null : null;
 }
 
+// Notes that say a candidate rests on decision 0035, written before the field existed ("two-media rule, decision 0035").
+const MENTIONS_0035 = /\b0035\b|two[- ]media/i;
+
+/**
+ * Decision 0035 (Codex review of PR 1, P1): a claim taken from a quote reported by two serious media names the second
+ * report as `second_source_id`. It must be a 'statement' in the database, from another publisher than the origin, with
+ * another archived file, and that file must be archived here with its hash, before the claim is recorded. A candidate
+ * whose notes name decision 0035 without the field is refused too, so the second report is never left in a note.
+ * The schema holds the same rules at publication (publication check second_origin_fits) except the archived file.
+ */
+export function secondSourceProblems(db, c, origin, { evidenceDir = DEFAULT_EVIDENCE_DIR } = {}) {
+  const id = c?.second_source_id ?? null;
+  if (id === null) {
+    return [c?.note, c?.notes].some((t) => typeof t === 'string' && MENTIONS_0035.test(t))
+      ? ['its notes name decision 0035 (a quote reported by two media), but second_source_id is not given: name the second report by its sources.id']
+      : [];
+  }
+  const s = sourceRow(db, id);
+  if (!s) return [`second_source_id ${JSON.stringify(id)} is not a source in the database (decision 0035)`];
+  if (origin && s.id === origin.id) return [`second_source_id ${s.id} is the claim's own source; decision 0035 needs a second report`];
+  const problems = [];
+  if (s.kind !== 'statement') problems.push(`second source ${s.id} is a ${s.kind}; a media report of someone's words is a statement (decision 0035)`);
+  if (origin && publisherKey(s.publisher) === publisherKey(origin.publisher)) problems.push(`second source ${s.id} has the origin's publisher (${s.publisher}); decision 0035 needs two publishers`);
+  if (origin && s.sha256 === origin.sha256) problems.push(`second source ${s.id} is the origin's archived file; decision 0035 needs two reports`);
+  const path = evidencePath(evidenceDir, s.sha256);
+  if (!existsSync(path)) problems.push(`the archived file of second source ${s.id} is missing: archive it before the claim is recorded (decision 0035)`);
+  else if (sha256Of(readFileSync(path)) !== s.sha256) problems.push(`the archived file of second source ${s.id} does not match its hash (decision 0035)`);
+  return problems;
+}
+
 /**
  * Where an excerpt is in its source, and what is wrong with its locator.
  * Returns { problems, unit, label } (unit is where the match starts).
@@ -288,6 +318,7 @@ export function checkCandidatesFile(db, record, opts = {}) {
     const duplicateOf = seen.get(key) ?? null;
     if (duplicateOf === null) seen.set(key, i + 1);
     const own = candidateProblems({ ...c }, { unitCount });
+    own.push(...secondSourceProblems(db, c, source, opts));
     if (check.verbatim && check.verbatim_unit !== c.unit) own.push(`quote found on unit ${check.verbatim_unit}, not ${c.unit}`);
     return { ...c, index: i + 1, verbatim: check.verbatim, verbatim_unit: check.verbatim_unit, duplicate_of: duplicateOf, problems: own };
   });
@@ -839,6 +870,9 @@ export function voteProblems(vote, claim, docs, texts, today, { withinUnit = fal
   if (vague && verdict !== 'unverifiable') problems.push('vague or hedged claim, verdict must be unverifiable (VG-1)');
   if (verdict !== 'pending' && !(filled(vote.summary_fr) && filled(vote.summary_en))) problems.push('summary missing in French or English');
   if (verdict === 'to_evaluate' && !(filled(vote.open_question_fr) && filled(vote.open_question_en))) problems.push('to_evaluate without an open question in both languages (DL-4)');
+  // Principle 1 (record format 15): "unverifiable" says in its open question why it cannot be checked (VG-1) or which
+  // condition did not arise (VG-2), as db/schema.sql requires to save and publish it.
+  if (verdict === 'unverifiable' && !(filled(vote.open_question_fr) && filled(vote.open_question_en))) problems.push('unverifiable without an open question in both languages saying why it cannot be checked or which condition did not arise (principle 1)');
   problems.push(...rulesAppliedProblems(vote.rules_applied, standard));
   if (vague && Array.isArray(vote.rules_applied) && !vote.rules_applied.includes('VG-1')) problems.push('rules_applied must name VG-1 on a vague or hedged claim');
   // The deadline and renunciation rules are shared with confirm() (src/rules.js). A pack's claim carries

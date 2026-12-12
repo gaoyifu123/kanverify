@@ -551,8 +551,8 @@ ${dialogHead(`Edit summary · item #${esc(v.claimId)}`)}
 <div class="grid-2">
 ${area('summary_fr', 'Summary FR', 'fr')}
 ${area('summary_en', 'Summary EN', 'en')}
-${area('open_question_fr', 'What is missing FR (for “To be assessed”)', 'fr')}
-${area('open_question_en', 'What is missing EN (for “To be assessed”)', 'en')}
+${area('open_question_fr', 'What is missing FR (for “To be assessed”; for “Unverifiable”: why it cannot be checked)', 'fr')}
+${area('open_question_en', 'What is missing EN (for “To be assessed”; for “Unverifiable”: why it cannot be checked)', 'en')}
 </div>
 <div><label class="label" for="v-rules_applied">Rules applied (ids, verdict standard ${esc(v.standard?.version ?? '?')}; blank keeps the current ones)</label><input id="v-rules_applied" name="rules_applied" value="${esc(rulesOf(cur).join(', '))}" autocomplete="off"></div>
 <p class="muted">${v.standard ? [...v.standard.rules.values()].map((r) => `<b class="rule-id">${esc(r.id)}</b> ${esc(r.en)}`).join(' · ') : ''}</p>
@@ -816,6 +816,7 @@ ${reopenLine(v.reopen)}
 <div class="split split-5-7">
 <div>${statusLine(v)}<p>${verdictChip('unverifiable', true)}</p><p class="muted">a ${esc(vague.toLowerCase())} item can only be “Unverifiable”; the reason is yours</p></div>
 <div><h2>Why this cannot be checked</h2>${reason}
+${after.verdict?.open_question_fr || after.verdict?.open_question_en ? `<div class="oq"><span class="label">Open question</span>${plCopies(after.verdict.open_question_fr, after.verdict.open_question_en, 'version')}</div>` : ''}
 <p class="muted foot">No evidence pack, no jury · ${PUBLISH_NOTE}</p>
 ${after.verdict ? rulesDetails(after.verdict, rulesLine(after.verdict, d.standard).replace(/ Correct them with .*?\.<\/p>$/, '</p>')) : ''}</div>
 </div>
@@ -839,6 +840,8 @@ ${dialogHead(`Why this cannot be checked · item #${esc(v.claimId)}`)}
 <div class="grid-2">
 ${area('summary_fr', 'Why this cannot be checked (FR)', 'fr')}
 ${area('summary_en', 'Why this cannot be checked (EN)', 'en')}
+${area('open_question_fr', 'Open question FR: what the wording lacks to be checked (required)', 'fr')}
+${area('open_question_en', 'Open question EN: what the wording lacks to be checked (required)', 'en')}
 </div>
 <p class="form-error" role="alert" hidden></p>
 ${dialogFoot('Ctrl+Enter save · Esc discard. The verdict is “Unverifiable”.')}

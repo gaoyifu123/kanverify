@@ -8,13 +8,13 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renam
 import { fileURLToPath } from 'node:url';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { evidencePath, storeEvidenceBytes } from '../src/archive.js';
 import { autoImport, candidateKey, claimQuoteSha, createDesk, evidenceOfVote, hasFigures, readActions, splitPattern, startDeskServer } from '../src/desk.js';
 /** The newest ledger entry's id: what a confirmation just wrote. */
 const lastPublicationId = (s) => s.db.prepare('SELECT max(id) AS id FROM publications').get().id;
 import { blockerText, renderCandidatePage } from '../src/desk-view.js';
-import { applyAnswers, renderReviewPage, reviewPageData } from '../src/review-page.js';
+import { applyRawExport, parseRawExport, renderReviewPage, reviewPageData } from '../src/review-page.js';
 import { buildSite } from '../src/site.js';
 import { closeRound as closeRoundWith, judgeInputText, readRounds, roundsFileName, takeManualVote, voteContext } from '../src/jury.js';
 import { publicationBlockers, withdraw } from '../src/ledger.js';
@@ -184,6 +184,47 @@ test('auto-import: the speaker comes from the file or --subject, never two diffe
   assert.throws(() => autoImport(s.db, s.candPath, { ...s.opts, subject: 2 }), /refusing/);
   writeFileSync(s.reviewPath, JSON.stringify({ kind: 'kanverify-candidate-review', inputs: ['other.json'], candidates: [] }));
   assert.throws(() => importOne(s), /has not been reviewed/);
+});
+
+/** The test candidates file again, candidate 1 with `over` (decision 0035: its second media report). */
+function rewriteCandidates(s, over) {
+  const raw = JSON.parse(readFileSync(s.candPath, 'utf8'));
+  raw.candidates = raw.candidates.map((c, i) => (i === 0 ? { ...c, ...over } : c));
+  writeFileSync(s.candPath, JSON.stringify(raw));
+}
+
+test('0035: auto-import refuses a two-media candidate whose second report is not archived, or is only named in a note', (t) => {
+  const s = setup(t);
+  const unarchived = addSource(s.db, 'statement', { publisher: 'Other Daily', url: 'https://example.org/second', sha256: 'c'.repeat(64), media_type: 'text/html' });
+  rewriteCandidates(s, { second_source_id: unarchived });
+  let r = importOne(s);
+  assert.deepEqual(r.imported, []);
+  assert.ok(r.failed.includes(`s${s.origin}-1`));
+  assert.equal(claims(s.db).length, 0, 'nothing recorded');
+  assert.match(s.desk.candidateQueue().items.find((x) => x.label === `s${s.origin}-1`).candidate.problems.join(), /archived file of second source \d+ is missing: archive it before the claim is recorded \(decision 0035\)/);
+  // The second report only in a note, as the files of 11 Dec wrote it: refused too.
+  rewriteCandidates(s, { second_source_id: null, note: `Second source (two-media rule, decision 0035): source ${unarchived}, https://example.org/second` });
+  r = importOne(s);
+  assert.deepEqual(r.imported, []);
+  assert.equal(claims(s.db).length, 0);
+  assert.equal(readActions(s.logPath).length, 0, 'nothing logged');
+});
+
+test('0035: a two-media candidate whose second report is archived is recorded with both reports linked', (t) => {
+  const s = setup(t);
+  const second = addSource(s.db, 'statement', { publisher: 'Other Daily', url: 'https://example.org/second', sha256: s.store('<html><body><p>Nous ferons X avant 2027.</p></body></html>'), media_type: 'text/html' });
+  rewriteCandidates(s, { second_source_id: second });
+  const r = importOne(s);
+  assert.deepEqual(r.imported.map((x) => x.id), [`s${s.origin}-1`]);
+  const [row] = claims(s.db);
+  assert.deepEqual([row.source_id, row.second_source_id], [s.origin, second]);
+  assert.equal(readActions(s.logPath)[0].row.second_source_id, second);
+  // The same report as the origin's publisher is not a second one.
+  const same = setup(t);
+  const twin = addSource(same.db, 'statement', { url: 'https://example.org/twin', sha256: same.store('<p>twin</p>'), media_type: 'text/html' });
+  rewriteCandidates(same, { second_source_id: twin });
+  assert.deepEqual(importOne(same).imported, []);
+  assert.match(same.desk.candidateQueue().items[0].candidate.problems.join(), /has the origin's publisher \(Example publisher\)/);
 });
 
 test('queue A: flagged and failing candidates; accept writes the claim, undo takes it back', (t) => {
@@ -965,9 +1006,14 @@ test('0012 A5: a vague claim goes to queue B without pack or jury; the founder w
   assert.equal(item.canConfirm, false);
   assert.match(item.stops.join(), /write the summary/);
   assert.match(s.desk.verdictPage(item.id), /No evidence pack, no jury/);
-  assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Trop vague.', summary_en: '⠀' } }), /summary missing/);
+  assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Trop vague.', summary_en: '⠀', open_question_fr: 'Aucun seuil ni date.', open_question_en: 'No threshold and no date.' } }), /summary missing/);
+  // Principle 1 (format 15): without the open question the desk says what to write, and saves nothing.
+  assert.throws(() => s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.', open_question_fr: 'Aucun seuil.' } }),
+    /not saved: “Unverifiable” needs its open question in French and English: why it cannot be checked \(VG-1\)/);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM verdicts').get().n, 0);
+  assert.match(s.desk.verdictPage(item.id), /<textarea id="v-open_question_en" name="open_question_en"/);
   // Whatever verdict is sent, a vague item gets "unverifiable".
-  s.desk.verdictAction({ item: item.id, action: 'edit', fields: { verdict: 'came_true', summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.' } });
+  s.desk.verdictAction({ item: item.id, action: 'edit', fields: { verdict: 'came_true', summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.', open_question_fr: 'Aucun seuil ni date.', open_question_en: 'No threshold and no date.' } });
   const v = s.db.prepare('SELECT * FROM verdicts').get();
   assert.deepEqual([v.verdict, v.decided_by, v.based_on_round], ['unverifiable', 'human', null]);
   [item] = s.desk.verdictQueue().items;
@@ -1102,7 +1148,7 @@ test('re-check C: a vague item sent back returns once the item changes (a transl
     criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17',
   });
   let [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.' } });
+  s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.', open_question_fr: 'Aucun seuil ni date.', open_question_en: 'No threshold and no date.' } });
   s.desk.verdictAction({ item: item.id, action: 'send_back', reason: 3, note: 'The English quote is wrong.' });
   assert.equal(s.desk.verdictQueue().items.length, 0);
   s.db.prepare("UPDATE claims SET quote_en = 'We shall lower Y.'").run();
@@ -1271,7 +1317,7 @@ test('format 12: a vague item is recorded under VG-1; a vote without rules does 
     criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17',
   });
   const [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.', rules_applied: 'EV-1' } });
+  s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.', open_question_fr: 'Aucun seuil ni date.', open_question_en: 'No threshold and no date.', rules_applied: 'EV-1' } });
   assert.equal(s.db.prepare('SELECT rules_applied FROM verdicts').get().rules_applied, '["VG-1"]');
   assert.match(s.desk.verdictPage(item.id), /Rules applied \(verdict standard 0\.10\): <b class="rule-id">VG-1<\/b>/);
 });
@@ -1300,7 +1346,7 @@ test('review 8, finding 5: a vague prediction is recorded under VG-1 and VG-3', 
     criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17',
   });
   const [item] = s.desk.verdictQueue().items;
-  s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Sans période.', summary_en: 'No time range.' } });
+  s.desk.verdictAction({ item: item.id, action: 'edit', fields: { summary_fr: 'Sans période.', summary_en: 'No time range.', open_question_fr: 'Aucun seuil ni date.', open_question_en: 'No threshold and no date.' } });
   assert.equal(s.db.prepare('SELECT rules_applied FROM verdicts').get().rules_applied, '["VG-1","VG-3"]');
 });
 
@@ -1729,7 +1775,7 @@ test('desk v2 A8: a vague item has no criteria column, says "No deadline", and a
   assert.match(promise, /Promise · Economy · Vague/);
   assert.match(html, /No reason written yet\. Press <kbd>E<\/kbd> to write it in French and English\./);
   assert.match(html, /a vague item can only be “Unverifiable”; the reason is yours/);
-  assert.match(html, /write the summary in French and English \(E\).*Fix it here with <kbd>E<\/kbd>\./);
+  assert.match(html, /write the summary and the open question, why it cannot be checked, in French and English \(E\).*Fix it here with <kbd>E<\/kbd>\./);
   assert.match(html, /<label class="label" for="v-summary_fr">Why this cannot be checked \(FR\)<\/label>/);
   assert.doesNotMatch(html, /data-key="k"|data-key="1"/, 'no wrong-kind or adopt keys without a pack');
 });
@@ -2215,7 +2261,7 @@ test('admin §7 regression: a withdrawn vague item does not come back either', (
     quote_original: 'Nous baisserons Y.', quote_en: 'We will lower Y.', source_locator: '§2', verifiability: 'vague',
     criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17',
   });
-  s.desk.verdictAction({ item: `c${claimId}`, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.' } });
+  s.desk.verdictAction({ item: `c${claimId}`, action: 'edit', fields: { summary_fr: 'Rien de mesurable.', summary_en: 'Nothing measurable.', open_question_fr: 'Aucun seuil ni date.', open_question_en: 'No threshold and no date.' } });
   s.desk.verdictAction({ item: `c${claimId}`, action: 'confirm', shown: shownOf(s, `c${claimId}`), seconds: 2 });
   withdraw(s.db, claimId, 'founder', { noteFr: 'Retiré.', noteEn: 'Withdrawn.' });
   assert.deepEqual(s.desk.verdictQueue().items.map((x) => x.id), []);
@@ -2237,7 +2283,7 @@ function vagueItem(s, n, { publish = true } = {}) {
     criteria_fr: null, criteria_en: null, deadline: null, deadline_basis: null, said_on: '2022-03-17',
   });
   if (!publish) return id;
-  s.desk.verdictAction({ item: `c${id}`, action: 'edit', fields: { summary_fr: `Rien de mesurable ${n}.`, summary_en: `Nothing measurable ${n}.` } });
+  s.desk.verdictAction({ item: `c${id}`, action: 'edit', fields: { summary_fr: `Rien de mesurable ${n}.`, summary_en: `Nothing measurable ${n}.`, open_question_fr: 'Aucun seuil ni date.', open_question_en: 'No threshold and no date.' } });
   s.desk.verdictAction({ item: `c${id}`, action: 'confirm', shown: shownOf(s, `c${id}`), seconds: 1 });
   return id;
 }
@@ -2815,6 +2861,26 @@ const groupAnswer = (data, at = AT) => {
   const [g] = data.groups;
   return { id: g.id, item: g.id, choice: 'publish_rest', text: '', at, fp: { group: g.id, lines: g.rest.map((x) => x.line), unticked: [] } };
 };
+const UPDATED = '2026-12-12T07:31:05.123Z';
+/** The answers as the db_list output gives them: a summary line, then one document per line, in the wrapper tag. */
+const rawExportText = (answers) => [
+  '<untrusted-document-1a2b3c4d>',
+  JSON.stringify({ collection: 'answers', count: answers.length }),
+  ...answers.map(({ id, ...data }, i) => JSON.stringify({ id, data, version: i + 1, updatedAt: UPDATED })),
+  '</untrusted-document-1a2b3c4d>',
+].join('\n');
+let exportCount = 0;
+/** Where the coordinator saves an export in this test's folder (data/review-page/ in real use). */
+const exportDirOf = (logPath) => join(dirname(logPath), '..', 'review-page');
+function saveExport(logPath, text, name = `answers-20261212-0830${String(++exportCount).padStart(2, '0')}.raw.txt`) {
+  mkdirSync(exportDirOf(logPath), { recursive: true });
+  const path = join(exportDirOf(logPath), name);
+  writeFileSync(path, text);
+  return path;
+}
+/** The founder's answers applied as they must be: saved verbatim as a raw export, then applied from that file. */
+const applyAnswers = (desk, db, answers, { logPath }) =>
+  applyRawExport(desk, db, saveExport(logPath, rawExportText(answers)), { logPath, exportDir: exportDirOf(logPath) });
 
 test('0037 review page: one self-contained file with the groups, samples, fingerprints; no evidence text, no outside asset', (t) => {
   const s = threeSplits(t);
@@ -2859,6 +2925,52 @@ test('0037 apply: each answer as clicked, logged as from the review page, confir
   assert.deepEqual(r.skipped.map((x) => x.why), ['already applied', 'already applied', 'already applied']);
   assert.equal(pubRows(s).length, 3);
   assert.equal(readActions(s.logPath).length, lines, 'nothing logged the second time');
+});
+
+test('Codex P0: every line apply writes names the raw export (its sha256) and the document\'s updatedAt; the file is kept', (t) => {
+  const s = threeSplits(t);
+  const data = reviewPageData(s.desk, s.db);
+  const path = saveExport(s.logPath, rawExportText([answer(data, 'c1', 'majority'), answer(data, 'c2', 'send_back:2', { text: 'Again.' })]));
+  const sha = sha256Of(readFileSync(path));
+  const r = applyRawExport(s.desk, s.db, path, { logPath: s.logPath, exportDir: exportDirOf(s.logPath) });
+  assert.equal(r.exportSha256, sha);
+  const lines = readActions(s.logPath).filter((e) => e.via === 'review-page');
+  assert.deepEqual(lines.map((e) => [e.action, e.item, e.export_sha256, e.updated_at]), [['confirm', 'c1', sha, UPDATED], ['send_back', 'c2', sha, UPDATED]]);
+  assert.ok(existsSync(path), 'the raw export is kept');
+});
+
+test('Codex P0: answers not read from a raw export file are refused, and nothing reaches the ledger or the log', (t) => {
+  const s = threeSplits(t, [['came_true', 'came_true', 'came_true'], SPLIT, SPLIT]);
+  const data = reviewPageData(s.desk, s.db);
+  const answers = [answer(data, 'c1', 'confirm'), answer(data, 'c2', 'majority')];
+  const opts = { logPath: s.logPath, exportDir: exportDirOf(s.logPath) };
+  const good = rawExportText(answers);
+  const lines = good.split('\n');
+  const refused = [
+    // Answers as a JSON array, the input apply took before: in the export folder, but not an export.
+    [saveExport(s.logPath, JSON.stringify(answers), 'answers.json'), /not a raw export/],
+    // A real export, outside the folder the coordinator saves exports in.
+    [(() => { const p = join(s.dir, 'answers-20261212-083000.raw.txt'); writeFileSync(p, good); return p; })(), /not a raw export/],
+    // An export with a document edited by hand: not JSON any more, its time removed, data replaced, one line added.
+    [saveExport(s.logPath, good.replace('"choice":"confirm"', '"choice":confirm')), /line 3 of the export is not JSON/],
+    [saveExport(s.logPath, good.replace(`"updatedAt":"${UPDATED}"`, '"updatedAt":null')), /updatedAt is not a time/],
+    [saveExport(s.logPath, [...lines.slice(0, 2), JSON.stringify({ id: 'c1', data: 'confirm', version: 1, updatedAt: UPDATED }), ...lines.slice(3)].join('\n')), /data is not an object/],
+    [saveExport(s.logPath, [...lines.slice(0, -1), JSON.stringify({ id: 'c3', data: { choice: 'majority', at: AT }, version: 9, updatedAt: UPDATED }), lines.at(-1)].join('\n')), /counts 2 document\(s\), the export holds 3/],
+    [saveExport(s.logPath, lines.slice(2).join('\n')), /first line of the export is not its summary line/],
+  ];
+  const logged = readActions(s.logPath).length; // the desk's own round_ingested lines, from reading the queue
+  for (const [path, why] of refused) assert.throws(() => applyRawExport(s.desk, s.db, path, opts), why, path);
+  assert.equal(pubRows(s).length, 0, 'no ledger entry');
+  assert.equal(readActions(s.logPath).length, logged, 'no log line');
+  // The desk itself refuses a review-page choice that does not name its export.
+  const [u] = data.unanimous;
+  const r = s.desk.confirmUnanimous([{ item: u.id, round: u.fp.round, shown: u.fp.shown }], null, [], { via: 'review-page', clicked_at: AT, answer_id: u.id });
+  assert.deepEqual(r.written, []);
+  assert.match(r.refused[0].why, /must come from a raw export/);
+  assert.equal(pubRows(s).length, 0);
+  // The wrapper tag is optional and may sit on the same line.
+  assert.equal(parseRawExport(lines.slice(1, -1).join('\n')).documents.length, 2);
+  assert.equal(parseRawExport(`<untrusted-document-x>${lines.slice(1, -1).join('\n')}</untrusted-document-x>`).documents.length, 2);
 });
 
 test('0037 apply: a stale answer is skipped and reported; an unanswered item is not touched; another verdict breaks the group', (t) => {
@@ -3010,6 +3122,44 @@ test('0037 review 1.4: a decision on an item that was not a member of the group 
   assert.ok(g, 'the group still exists');
   assert.equal(g.agreed, 1);
   assert.deepEqual(g.samples.map((m) => m.item.id), ['c2']);
+});
+
+test('Codex P1 (0037): the first sample decided fixes the members in the log; an item added later needs samples of its own', (t) => {
+  const s = threeSplits(t);
+  confirmWithVote(s, 'c1');
+  const first = readActions(s.logPath).find((e) => e.action === 'confirm');
+  assert.deepEqual(first.split.members, ['c1', 'c2', 'c3']);
+  // A fourth item of the same batch and pattern arrives after the first sample was decided.
+  s.desk.candidateAction({ item: s.key(4), action: 'accept_edited', fields: { quote_original: 'Préambule.', quote_en: 'Preamble.', unit: 1, locator: '§1' } });
+  writePack(s, SPLIT, { stem: 'c4', claim: { quote_original: 'Préambule.', quote_en: 'Preamble.' } });
+  let [g1, g2] = groupOf(s);
+  assert.deepEqual([g1.samples.map((m) => m.item.id), g1.rest.map((m) => m.item.id)], [['c2'], ['c3']]);
+  assert.ok(g2, 'the newcomer is in a group of its own');
+  assert.equal(g2.key, `${g1.key}#2`);
+  assert.deepEqual([g2.samples.map((m) => m.item.id), g2.rest.map((m) => m.item.id), g2.ready], [['c4'], [], false]);
+  // The first group's rest is published by majority; the newcomer is not, until its own sample is decided.
+  confirmWithVote(s, 'c2');
+  [g1] = groupOf(s);
+  assert.deepEqual(s.desk.publishRestByMajority({ group: g1.id, lines: restLines(g1) }).written, ['c3']);
+  assert.equal(pubRows(s).some((p) => p.claim_id === 4), false);
+  [g2] = groupOf(s);
+  assert.deepEqual(g2.samples.map((m) => m.item.id), ['c4']);
+  confirmWithVote(s, 'c4');
+  assert.deepEqual(readActions(s.logPath).filter((e) => e.action === 'confirm').at(-1).split.members, ['c4']);
+});
+
+test('Codex P1 (0037): the samples are taken from different sources where the group has them', (t) => {
+  const s = threeSplits(t);
+  // Item 3 comes from another document of the speaker; items 1 and 2 share one.
+  const other = addSource(s.db, 'platform', { sha256: s.store(`${ORIGIN_HTML}<!-- other -->`), media_type: 'text/html', title: 'Discours', published_on: '2022-03-17', url: 'https://example.org/d' });
+  s.db.prepare('UPDATE claims SET source_id = ? WHERE id = 3').run(other);
+  writePack(s, SPLIT, { stem: 'c3', claim: { quote_original: CANDIDATES[2].quote_original, quote_en: CANDIDATES[2].quote_en, origin: { source_id: other, title: 'Discours', published_on: '2022-03-17', locator: '§3' } } });
+  let [g] = groupOf(s);
+  assert.deepEqual([g.samples.map((m) => m.item.id), g.rest.map((m) => m.item.id)], [['c1', 'c3'], ['c2']]);
+  // Once a sample is decided, the other is still chosen from another source than the decided one's.
+  confirmWithVote(s, 'c1');
+  [g] = groupOf(s);
+  assert.deepEqual(g.samples.map((m) => m.item.id), ['c3']);
 });
 
 test('0037 review 1.5: a note typed with an agree answer is kept in the confirm line', (t) => {

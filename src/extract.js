@@ -237,7 +237,7 @@ export function candidateProblems(c, { unitCount } = {}) {
 const CANDIDATE_FIELDS = [
   'quote_original', 'lang', 'unit', 'locator', 'type', 'domain', 'verifiability', 'deadline',
   'deadline_basis', 'criteria_fr', 'criteria_en', 'speaker_role_fr', 'speaker_role_en',
-  'quote_fr', 'quote_en', 'notes',
+  'quote_fr', 'quote_en', 'notes', 'second_source_id',
 ];
 
 // Keeps the known fields only, in a fixed order; a missing field becomes null so it is visible.

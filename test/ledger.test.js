@@ -534,7 +534,7 @@ test('a claim cannot be confirmed while any published text lacks its French or E
     // Every pair is both-or-neither, even where the text is not required (review round 1).
     criteria_one_sided_after_vague: ({ claim, verdict }) => {
       db.prepare("UPDATE claims SET verifiability = 'vague', criteria_en = NULL WHERE id = ?").run(claim);
-      db.prepare("UPDATE verdicts SET verdict = 'unverifiable' WHERE id = ?").run(verdict);
+      db.prepare("UPDATE verdicts SET verdict = 'unverifiable', open_question_fr = 'Rien à mesurer.', open_question_en = 'Nothing to measure.' WHERE id = ?").run(verdict);
     },
     open_question_fr_only_on_came_true: ({ verdict }) =>
       db.prepare("UPDATE verdicts SET open_question_fr = 'Le chiffre manque.' WHERE id = ?").run(verdict),
@@ -552,7 +552,8 @@ test('a claim cannot be confirmed while any published text lacks its French or E
   // Optional texts may be left out in both languages at once.
   const { claim, verdict } = readyClaim(db);
   db.prepare("UPDATE claims SET speaker_role_fr = NULL, speaker_role_en = NULL, verifiability = 'vague', criteria_fr = NULL, criteria_en = NULL WHERE id = ?").run(claim);
-  db.prepare("UPDATE verdicts SET verdict = 'unverifiable' WHERE id = ?").run(verdict);
+  // Not the open question: "unverifiable" requires it (format 15).
+  db.prepare("UPDATE verdicts SET verdict = 'unverifiable', open_question_fr = 'Rien à mesurer.', open_question_en = 'Nothing to measure.' WHERE id = ?").run(verdict);
   // An original in English needs only the French translation; one in another language needs both.
   const english = readyClaim(db);
   db.prepare("UPDATE claims SET lang = 'en', quote_original = 'We will do X.', quote_fr = 'Nous ferons X.', quote_en = NULL WHERE id = ?").run(english.claim);

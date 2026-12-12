@@ -7,7 +7,8 @@
 //
 // Test exemption (code-reviewer.md item 7): the fixture is format 13 and the test format 14 is not the
 // real one, and openDatabase refuses both, so they are made and read with DatabaseSync directly, with the
-// same settings. The last test of this group runs the real migration, db/migrations/0014.sql (decision 0038).
+// same settings. The last tests of this group run the real migrations, db/migrations/0014.sql (decision 0038) and
+// 0015.sql (Codex review of PR 1).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('he
 const NOW = new Date(2026, 10, 24, 12, 0, 0);
 
 test('the kept copy of the current format is db/schema.sql byte for byte', () => {
-  assert.equal(SCHEMA_VERSION, 14);
+  assert.equal(SCHEMA_VERSION, 15);
   assert.equal(read(`db/formats/schema-${SCHEMA_VERSION}.sql`), read('db/schema.sql'));
 });
 
@@ -152,13 +153,13 @@ test('an upgrade with a non-empty ledger leaves every ledger row as it was and t
   }
 });
 
-test('the real migration to format 14 (decision 0038): name_native added, the ledger and every snapshot as they were', (t) => {
+test('the real migrations to format 15 (decisions 0038, 0035; principle 1): the ledger and every snapshot as they were', (t) => {
   const { file, claims } = fixtureFile(t);
   const before = rawOpen(file);
   const rowsBefore = ledgerRows(before);
   before.close();
   const r = upgradeDatabase(file, { now: NOW, busyTimeoutMs: 50 });
-  assert.deepEqual([r.upgraded, r.from, r.to], [true, 13, 14]);
+  assert.deepEqual([r.upgraded, r.from, r.to], [true, 13, 15]);
   const db = openDatabase(file);
   try {
     assert.deepEqual(ledgerRows(db), rowsBefore);
@@ -170,11 +171,25 @@ test('the real migration to format 14 (decision 0038): name_native added, the le
     assert.equal(hasUnconfirmedChanges(db, claims.b), false);
     assert.equal(hasUnconfirmedChanges(db, claims.c), false);
     assert.throws(() => db.prepare("UPDATE subjects SET name_native = 'Xi Jinping' WHERE id = 1").run(), /CHECK/);
+    // Format 15: "unverifiable" without its open question is refused; the second report starts empty everywhere.
+    assert.throws(() => db.prepare("UPDATE verdicts SET verdict = 'unverifiable', open_question_fr = NULL, open_question_en = NULL WHERE claim_id = ?").run(claims.c), /says why it cannot be checked/);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM claims WHERE second_source_id IS NOT NULL').get().n, 0);
     db.prepare("UPDATE subjects SET name_native = '习近平' WHERE id = 1").run();
     assert.equal(hasUnconfirmedChanges(db, claims.a), true);
   } finally {
     db.close();
   }
+});
+
+test('format 15: the upgrade is refused while an "unverifiable" verdict has no open question; the file stays as it was', (t) => {
+  const { file, claims } = fixtureFile(t);
+  const db = rawOpen(file);
+  db.prepare("UPDATE claims SET verifiability = 'vague' WHERE id = ?").run(claims.c);
+  db.prepare("UPDATE verdicts SET verdict = 'unverifiable', open_question_fr = NULL, open_question_en = ' ' WHERE claim_id = ?").run(claims.c);
+  db.close();
+  const fileSha = sha(file);
+  assert.throws(() => upgradeDatabase(file, { now: NOW, busyTimeoutMs: 50 }), /0015\.sql: an assertion found 1 row\(s\)/);
+  assert.equal(sha(file), fileSha, 'the file is unchanged');
 });
 
 test('a file already at the target format is left alone', (t) => {

@@ -1,4 +1,4 @@
--- KANVERIFY record format, version 13. (9: the snapshot carries the origin's source id and
+-- KANVERIFY record format, version 15. (9: the snapshot carries the origin's source id and
 -- each evidence item's source id. 10: Fable review 3 — source ids and files fixed, one
 -- publisher normalisation, renunciation dated, measurable claims have a deadline, and the
 -- review desk's round bookkeeping: jury_votes.pack_sha256, verdicts.based_on_round.
@@ -10,7 +10,12 @@
 -- 0.6, RN-1 row 5), which removes format 11's widening; a prediction never has an inferred
 -- deadline (VG-3). 13: the two lists that grow, claim domains and source kinds, are rows of the
 -- lookup tables claim_domains and source_kinds instead of CHECK lists, so an in-place upgrade
--- can add to them; the snapshot says which shape it has, in its key "format" (Fable review 10).)
+-- can add to them; the snapshot says which shape it has, in its key "format" (Fable review 10).
+-- 14: subjects.name_native (decision 0038). 15 (Codex review of PR 1): an "unverifiable" verdict says
+-- why it cannot be checked, in its open question, like "to_evaluate" (principle 1; triggers
+-- verdicts_unverifiable_says_why_*, publication check question_stated); a claim taken from a quote
+-- reported by two serious media keeps the second report, claims.second_source_id, and its snapshot
+-- shows it (decision 0035; publication check second_origin_fits, snapshot shape 3).)
 --
 -- Upgrades. From format 13 on, a format change is applied in place to the existing file by
 -- upgradeDatabase in src/db.js (node src/db.js upgrade), from db/migrations/<format>.sql, without
@@ -44,8 +49,9 @@
 --   verdict_evidence, jury_votes)
 --   is where work happens. Rows can be edited freely. Only facts about a single row
 --   are checked here, with column types and plain CHECK constraints, plus one trigger
---   that keeps a subject's public id from changing and one that keeps a source's id, address
---   and archived file from changing.
+--   that keeps a subject's public id from changing, one that keeps a source's id, address
+--   and archived file from changing, and two that keep an "unverifiable" verdict from being
+--   saved without its open question (format 15).
 --
 --   The LEDGER (publications) is what the public sees. Each time someone confirms a
 --   claim, the complete content at that moment is stored as one snapshot. The ledger
@@ -59,7 +65,7 @@
 --     independent sources from different publishers; a statement is a lead, never
 --     evidence.
 --   Principle 1 (the question matters as much as the conclusion): "to_evaluate"
---     must say what is missing.
+--     must say what is missing, and "unverifiable" why it cannot be checked (format 15).
 --   Every verdict except "pending" explains itself in a summary, and a claim that is
 --     vague or hedged can only be "unverifiable" (verdict-standard.md section 2).
 --   Both sites get the same record (principle 3): everything we write ourselves, and a
@@ -190,7 +196,7 @@ CREATE TABLE subjects (
                               AND instr(CAST(name_native AS BLOB), x'00') = 0))
 ) STRICT;
 
--- The workspace has two triggers. This one: a subject's public id cannot be changed,
+-- The first workspace trigger: a subject's public id cannot be changed,
 -- whether or not a claim refers to it yet.
 -- It fires on every update, not only on updates naming id: id is the rowid, so it can
 -- also be changed as rowid, oid or _rowid_, including in an upsert's DO UPDATE.
@@ -274,6 +280,12 @@ CREATE TABLE claims (
   deadline_basis TEXT CHECK (deadline_basis IN ('stated', 'inferred')),
   criteria_fr    TEXT,
   criteria_en    TEXT,
+  -- Decision 0035 (format 15): a claim whose origin is a quote reported by two serious media keeps the
+  -- second report here; source_id is the earlier or fuller one. Empty for every other claim. The second
+  -- is a 'statement' from another publisher with another archived file (publication check
+  -- second_origin_fits). Added by ALTER TABLE, so it stands after the columns above and before the
+  -- table checks, as SQLite writes it.
+  second_source_id INTEGER REFERENCES sources(id) CHECK (second_source_id IS NULL OR second_source_id IS NOT source_id),
   -- A measurable claim must say, at recording time, what counts as came true — in at least
   -- one language. The translation may come later; both languages are required only to
   -- publish (rule "bilingual").
@@ -323,6 +335,26 @@ CREATE TABLE verdicts (
          OR length(trim(coalesce(open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) > 0
          OR length(trim(coalesce(open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) > 0)
 ) STRICT;
+
+-- Principle 1, the same for "unverifiable" (format 15, Codex review of PR 1): it says in its open
+-- question why it cannot be checked (VG-1: what the wording lacks) or which condition did not arise
+-- (VG-2), in at least one language; "bilingual" requires both to publish. The verdicts table cannot be
+-- rebuilt, so this is a row guard rather than a CHECK; it holds on every insert and every update.
+CREATE TRIGGER verdicts_unverifiable_says_why_insert BEFORE INSERT ON verdicts
+WHEN NEW.verdict = 'unverifiable'
+     AND length(trim(coalesce(NEW.open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0
+     AND length(trim(coalesce(NEW.open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'an "unverifiable" verdict says why it cannot be checked, or which condition did not arise, in its open question (principle 1)');
+END;
+
+CREATE TRIGGER verdicts_unverifiable_says_why_update BEFORE UPDATE ON verdicts
+WHEN NEW.verdict = 'unverifiable'
+     AND length(trim(coalesce(NEW.open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0
+     AND length(trim(coalesce(NEW.open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) = 0
+BEGIN
+  SELECT RAISE(ABORT, 'an "unverifiable" verdict says why it cannot be checked, or which condition did not arise, in its open question (principle 1)');
+END;
 
 CREATE TABLE verdict_evidence (
   id         INTEGER PRIMARY KEY,
@@ -390,8 +422,23 @@ SELECT
   -- verdict, "unverifiable" included (its condition never arose).
   (v.id IS NOT NULL
    AND (c.verifiability = 'measurable' OR v.verdict = 'unverifiable')) AS verdict_fits_verifiability,
-  -- Principle 1 ("to_evaluate" says what is missing) needs no rule here: the verdicts row
-  -- check already requires it in one language, and "bilingual" below requires both.
+  -- Principle 1: "to_evaluate" says what is missing, and "unverifiable" why it cannot be checked
+  -- or which condition did not arise, in the open question (format 15). The row check and the row
+  -- guards require it in one language when it is written; this holds it at publication too, and
+  -- "bilingual" below requires both.
+  (v.id IS NOT NULL
+   AND (v.verdict NOT IN ('to_evaluate', 'unverifiable')
+        OR length(trim(coalesce(v.open_question_fr, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) > 0
+        OR length(trim(coalesce(v.open_question_en, ''), char(32, 9, 10, 11, 12, 13, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279))) > 0)) AS question_stated,
+  -- Decision 0035 (format 15): the second report of a quote, when there is one, is a 'statement'
+  -- that exists, from another publisher (kv_publisher_key) than the origin, with another archived
+  -- file. Like the origin it is never evidence.
+  (c.second_source_id IS NULL
+   OR EXISTS (SELECT 1 FROM sources s2
+              WHERE s2.id = c.second_source_id AND s2.kind = 'statement'
+                AND o.id IS NOT NULL
+                AND kv_publisher_key(s2.publisher) IS NOT kv_publisher_key(o.publisher)
+                AND s2.sha256 <> o.sha256)) AS second_origin_fits,
   -- Every verdict except "pending" explains itself in a summary (decision 0008). Here in
   -- at least one language; the summary pair in "bilingual" then requires both.
   (v.id IS NOT NULL
@@ -497,11 +544,14 @@ LEFT JOIN verdicts v ON v.claim_id = c.id;
 -- without a native name still gives shape 1, byte for byte: json_patch with a null value adds
 -- no key. So the upgrade leaves every published claim as it was, and a native name reaches the
 -- public page only when its claims are confirmed again.
+-- Shape 3 (record format 15, decision 0035) is shape 2 with a last key, second_origin: the second
+-- media report of a quote, the same fields as origin. subject.name_native is in it only when the
+-- subject has one. A claim without a second report keeps its shape 1 or 2, byte for byte.
 CREATE VIEW publishable AS
 SELECT
   c.id AS claim_id,
-  json_object(
-    'format', CASE WHEN sub.name_native IS NULL THEN 1 ELSE 2 END,
+  json_patch(json_object(
+    'format', CASE WHEN c.second_source_id IS NOT NULL THEN 3 WHEN sub.name_native IS NULL THEN 1 ELSE 2 END,
     'claim', json_object(
       'id', c.id, 'type', c.type, 'domain', c.domain,
       'speaker_role_fr', c.speaker_role_fr, 'speaker_role_en', c.speaker_role_en,
@@ -542,14 +592,22 @@ SELECT
                'prompt_version', j.prompt_version, 'verdict', j.verdict) ORDER BY j.id)
       FROM jury_votes j
       WHERE j.claim_id = c.id))
-  ) AS snapshot
+  ),
+  -- Shape 3 (format 15, decision 0035): the second report of the quote, last. A claim without one
+  -- gets no key at all (json_patch with a null value adds none), so its snapshot keeps shape 1 or 2
+  -- byte for byte.
+  json_object('second_origin', json((SELECT json_object(
+      'id', o2.id, 'kind', o2.kind, 'url', o2.url, 'title', o2.title, 'publisher', o2.publisher,
+      'published_on', o2.published_on, 'retrieved_on', o2.retrieved_on,
+      'sha256', o2.sha256, 'media_type', o2.media_type, 'lang', o2.lang)
+    FROM sources o2 WHERE o2.id = c.second_source_id)))) AS snapshot
 FROM claims c
 JOIN subjects sub ON sub.id = c.subject_id
 JOIN sources o ON o.id = c.source_id
 JOIN verdicts v ON v.claim_id = c.id
 JOIN publication_checks k ON k.claim_id = c.id
-WHERE k.has_subject AND k.origin_is_own_words AND k.has_verdict
-  AND k.verdict_fits_verifiability AND k.summary_stated AND k.outcome_has_evidence AND k.evidence_is_primary
+WHERE k.has_subject AND k.origin_is_own_words AND k.second_origin_fits AND k.has_verdict
+  AND k.verdict_fits_verifiability AND k.question_stated AND k.summary_stated AND k.outcome_has_evidence AND k.evidence_is_primary
   AND k.rules_recorded AND k.bilingual;
 
 -- ============================== LEDGER ==============================

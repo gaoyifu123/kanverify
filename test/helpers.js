@@ -82,8 +82,9 @@ export function addVerdict(db, claimId, verdict, overrides = {}) {
     verdict,
     summary_fr: outcome ? 'Résumé du résultat.' : null,
     summary_en: outcome ? 'Summary of the outcome.' : null,
-    open_question_fr: null,
-    open_question_en: null,
+    // Principle 1 (format 15): "unverifiable" says why it cannot be checked, like "to_evaluate" says what is missing.
+    open_question_fr: verdict === 'unverifiable' ? 'Rien ne permet de le vérifier.' : null,
+    open_question_en: verdict === 'unverifiable' ? 'Nothing allows it to be checked.' : null,
     decided_by: 'human',
     // Decision 0014 (format 12): every verdict records the rules it was judged by.
     rules_version: RULES_VERSION,

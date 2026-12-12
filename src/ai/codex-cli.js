@@ -222,7 +222,9 @@ export function findCodexScript(env = process.env) {
     let text = '';
     try { text = readFileSync(shim, 'utf8'); } catch { continue; }
     const named = /%~?dp0%?\\([^"%\r\n]+?\.[cm]?js)"/i.exec(text)?.[1];
-    if (named && existsSync(join(dir, named))) return join(dir, named);
+    // A .cmd shim separates folders with backslashes; join them as segments so the path is right on every system.
+    const fromShim = named ? join(dir, ...named.split('\\')) : null;
+    if (fromShim && existsSync(fromShim)) return fromShim;
   }
   return null;
 }

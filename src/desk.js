@@ -29,7 +29,7 @@ import { confirm, hasUnconfirmedChanges, publicationBlockers, withdraw } from '.
 import { juryVoteProblems, readRounds, roundMembers, roundsFileName, sameCompanyProblems, staleVoteProblem, voteContext } from './jury.js';
 import { publisherKey, sameSessionProblem, sessionsRecorded } from './rules.js';
 import {
-  DEFAULT_TEXT_DIR, PACK_PROMPT_PATH, VERDICTS, checkCandidatesFile, checkPack, checkVote, decodeEscapedBreaks, excerptCited, readTranslations, sha256Of, sourceUnits, textSha256,
+  DEFAULT_TEXT_DIR, PACK_PROMPT_PATH, VERDICTS, checkCandidatesFile, checkPack, checkVote, decodeEscapedBreaks, excerptCited, readTranslations, secondSourceProblems, sha256Of, sourceUnits, textSha256,
   translationsFileName, voteProblems, writeJsonAtomic,
 } from './pack.js';
 import { renderAdminPage, renderCandidatePage, renderVerdictPage } from './desk-view.js';
@@ -215,7 +215,7 @@ function claimRowOf(subjectId, source, c) {
     type: c.type, domain: c.domain, quote_original: c.quote_original, lang: c.lang, quote_fr: c.quote_fr ?? null,
     quote_en: c.quote_en ?? null, said_on: source.published_on, source_id: source.id, source_locator: c.locator,
     verifiability: c.verifiability, deadline: c.deadline ?? null, deadline_basis: c.deadline_basis ?? null,
-    criteria_fr: c.criteria_fr ?? null, criteria_en: c.criteria_en ?? null,
+    criteria_fr: c.criteria_fr ?? null, criteria_en: c.criteria_en ?? null, second_source_id: c.second_source_id ?? null,
   };
 }
 const CLAIM_COLUMNS = Object.keys(claimRowOf(0, { id: 0, published_on: null }, {}));
@@ -438,6 +438,8 @@ export function createDesk({
   actor = 'founder',
 }) {
   const opts = { evidenceDir, textDir };
+  // Decision 0035: the second media report, when named, is checked like the file's own source.
+  const candidateAcceptProblems = (c, source, units) => [...acceptProblems(c, source, units), ...secondSourceProblems(db, c, source, opts)];
   const undoStack = [];
   let toast = null;
   // The batch the founder last picked (?batch= or an item of it); null until then: see verdictPage for the default.
@@ -524,12 +526,12 @@ export function createDesk({
     const source = file.source;
     const units = unitsOf(source);
     const fileBlocked = file.problems.length > 0;
-    const problems = fileBlocked ? [] : acceptProblems(c, source, units);
+    const problems = fileBlocked ? [] : candidateAcceptProblems(c, source, units);
     const fixes = entry?.proposed_fixes ?? [];
     let fixProblems = [];
     if (fixes.length > 0 && !fileBlocked) {
       try {
-        fixProblems = acceptProblems(withFixes(c, fixes), source, units);
+        fixProblems = candidateAcceptProblems(withFixes(c, fixes), source, units);
       } catch (error) {
         fixProblems = [error.message];
       }
@@ -552,7 +554,7 @@ export function createDesk({
   }
 
   function acceptCandidate(view, c, action, extra, seconds) {
-    const problems = acceptProblems(c, view.source, view.units);
+    const problems = candidateAcceptProblems(c, view.source, view.units);
     if (problems.length > 0) throw new DeskError(`not accepted: ${problems.join('; ')}`);
     if (claimInWorkspace(db, view.source.id, c)) throw new DeskError('this quote is already in the workspace');
     const row = claimRowOf(view.file.raw.subject_id, view.source, c);
@@ -993,7 +995,7 @@ ${p.pack.claim?.quote_original}`) ?? [];
       const after = publishPreview(claimId);
       const ruleProblems = verdictRuleProblems(null, ws.claim, after.state);
       const stops = [];
-      if (!ws.verdict) stops.push('write the summary in French and English (E); a vague or hedged item is confirmed as “Unverifiable”, without pack or jury');
+      if (!ws.verdict) stops.push('write the summary and the open question, why it cannot be checked, in French and English (E); a vague or hedged item is confirmed as “Unverifiable”, without pack or jury');
       if (after.blockers.length > 0 && !after.blockers.includes('there is no such claim')) stops.push(...after.blockers);
       if (ruleProblems.length > 0) stops.push(`the verdict breaks the rules every judge's vote must meet: ${ruleProblems.join('; ')}`);
       if (current && after.snapshot === current) stops.push('nothing has changed since the last confirmation');
@@ -1303,8 +1305,12 @@ ${p.pack.claim?.quote_original}`) ?? [];
         const v = fields?.[f];
         next[f] = deskFilled(v) ? v : null;
       }
-      if (view.direct) Object.assign(next, { verdict: 'unverifiable', open_question_fr: null, open_question_en: null });
+      if (view.direct) next.verdict = 'unverifiable';
       if (!VERDICTS.includes(next.verdict)) throw new DeskError('choose one of the six verdicts');
+      // Principle 1 (format 15): asked for here, in the founder's words, before the database refuses it.
+      if (next.verdict === 'unverifiable' && !(next.open_question_fr && next.open_question_en)) {
+        throw new DeskError('not saved: “Unverifiable” needs its open question in French and English: why it cannot be checked (VG-1), or which condition did not arise (VG-2)');
+      }
       // Decision 0014: the founder may correct the rules applied; typed as ids ("DL-2, EV-1"). Blank keeps those of the
       // verdict edited from; a vague or hedged item is always VG-1. Checked against the current standard below.
       const typedRules = typeof fields?.rules_applied === 'string' ? parseRuleList(fields.rules_applied) : [];
@@ -1464,16 +1470,16 @@ ${p.pack.claim?.quote_original}`) ?? [];
     return sp?.pattern ? { group: `${view.batch}|${sp.pattern}`, majority: sp.majority } : null;
   }
   /**
-   * The group of an item that is a member of it now: groupable, not a published correction, not pulled out, and its
-   * majority verdict passes every check. A workspace verdict other than the majority's does not take it out here: at a
-   * decision that is the founder's own choice on this item (adopted at the desk, then C), which is what changes a sample.
+   * The group of an item that is a member of it now (splitState): groupable, not a published correction, not pulled
+   * out, and its majority verdict passes every check. A workspace verdict other than the majority's does not take it out
+   * here: at a decision that is the founder's own choice on this item (adopted at the desk, then C), which is what
+   * changes a sample. The first decision in a group also records who its members are (`members`), which fixes them.
    */
   function memberSplit(view) {
-    const sp = splitGroupOf(view);
-    if (!sp || view.published > 0) return null;
-    const actions = deskActions();
-    if (actions.held.has(view.id)) return null;
-    return choicesOf(view, actions, worldKey()).find((c) => c.verdict === sp.majority)?.canConfirm ? sp : null;
+    if (!splitGroupOf(view) || view.published > 0) return null;
+    const m = splitState().membership.get(view.id);
+    if (!m) return null;
+    return { group: m.key, majority: m.majority, ...(!m.fixed && { members: m.members }) };
   }
   const groupId = (key) => `g${sha256Of(Buffer.from(key, 'utf8')).slice(0, 12)}`;
 
@@ -1517,26 +1523,37 @@ ${p.pack.claim?.quote_original}`) ?? [];
   }
 
   /**
-   * Decision 0037 points 2 to 4: the split items of the queue, grouped by batch and pattern (majority verdict and
-   * minority votes), or listed one by one with the reason. A group's samples are its first two items (all when it has
-   * two or fewer); the founder's decisions on items of the group are read from the log (the `split` field), so they hold
-   * after a restart. Once every sample was confirmed with the majority verdict, the rest can be published by majority;
-   * a sample confirmed with another verdict, sent back or rejected puts the whole group back to one by one.
+   * Who belongs to which group (decision 0037; Codex review of PR 1, P1). The base group is batch and pattern. Its
+   * members are fixed by the first decision on one of them (confirm, send-back or reject, read from the log's `split`
+   * field, so they hold after a restart): that line lists them. An item that comes later is not a member of a group
+   * whose samples were already chosen from others: it joins the next group of the same batch and pattern (key "#2",
+   * "#3", ...), which needs samples of its own. `membership` holds every item that is a member now, whatever verdict
+   * is in its workspace; `decided` the founder's decisions per group.
    */
-  function splitGroups() {
-    const entries = readActions(logPath);
-    const actions = deskActions(entries);
+  function splitState() {
+    const actions = deskActions(readActions(logPath));
     const world = worldKey();
     const { items } = verdictQueue();
     const decided = new Map();
+    const fixed = new Map();
     for (const e of actions.effective) {
       if (!e.split?.group || e.majority_batch || !['confirm', 'send_back', 'reject_claim'].includes(e.action)) continue;
-      const d = decided.get(e.split.group) ?? { agreed: 0, changed: null };
+      // A line written before members were recorded fixes the group to the item it decided.
+      if (!fixed.has(e.split.group)) fixed.set(e.split.group, new Set(Array.isArray(e.split.members) ? e.split.members.map(String) : [e.item]));
+      const d = decided.get(e.split.group) ?? { agreed: 0, changed: null, claims: [] };
       if (e.action === 'confirm' && e.split.verdict === e.split.majority) d.agreed++;
       else d.changed ??= e;
+      d.claims.push(e.claim_id);
       decided.set(e.split.group, d);
     }
-    const byKey = new Map();
+    const groupOfItem = (base, id) => {
+      for (let n = 1; ; n++) {
+        const key = n === 1 ? base : `${base}#${n}`;
+        const members = fixed.get(key);
+        if (!members || members.has(id)) return { key, fixed: !!members };
+      }
+    };
+    const candidates = [];
     const oneByOne = [];
     for (const x of [...items].sort((a, b) => a.claimId - b.claimId)) {
       const sp = x.direct || x.round === null ? null : splitPattern(x.valid);
@@ -1547,26 +1564,57 @@ ${p.pack.claim?.quote_original}`) ?? [];
       if (actions.held.has(x.id)) { one('pulled out of its group for one-by-one review'); continue; }
       // As in the unanimous list (0027 review point 2): a correction of a published verdict is reviewed one by one.
       if (x.published > 0) { one('a correction of a published verdict'); continue; }
-      if (x.ws.verdict && !x.stale && x.ws.verdict.verdict !== sp.majority) { one('a verdict other than the majority’s is in the workspace (adopted or edited at the desk)'); continue; }
       const choices = choicesOf(x, actions, world);
       const majority = choices.find((c) => c.verdict === sp.majority);
-      if (!majority.canConfirm) { one(`a check stops the majority verdict: ${majority.stops.join('; ')}`); continue; }
-      const key = `${x.batch}|${sp.pattern}`;
+      if (!majority?.canConfirm) { one(`a check stops the majority verdict: ${majority?.stops.join('; ') ?? 'no juror’s vote with it can be adopted'}`); continue; }
+      candidates.push({ x, sp, minority, choices, majority, ...groupOfItem(`${x.batch}|${sp.pattern}`, x.id) });
+    }
+    const membership = new Map();
+    for (const c of candidates) {
+      const members = candidates.filter((o) => o.key === c.key).map((o) => o.x.id);
+      membership.set(c.x.id, { key: c.key, majority: c.sp.majority, fixed: c.fixed, members });
+    }
+    return { candidates, oneByOne, decided, fixed, membership };
+  }
+
+  /**
+   * Decision 0037 points 2 to 4: the split items of the queue, in groups (splitState), or listed one by one with the
+   * reason. A group needs two samples (all its items when it has two or fewer), taken from different sources where it
+   * can (the claim's own source: items of one document share its extraction), then in claim order. Once every sample
+   * was confirmed with the majority verdict, the rest can be published by majority; a sample confirmed with another
+   * verdict, sent back or rejected puts the whole group back to one by one.
+   */
+  function splitGroups() {
+    const { candidates, oneByOne, decided, fixed } = splitState();
+    const byKey = new Map();
+    for (const { x, sp, minority, choices, majority, key } of candidates) {
+      if (x.ws.verdict && !x.stale && x.ws.verdict.verdict !== sp.majority) {
+        oneByOne.push({ item: x, why: 'a verdict other than the majority’s is in the workspace (adopted or edited at the desk)', minority });
+        continue;
+      }
       const g = byKey.get(key) ?? { key, id: groupId(key), batch: x.batch, majority: sp.majority, minority: sp.minority, members: [] };
       g.members.push({ item: x, choices, majority, minority });
       byKey.set(key, g);
     }
+    const sourceOf = (claimId) => db.prepare('SELECT source_id FROM claims WHERE id = ?').get(claimId)?.source_id ?? null;
     const groups = [];
     for (const g of byKey.values()) {
-      const d = decided.get(g.key) ?? { agreed: 0, changed: null };
+      const d = decided.get(g.key) ?? { agreed: 0, changed: null, claims: [] };
       if (d.changed) {
         for (const m of g.members) oneByOne.push({ item: m.item, why: `a sample of its group was ${d.changed.action === 'confirm' ? 'confirmed with another verdict' : 'sent back or rejected'} (${String(d.changed.at).slice(0, 10)})`, minority: m.minority });
         continue;
       }
-      const needed = Math.min(2, d.agreed + g.members.length);
+      const needed = Math.min(2, fixed.has(g.key) ? fixed.get(g.key).size : d.agreed + g.members.length);
       const pending = Math.max(0, needed - d.agreed);
-      const samples = g.members.slice(0, pending);
-      const rest = g.members.slice(pending);
+      const used = new Set(d.claims.map(sourceOf));
+      const picked = new Set();
+      for (const m of g.members) {
+        if (picked.size >= pending) break;
+        if (!used.has(m.item.ws.claim.source_id)) { picked.add(m); used.add(m.item.ws.claim.source_id); }
+      }
+      for (const m of g.members) if (picked.size < pending) picked.add(m);
+      const samples = g.members.filter((m) => picked.has(m));
+      const rest = g.members.filter((m) => !picked.has(m));
       groups.push({ key: g.key, id: g.id, batch: g.batch, majority: g.majority, minority: g.minority, agreed: d.agreed, needed, samples, rest, ready: pending === 0 && rest.length > 0 });
     }
     return { groups, oneByOne };
@@ -2119,6 +2167,15 @@ function metaFields(meta) {
   if (meta.via === 'review-page') out.via = 'review-page';
   if (typeof meta.clicked_at === 'string') out.clicked_at = meta.clicked_at;
   if (typeof meta.answer_id === 'string') out.answer_id = meta.answer_id;
+  // A choice from the review page names the raw export it was read from and the time its document was saved
+  // (Codex review of PR 1, P0); without both it is not written.
+  if (out.via === 'review-page') {
+    if (typeof meta.export_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(meta.export_sha256) || typeof meta.updated_at !== 'string') {
+      throw new DeskError('a review-page choice must come from a raw export (export_sha256 and updated_at); nothing was written');
+    }
+    out.export_sha256 = meta.export_sha256;
+    out.updated_at = meta.updated_at;
+  }
   if (meta.majority_batch === true) out.majority_batch = true;
   return out;
 }

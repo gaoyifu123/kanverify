@@ -48,7 +48,7 @@ const elide = (word, next) => `${/^[aeiouyhàâäéèêëîïôöûüœæ]/iu.te
 
 // The snapshot shapes this code can show (the snapshot's "format", db/schema.sql publishable).
 // A shape not listed here stops the build rather than being shown wrongly.
-const SNAPSHOT_FORMATS = new Set([1, 2]); // 2: subject.name_native (decision 0038)
+const SNAPSHOT_FORMATS = new Set([1, 2, 3]); // 2: subject.name_native (decision 0038); 3: second_origin (decision 0035)
 
 const T = {
   en: {
@@ -86,7 +86,7 @@ const T = {
     rulesNewer: (link) => `A newer version exists: ${link}. Each verdict keeps the version it was judged under.`,
     rulesVersion: (v) => `version ${v}`, rulesStandards: 'Standards', rulesRules: 'Rules',
     document: 'Document', location: 'Location', address: 'Original address', retrieved: 'Retrieved on', fingerprint: 'Fingerprint (SHA-256)',
-    whereSaid: 'Where it was said', who: 'Who', publishedBy: 'Published by',
+    whereSaid: 'Where it was said', who: 'Who', publishedBy: 'Published by', alsoReported: 'Also reported by',
     copies: 'We keep a copy of each file; copies are not published. The fingerprint lets anyone check that a copy they hold is the same file.',
     criteria: 'Criteria',
     basisStated: (type) => `The deadline is stated in the ${type === 'prediction' ? 'prediction' : 'promise'}.`,
@@ -213,7 +213,7 @@ const T = {
     rulesNewer: (link) => `Une version plus récente existe${NB}: ${link}. Chaque verdict garde la version selon laquelle il a été rendu.`,
     rulesVersion: (v) => `version ${v}`, rulesStandards: 'Principes de jugement', rulesRules: 'Règles',
     document: 'Document', location: 'Emplacement', address: 'Adresse d’origine', retrieved: 'Date de collecte', fingerprint: 'Empreinte (SHA-256)',
-    whereSaid: 'Où cela a été dit', who: 'Qui', publishedBy: 'Publié par',
+    whereSaid: 'Où cela a été dit', who: 'Qui', publishedBy: 'Publié par', alsoReported: 'Également rapporté par',
     copies: `Nous conservons une copie de chaque fichier${NB}; les copies ne sont pas publiées. L’empreinte permet à chacun de vérifier qu’une copie en sa possession est bien le même fichier.`,
     criteria: 'Critères',
     basisStated: (type) => `L’échéance est fixée dans la ${type === 'prediction' ? 'prévision' : 'promesse'}.`,
@@ -491,12 +491,17 @@ function checkLabels(s, entryId) {
   if (!SNAPSHOT_FORMATS.has(s.format)) {
     throw new Error(`Ledger entry ${entryId}: snapshot shape ${JSON.stringify(s.format ?? null)} is not one this code can show. Nothing was written.`);
   }
-  if ((s.format === 2) !== present(s.subject.name_native)) {
+  // Shape 1 has no native name, shape 2 has one, shape 3 may (it is shape 2 with second_origin, the name when there is one).
+  if (s.format !== 3 && (s.format === 2) !== present(s.subject.name_native)) {
     throw new Error(`Ledger entry ${entryId}: a shape ${s.format} snapshot ${s.format === 2 ? 'without' : 'with'} subject.name_native. Nothing was written.`);
+  }
+  if ((s.format === 3) !== (s.second_origin != null)) {
+    throw new Error(`Ledger entry ${entryId}: a shape ${s.format} snapshot ${s.format === 3 ? 'without' : 'with'} second_origin. Nothing was written.`);
   }
   const need = [
     ['d', 'domain', s.claim.domain], ['ty', 'type', s.claim.type], ['verif', 'verifiability', s.claim.verifiability],
     ['v', 'verdict', s.verdict.verdict], ['sk', 'subject kind', s.subject.kind], ['kind', 'source kind', s.origin.kind],
+    ...(s.second_origin ? [['kind', 'source kind', s.second_origin.kind]] : []),
     ...(s.evidence || []).map((e) => ['kind', 'source kind', e.kind]),
     ...(s.jury || []).map((j) => ['v', 'verdict', j.verdict]),
   ];
@@ -1115,6 +1120,13 @@ function layer(id, title, panel, open = false) {
 }
 
 /** Address, retrieval date and fingerprint of a document, as muted lines (I12, I13; principle 2). */
+/** Decision 0035: the second media report of the quote, under where it was said (snapshot shape 3). */
+function secondOriginHtml(o2, lang) {
+  if (!o2) return '';
+  const L = T[lang];
+  return `<p>${L.alsoReported}${L.colon}${esc(o2.publisher)}${o2.published_on ? `, ${fmt(o2.published_on, lang)}` : ''} · <span lang="${esc(o2.lang)}">${esc(o2.title)}</span></p>${docLines(o2, lang)}`;
+}
+
 function docLines(doc, lang) {
   const L = T[lang];
   return `<p class="muted">${L.address}${L.colon}${urlCell(doc.url)}</p>` +
@@ -1237,7 +1249,7 @@ function claimPage(lang, m, claim) {
     `<p>${L.whereDoc(`<span lang="${esc(o.lang)}">${esc(o.title)}</span>`, esc(c.source_locator))}</p>` +
     `<p class="muted">${L.whereMeta(`${esc(subject.name)}${role ? `, ${esc(role)}` : ''}`, fmt(c.said_on, lang), esc(languageName(c.lang, lang)))}</p>` +
     `<p class="muted">${L.publishedBy}${L.colon}${esc(o.publisher)}${o.published_on ? `, ${fmt(o.published_on, lang)}` : ''}</p>` +
-    `${docLines(o, lang)}<p class="muted">${L.copies}</p>`));
+    `${docLines(o, lang)}${secondOriginHtml(s.second_origin, lang)}<p class="muted">${L.copies}</p>`));
 
   // Rules box accordions (I15–I18, S6): only those whose content exists.
   const rows = [];

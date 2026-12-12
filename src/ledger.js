@@ -15,15 +15,17 @@ import { loadStandard, rulesAppliedProblems } from './standard.js';
 const CHECK_MESSAGES = [
   ['has_subject', 'the claim points at a subject that does not exist'],
   ['origin_is_own_words', "the claim's origin is missing or is not the speaker's own published words"],
+  ['second_origin_fits', "the claim's second media report (decision 0035) must be a 'statement' from another publisher than the origin, with another archived file"],
   ['has_verdict', 'the claim has no verdict yet'],
   ['verdict_fits_verifiability', 'a vague or hedged claim can only be "unverifiable"'],
+  ['question_stated', '"to_evaluate" must say what is missing, and "unverifiable" why it cannot be checked or which condition did not arise, in the open question (principle 1)'],
   ['summary_stated', 'every verdict except "pending" needs a summary explaining it'],
   ['outcome_has_evidence', 'a verdict that asserts an outcome ("came_true", "partly_came_true", "not_came_true", or "unverifiable" on a measurable claim) needs one official document, or two independent sources from different publishers, as evidence (EV-1); "not_came_true" on a measurable promise may instead rest on the speaker\'s own renunciation dated between the day the promise was made and its deadline (RN-1 row 5)'],
   ['evidence_is_primary', 'a statement, a platform, a missing source, or a renunciation outside RN-1 row 5 (cited only under "not_came_true" on a measurable promise, dated on or after the day it was made and on or before its deadline) is used as evidence; evidence must be an official document or independent reporting (EV-2)'],
   ['rules_recorded', 'the rules the verdict was judged by are not recorded as a list of distinct rule ids such as "DL-2" (decision 0014)'],
   ['bilingual', 'a published text is missing its French or English version: the quote and each evidence excerpt need a translation into French and into English, except into their own language (where there must be none); speaker role, criteria, summary and open question must be in both languages or in neither'],
 ];
-const NEEDS_VERDICT = new Set(['verdict_fits_verifiability', 'summary_stated', 'outcome_has_evidence', 'evidence_is_primary', 'rules_recorded']);
+const NEEDS_VERDICT = new Set(['verdict_fits_verifiability', 'question_stated', 'summary_stated', 'outcome_has_evidence', 'evidence_is_primary', 'rules_recorded']);
 
 /**
  * The deadline rule for a claim's working verdict on a given local date, or null; also refuses a cited

@@ -3,17 +3,20 @@
 //   node src/review-page.js --out <file.html> [--db <database>] [--log <actions.jsonl>] [--packs <dir>]... [--review <file>]
 //     writes one self-contained HTML file from the desk's own data: the unanimous list, the split groups with their
 //     samples, and per group a "publish rest by majority" button. No AI writes its content.
-//   node src/review-page.js apply <answers.json> [same options]
-//     applies the answers saved on the page (the artifact database's `answers` collection, saved as a JSON array),
-//     each exactly as clicked, through the desk's functions on this machine.
+//   node src/review-page.js apply data/review-page/answers-<timestamp>.raw.txt [same options]
+//     applies the answers saved on the page, each exactly as clicked, through the desk's functions on this machine. The
+//     only input is the raw export of the artifact database's `answers` collection (the db_list output, saved verbatim
+//     by the coordinator under data/review-page/): never answers typed or re-written by hand (Codex review of PR 1, P0).
+//     Its sha256 and each document's updatedAt go into every log line the apply writes; the file is kept.
 //
 // The page holds only what a decision needs: speaker, quote, deadline, each juror's verdict and reason, source links.
 // No database, evidence file or pack goes into it (principle 8). Answers are stored like the board's: collection
 // `answers`, document id = item key, fields choice, text, at, plus the fingerprint of the item as the page showed it.
 // An answer whose fingerprint no longer matches the item is not applied; the item comes back on the next page.
 
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { openDatabase } from './db.js';
@@ -26,6 +29,10 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const verdictName = (v) => LABELS.verdict[v] ?? v;
 const chip = (v) => `<span class="verdict" data-v="${esc(v)}">${esc(verdictName(v))}</span>`;
 const httpUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
+
+// Where the coordinator saves each raw export, verbatim; apply reads from here only, and never deletes.
+export const DEFAULT_EXPORT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../data/review-page');
+const EXPORT_NAME = /^answers-[A-Za-z0-9T:.+_-]+\.raw\.txt$/;
 
 // The log lines that end an answer: once one carries the answer's id and click time, the answer is not applied again.
 const DECISIONS = new Set(['confirm', 'send_back', 'hold_one_by_one']);
@@ -43,6 +50,7 @@ function itemData(db, desk, x) {
     if (s) sources.push({ role, title: s.title, publisher: s.publisher ?? null, url: httpUrl(s.url) });
   };
   add(c.source_id, 'said in');
+  if (c.second_source_id) add(c.second_source_id, 'also reported in'); // decision 0035: both outlets, for the founder to see
   for (const s of x.p?.pack.sources ?? []) add(s.source_id, 'evidence');
   return {
     id: x.id, claimId: x.claimId, speaker: subject?.name ?? `person #${c.subject_id}`, speakerNative: subject?.name_native ?? null, speakerCountry: subject?.country ?? null, role: c.speaker_role_en ?? null,
@@ -325,11 +333,67 @@ const CLIENT = `(function () {
 
 // ---------------------------------------------------------------- apply
 
-/** The answers as saved from the artifact database: [{ id, choice, text, at, fp }], or [{ id, data: {...} }]. */
-export function normalizeAnswers(raw) {
-  const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? Object.entries(raw).map(([id, data]) => ({ id, ...data })) : [];
-  return list.map((a) => ({ id: String(a?.id ?? a?.data?.item ?? a?.item ?? ''), ...(a?.data && typeof a.data === 'object' ? a.data : a) }))
-    .map((a) => ({ id: a.id, choice: typeof a.choice === 'string' ? a.choice : '', text: typeof a.text === 'string' ? a.text : '', at: typeof a.at === 'string' ? a.at : null, fp: a.fp ?? null }));
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * The documents of a raw export of the `answers` collection: a JSON summary line, then one JSON object per line with
+ * id, data, version and updatedAt. A wrapper tag (<untrusted-document-...> and its closing tag) around the whole or
+ * around a line is ignored; anything else that is not exactly such an object stops the apply.
+ * @returns {{ summary: object, documents: { id: string, data: object, version: number|string, updatedAt: string }[] }}
+ */
+export function parseRawExport(text) {
+  // Numbered as in the file, so a refusal names the line to look at.
+  const lines = String(text).split(/\r?\n/)
+    .map((l, i) => ({ n: i + 1, line: l.replace(/<\/?untrusted-document-[^>]*>/g, '').trim() })).filter((x) => x.line !== '');
+  if (lines.length === 0) throw new Error('the export is empty');
+  const parse = (line, n) => {
+    try {
+      return JSON.parse(line);
+    } catch {
+      throw new Error(`line ${n} of the export is not JSON: ${line.slice(0, 60)}`);
+    }
+  };
+  const summary = parse(lines[0].line, lines[0].n);
+  if (!isObject(summary) || (Object.hasOwn(summary, 'id') && Object.hasOwn(summary, 'data'))) throw new Error('the first line of the export is not its summary line');
+  const seen = new Set();
+  const documents = lines.slice(1).map(({ line, n }) => {
+    const d = parse(line, n);
+    if (!isObject(d)) throw new Error(`line ${n} of the export is not a document`);
+    if (typeof d.id !== 'string' || d.id === '') throw new Error(`line ${n}: the document has no id`);
+    if (!isObject(d.data)) throw new Error(`line ${n} (${d.id}): data is not an object`);
+    if (!(Number.isInteger(d.version) || (typeof d.version === 'string' && d.version !== ''))) throw new Error(`line ${n} (${d.id}): no version`);
+    if (typeof d.updatedAt !== 'string' || Number.isNaN(Date.parse(d.updatedAt))) throw new Error(`line ${n} (${d.id}): updatedAt is not a time`);
+    if (seen.has(d.id)) throw new Error(`line ${n}: document ${d.id} appears twice`);
+    seen.add(d.id);
+    return { id: d.id, data: d.data, version: d.version, updatedAt: d.updatedAt };
+  });
+  if (Number.isInteger(summary.count) && summary.count !== documents.length) throw new Error(`the summary line counts ${summary.count} document(s), the export holds ${documents.length}`);
+  return { summary, documents };
+}
+
+/** One answer per document of the export: what the page saved, with where it came from. */
+function answersOf(documents) {
+  return documents.map(({ id, data, updatedAt }) => ({
+    id, choice: typeof data.choice === 'string' ? data.choice : '', text: typeof data.text === 'string' ? data.text : '',
+    at: typeof data.at === 'string' ? data.at : null, fp: data.fp ?? null, updatedAt,
+  }));
+}
+
+/**
+ * Decision 0037 point 6, from the raw export only: reads `rawPath` (data/review-page/answers-<timestamp>.raw.txt, the
+ * db_list output saved verbatim), records its sha256 in every log line with each document's updatedAt, and applies.
+ * Refuses, before anything is written, a file elsewhere or named otherwise, and a file that is not such an export.
+ * @returns {{ applied: object[], skipped: object[], exportSha256: string }}
+ */
+export function applyRawExport(desk, db, rawPath, { logPath = DEFAULT_LOG_PATH, exportDir = DEFAULT_EXPORT_DIR } = {}) {
+  const path = resolve(rawPath);
+  if (dirname(path) !== resolve(exportDir) || !EXPORT_NAME.test(basename(path))) {
+    throw new Error(`not a raw export: apply reads only ${resolve(exportDir)}/answers-<timestamp>.raw.txt, the db_list output saved verbatim`);
+  }
+  const bytes = readFileSync(path);
+  const exportSha256 = createHash('sha256').update(bytes).digest('hex');
+  const { documents } = parseRawExport(bytes.toString('utf8'));
+  return { ...applyAnswers(desk, db, answersOf(documents), { logPath, exportSha256 }), exportSha256 };
 }
 
 // Key order is not kept by every store, so fingerprints are compared with their keys sorted.
@@ -347,9 +411,10 @@ export function restMatches(fp, rest) {
 /**
  * Decision 0037 point 6: applies each answer exactly as clicked, through the desk; never an item without an answer.
  * Order: the unanimous list, then the samples, then the groups (a group needs its samples confirmed first).
+ * Not exported: answers reach it only from a raw export (applyRawExport).
  * @returns {{ applied: object[], skipped: object[] }}
  */
-export function applyAnswers(desk, db, answers, { logPath = DEFAULT_LOG_PATH } = {}) {
+function applyAnswers(desk, db, answers, { logPath, exportSha256 }) {
   const page = reviewPageData(desk, db);
   const unanimous = new Map(page.unanimous.map((x) => [x.id, x]));
   const samples = new Map(page.groups.flatMap((g) => g.samples.map((x) => [x.id, { x, g }])));
@@ -359,11 +424,11 @@ export function applyAnswers(desk, db, answers, { logPath = DEFAULT_LOG_PATH } =
   const skipped = [];
   const skip = (a, why) => skipped.push({ id: a.id, choice: a.choice, why });
   const rank = (a) => (['confirm', 'hold'].includes(a.choice) ? 0 : a.choice === 'publish_rest' ? 2 : 1);
-  for (const a of normalizeAnswers(answers).sort((x, y) => rank(x) - rank(y))) {
+  for (const a of [...answers].sort((x, y) => rank(x) - rank(y))) {
     if (!a.id) { skip(a, 'no document id'); continue; }
     if (!a.choice) { skip(a, `no choice${a.text ? `; note: “${a.text}”` : ''}`); continue; }
     if (!a.at) { skip(a, 'no click time'); continue; }
-    const meta = { via: 'review-page', clicked_at: a.at, answer_id: a.id };
+    const meta = { via: 'review-page', clicked_at: a.at, answer_id: a.id, export_sha256: exportSha256, updated_at: a.updatedAt };
     try {
       if (a.choice === 'publish_rest') {
         const lines = Array.isArray(a.fp?.lines) ? a.fp.lines.filter((l) => !already(a, String(l?.item))) : [];
@@ -422,7 +487,7 @@ async function main(argv) {
   });
   const apply = positionals[0] === 'apply';
   if ((apply && !positionals[1]) || (!apply && !values.out)) {
-    console.error('Usage: node src/review-page.js --out <file.html> [--db <database>] [--log <actions.jsonl>] [--packs <dir>]... [--review <file>]\n       node src/review-page.js apply <answers.json> [same options]');
+    console.error('Usage: node src/review-page.js --out <file.html> [--db <database>] [--log <actions.jsonl>] [--packs <dir>]... [--review <file>]\n       node src/review-page.js apply data/review-page/answers-<timestamp>.raw.txt [same options]');
     process.exitCode = 2;
     return;
   }
@@ -431,7 +496,8 @@ async function main(argv) {
   try {
     const desk = createDesk({ db, reviewPath: defaultReviewPath(values.review), packDirs: defaultPackDirs(values.packs), logPath });
     if (apply) {
-      const r = applyAnswers(desk, db, JSON.parse(readFileSync(resolve(positionals[1]), 'utf8')), { logPath });
+      const r = applyRawExport(desk, db, positionals[1], { logPath });
+      console.log(`export ${resolve(positionals[1])} sha256 ${r.exportSha256}`);
       for (const x of r.applied) console.log(`applied  ${x.id}  ${x.choice}${x.written ? `: published ${x.written.join(', ') || 'none'}${x.held.length ? `; held ${x.held.join(', ')}` : ''}` : ''}${x.note ? `; note: “${x.note}”` : ''}`);
       for (const x of r.skipped) console.log(`skipped  ${x.id}  ${x.choice || '(none)'}: ${x.why}`);
       console.log(`${r.applied.length} applied, ${r.skipped.length} skipped. Log: ${logPath}`);

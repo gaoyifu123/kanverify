@@ -686,8 +686,15 @@ test('a code without a label stops the build before anything is replaced', () =>
 test('a snapshot shape the code does not know stops the build (format 13: the snapshot says its shape)', () => {
   const snap = currentSnapshot(ids.cameTrue);
   assert.equal(snap.format, 1);
+  snap.format = 4;
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY }), /snapshot shape 4 is not one this code can show/);
+  // Shape 3 (decision 0035) has second_origin, and no other shape has it.
   snap.format = 3;
-  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY }), /snapshot shape 3 is not one this code can show/);
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY }), /a shape 3 snapshot without second_origin/);
+  snap.format = 1;
+  snap.second_origin = { ...snap.origin, id: 999 };
+  assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY }), /a shape 1 snapshot with second_origin/);
+  delete snap.second_origin;
   // Shape 2 (decision 0038) is shape 1 with subject.name_native: one without the other stops the build.
   snap.format = 2;
   assertPreviousSiteKept((site) => () => buildSite(fakeLedger(snap), site, { today: TODAY }), /a shape 2 snapshot without subject\.name_native/);
