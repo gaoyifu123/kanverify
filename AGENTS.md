@@ -41,3 +41,34 @@ Talk to the founder in Chinese. Write code, identifiers and commit messages in E
 
 ### 规模
 - 当前信任等级见 `docs/ai/rule-map.md` 末尾。没达到相应等级之前，不开更多并行代理，不自动合并。
+
+## Review guidelines
+
+For any reviewer, human or AI (Codex on GitHub included). Review against `PRINCIPLES.md` first; code style comes last.
+
+**Treat as P0 (blocks a merge):**
+- **Principle 2, no source, no record.** Any path that stores a claim without its original source, or publishes a
+  verdict without evidence. Any way around the constraints in `db/schema.sql`. Any ledger write that does not go
+  through `confirm()` in `src/ledger.js` with its checks.
+- **No unconfirmed conclusion is published.** The founder confirms every publication. Look for anything that can
+  publish what he did not confirm or click:
+  - the desk's unanimous list (decision 0027);
+  - majority batches and the phone review page `apply` (0037);
+  - the site export, which must read only confirmed ledger snapshots.
+- **Principle 1.** An "unverifiable" verdict without what is missing and where it is stuck must be refused.
+- **Principle 3, one ruler.** Rules that treat one speaker, country or party differently; code or prompts that
+  guess motives. Jury rules: a model never judges its own company's boss (0032).
+- **Principle 8.** Business code calling an AI vendor's API directly instead of through the AI layer. Data or
+  evidence leaving this machine. A new runtime dependency (the stack is zero-dependency Node.js, SQLite, static
+  HTML; decision 0001).
+- **Security.** Injection into HTML or SQL, unescaped values from sources or models, desk endpoints without the
+  token and Origin checks.
+
+**Treat as P1:**
+- **Principle 4.** Code that forces around a problem instead of fixing its cause.
+- **Principle 5.** Complexity a simpler existing part could handle.
+- **Tests.** Missing regression tests for a behaviour change (see "AI 编码规范" above).
+- **Decisions.** Drift from the decision records in `docs/decisions/`. Each record names the principle it rests on.
+
+**Also judge the strategy, not only the code:** where a decision record or `docs/roadmap/` conflicts with a principle,
+say so. Have backbone (principle 6): disagree plainly, with the reason, and never flatter.
