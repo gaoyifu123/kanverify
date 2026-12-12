@@ -169,7 +169,7 @@ public items by topic, countries concerned and stance on the event, with the num
   excluded. Even with every column filled, only those in power may be speaking. §4 now asks for those who disagreed
   and those affected, searched in the local language.
 - **Source richness still leans to large media markets,** and filling gaps adds search time. If searching costs more
-  than 3 hours a week for three weeks in a row, gate G3 cuts new intake first: duplicate people and repeat coverage
+  than the weekly budget (10 hours, F2) for three weeks in a row, gate G3 cuts new intake first: duplicate people and repeat coverage
   of the same policy go first; searches for other sides, original evidence and public notes on gaps are kept. When
   there is not enough material, say plainly whom a batch does not represent.
 - **Late verdicts.** Visionary themes produce few verdicts before 2030; most new predictions show "pending" for
