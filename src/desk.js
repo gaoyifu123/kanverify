@@ -369,6 +369,21 @@ function voteMatchesVerdict(vote, verdict) {
  * Decision 0037 points 2 and 3: the pattern of a split round from its counted votes ({ vote }), or null when the votes
  * are not split. `why` says why its items are never batched (always one by one); null when they can be grouped.
  */
+// Key order is not kept by every store, so fingerprints are compared with their keys sorted.
+const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+export const sameFingerprint = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+/**
+ * Decision 0037 point 2: a publish-rest click is for this rest only when its ticked lines and unticked items are exactly
+ * the rest's lines ([{ item, round, shown }]). Shared by the desk and the phone page.
+ */
+export function restMatches(fp, rest) {
+  const lines = Array.isArray(fp?.lines) ? fp.lines : [];
+  const unticked = Array.isArray(fp?.unticked) ? fp.unticked.map(String) : [];
+  const ids = [...lines.map((l) => String(l?.item)), ...unticked];
+  if (new Set(ids).size !== ids.length || ids.length !== rest.length) return false;
+  return rest.every((r) => (unticked.includes(r.item) ? true : lines.some((l) => sameFingerprint(l, r))));
+}
+
 /**
  * Decision 0037 (Fable review of PR 1, P2-2): how many samples a group of n items needs before the rest may be published
  * by majority: 2, and one more per 10 items beyond the first 10 (ceil(n / 10) + 1), never more than the group has. The
@@ -1675,6 +1690,10 @@ ${p.pack.claim?.quote_original}`) ?? [];
     const g = splitGroups().groups.find((x) => x.id === group);
     if (!g) throw new DeskError('this group has no items to publish by majority now (it changed, or a sample was changed or sent back)');
     if (!g.ready) throw new DeskError(`first confirm the group's ${g.needed} sample item(s) with the majority verdict (${g.agreed} done)`);
+    // The whole click is void when the rest changed since it was shown: every line, ticked or not, must be the rest now.
+    if (!restMatches({ lines, unticked }, g.rest.map((m) => ({ item: m.item.id, round: m.item.round, shown: m.majority.shown })))) {
+      throw new DeskError('the rest of this group changed since you saw it; look again');
+    }
     const rest = new Map(g.rest.map((m) => [m.item.id, m]));
     const held = [];
     for (const id of new Set(unticked.map(String))) {

@@ -2847,9 +2847,7 @@ test('0037: a rest item unticked is held one by one; a rest line whose item chan
   confirmWithVote(s, 'c2');
   let [g] = groupOf(s);
   const lines = restLines(g);
-  const r = s.desk.publishRestByMajority({ group: g.id, lines: [{ ...lines[0], shown: 'f'.repeat(64) }] });
-  assert.deepEqual(r.written, []);
-  assert.match(r.refused[0].why, /changed since the page was made/);
+  assert.throws(() => s.desk.publishRestByMajority({ group: g.id, lines: [{ ...lines[0], shown: 'f'.repeat(64) }] }), /the rest of this group changed since you saw it/);
   assert.equal(pubRows(s).length, 2);
   const held = s.desk.publishRestByMajority({ group: g.id, lines: [], unticked: ['c3'] });
   assert.deepEqual(held.held, ['c3']);
@@ -3117,6 +3115,26 @@ test('0037 review 1.2: the batch confirms the verdict the founder adopted or edi
   assert.deepEqual(g.rest.map((m) => m.item.id), ['c3']);
   assert.deepEqual(u.desk.publishRestByMajority({ group: g.id, lines: restLines(g) }).written, ['c3']);
   assert.equal(JSON.parse(pubRows(u).at(-1).snapshot).verdict.summary_en, 'X is partly in force.');
+});
+
+test('Codex PR 1 P1 (0037 point 2): when one rest item changed since the page was made, the whole click is void, nothing written', (t) => {
+  const s = fourSplits(t);
+  confirmWithVote(s, 'c1');
+  confirmWithVote(s, 'c2');
+  const [g] = groupOf(s);
+  assert.deepEqual(g.rest.map((m) => m.item.id), ['c3', 'c4']);
+  const shown = restLines(g);
+  // c3's summary is edited at the desk (same majority verdict): what would be published for it is not what was shown.
+  const v = s.desk.verdictView('c3');
+  s.desk.verdictAction({ item: 'c3', action: 'adopt', vote: v.valid.find((x) => x.vote.verdict === 'partly_came_true').n, round: v.round });
+  s.desk.verdictAction({ item: 'c3', action: 'edit', round: v.round, fields: { verdict: 'partly_came_true', summary_fr: 'X est en partie en vigueur.', summary_en: 'X is partly in force.' } });
+  const log = readActions(s.logPath).length;
+  assert.throws(() => s.desk.publishRestByMajority({ group: g.id, lines: shown }), /the rest of this group changed since you saw it; look again/);
+  assert.throws(() => s.desk.publishRestByMajority({ group: g.id, lines: shown.slice(0, 1) }), /changed since you saw it/, 'a line left out is not the rest shown');
+  assert.equal(pubRows(s).length, 2, 'c4 is not published from the old click');
+  assert.equal(readActions(s.logPath).length, log, 'nothing logged, nothing held');
+  // Looked at again: the click on the current rest goes through.
+  assert.deepEqual(s.desk.publishRestByMajority({ group: g.id, lines: restLines(groupOf(s)[0]) }).written, ['c3', 'c4']);
 });
 
 test('0037 review 1.3: when the confirm is refused, the adopt is undone: no workspace change, no log line', (t) => {

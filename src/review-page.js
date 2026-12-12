@@ -20,7 +20,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { openDatabase } from './db.js';
-import { DEFAULT_LOG_PATH, DeskError, createDesk, defaultPackDirs, defaultReviewPath, localIso, readActions } from './desk.js';
+import { DEFAULT_LOG_PATH, DeskError, createDesk, defaultPackDirs, defaultReviewPath, localIso, readActions, restMatches, sameFingerprint } from './desk.js';
 import { LABELS } from './desk-view.js';
 import { COMPANY } from './site-makers.js';
 import { nameHtml } from './names.js';
@@ -404,17 +404,9 @@ export function applyRawExport(desk, db, rawPath, { logPath = DEFAULT_LOG_PATH, 
   return { ...applyAnswers(desk, db, answersOf(documents), { logPath, exportSha256 }), exportSha256 };
 }
 
-// Key order is not kept by every store, so fingerprints are compared with their keys sorted.
-const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
-const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
-/** A publish-rest answer is for this rest when its ticked lines and unticked items are exactly the rest's lines. */
-export function restMatches(fp, rest) {
-  const lines = Array.isArray(fp?.lines) ? fp.lines : [];
-  const unticked = Array.isArray(fp?.unticked) ? fp.unticked.map(String) : [];
-  const ids = [...lines.map((l) => String(l?.item)), ...unticked];
-  if (new Set(ids).size !== ids.length || ids.length !== rest.length) return false;
-  return rest.every((r) => (unticked.includes(r.item) ? true : lines.some((l) => same(l, r))));
-}
+const same = sameFingerprint;
+// restMatches lives in desk.js: the desk's own publish-rest check uses the same one.
+export { restMatches };
 
 /**
  * Decision 0037 point 6: applies each answer exactly as clicked, through the desk; never an item without an answer.
